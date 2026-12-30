@@ -173,6 +173,8 @@ static void on_button(GLFWwindow *w, int button, int action, int mods)
                               t.y < r.y + r.h;
                 d->start_x = x;
                 d->start_y = y;
+        } else { /* GLFW does not tell a move to the same point of the window */
+                drag(d);
         }
         if (!d->dragging)
                 push_touch(d, &t);
