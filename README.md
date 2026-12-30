@@ -1,19 +1,28 @@
 # VulkUI
 
-A small immediate-mode UI library in C, drawn with Vulkan. The same program runs on
-Android, Linux, Windows and macOS.
+A small immediate-mode UI library in C, drawn with Vulkan, or with WebGPU in a
+browser. The same program runs on Android, iOS, Linux, Windows, macOS and the web.
+
+**[Try the gallery in your browser](https://trindadedev13.github.io/VulkUI/gallery/)**
+
+**[Documentation](https://trindadedev13.github.io/VulkUI/)**: a guide, every component
+running next to its code, the reference and the icons. The site is a program made with
+VulkUI: [`examples/docs`](examples/docs).
 
 ![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/gallery.png)
 
 - All the components of Material 3 Expressive, with the sizes, colors, shapes and
   animations that they have in Jetpack Compose.
 - A theme from any color, the way Material You makes it, or your own.
+- Material 3 is a module: without it, there is a core to draw your own widgets.
 - Lists that scroll, cards that grow with what is in them, sheets and dialogs.
 - The keyboard of the system, with its accents, suggestions and corrections.
 - Text with any TrueType font, variable ones too, and 245 icons.
 - What an editor of code needs: text in a grid that can be zoomed, keys and shortcuts,
   the clipboard, popups and scrollbars.
-- No global variables, no Java, and it only draws when something changes.
+- As many windows as you want; in Android, they float over the other apps.
+- The same program in a browser, as a page or in a canvas of yours.
+- No global variables in the interface, no Java, and it only draws when something changes.
 
 ## A whole program
 
@@ -21,22 +30,29 @@ Android, Linux, Windows and macOS.
 #include <stdio.h>
 
 #include <vulkui/app.h>
+#include <vulkui/md3.h>
 
+// Each widget that can be touched has a number.
 enum { ID_BUTTON = 1 };
 
+// The library has the main() of each system, and it calls this one.
 int vulkui_main(VulkUIApp *app)
 {
         VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Counter" });
         int clicks = 0;
 
+        // Once for each frame, until the window is closed.
         while (vulkui_next_frame(app)) {
+                // x, y, width and gap: places from top to bottom.
                 VulkUIColumn page = { 40, 200, 600, 20 };
-                char label[32];
+                VulkUIRect place = vulkui_next(&page, vulkui_dp(ui, 52));
 
+                char label[32];
                 snprintf(label, sizeof label, "Clicked %d times", clicks);
-                if (vulkui_button(ui, ID_BUTTON,
-                                  vulkui_next(&page, vulkui_dp(ui, 52)), label,
-                                  VULKUI_PRIMARY, true))
+
+                // Draws the button, and returns true if it was clicked.
+                if (vulkui_button(ui, ID_BUTTON, place, label, VULKUI_PRIMARY,
+                                  true))
                         ++clicks;
         }
         return 0;
@@ -48,17 +64,23 @@ The program owns the loop, so what it has to remember can be in local variables.
 touch, a key, an animation. Inside the loop, the whole interface is described again. A
 widget function draws the widget, looks at the touch and returns what happened.
 
-[`examples/gallery`](examples/gallery) uses everything.
+[`examples/gallery`](examples/gallery) uses everything, and also
+[runs in a browser](https://trindadedev13.github.io/VulkUI/gallery/).
+[`examples/docs`](examples/docs) is the [documentation](https://trindadedev13.github.io/VulkUI/),
+and as a program for Android or a computer it works without internet.
 
 ## Components
 
-They are in [`vulkui/material.h`](include/vulkui/material.h). The last parameter is a
-struct with what is optional, and may be `NULL`:
+They are in [`vulkui/md3.h`](md3/include/vulkui/md3.h). The last parameter is a
+struct with what is optional, and may be null:
 
 ```c
+// Only what is different from the usual one is written.
 if (m3_button(ui, ID_SAVE, r, "Save",
               &(M3Button){ .style = M3_TONAL, .icon = VULKUI_ICON_SAVE }))
         save();
+
+// Nothing is different. It changes only_wifi when it is tapped.
 m3_checkbox(ui, ID_WIFI, r, &only_wifi, NULL);
 ```
 
@@ -69,13 +91,13 @@ m3_checkbox(ui, ID_WIFI, r, &only_wifi, NULL);
 | Selection | checkboxes, radio buttons, switches, chips, sliders (with steps, centered, vertical, for a range) |
 | Text | filled and outlined fields, with icons, prefix, counter, password, many lines; a select, a search bar |
 | Date and time | calendar, range of dates, clock, typing either of them |
-| Containers | cards, lists, carousels, dialogs, sheets, menus, tooltips, snackbars |
+| Containers | cards, lists, carousels, pages that a finger changes, dialogs, sheets, menus, tooltips, snackbars |
 | Navigation | app bars that shrink or hide with the list, bottom bars, navigation bar, rail and drawer, tabs |
 | Progress | lines and circles, wavy or not, the loading shape, pull to refresh |
 | Others | badges, dividers, swipe to dismiss, the 35 shapes and how one becomes another |
 
-The simple ones in `vulkui/vulkui.h` (`vulkui_button()`, `vulkui_switch()`...) are the
-same components with fewer choices.
+The simple ones at the end of it (`vulkui_button()`, `vulkui_switch()`...) are the same
+components with fewer choices.
 
 ## Adding it to a project
 
@@ -89,22 +111,31 @@ if(ANDROID)
 else()
   add_executable(my_app WIN32 main.c)
 endif()
-target_link_libraries(my_app PRIVATE vulkui::app)
+target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 ```
+
+| Library | What it has |
+| --- | --- |
+| `vulkui::vulkui` | the core, which the other two bring with them |
+| `vulkui::app` | the window and the loop |
+| `vulkui::md3` | Material 3; leave it out to [use only the core](#without-material) |
 
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
 
 It can also be used already built. The VulkUI workflow on GitHub makes packages for
-Windows (x64, Visual Studio), Linux (x86-64) and Android (all four ABIs), and
+Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon),
+iOS, Android (all four ABIs) and the web, and
 `cmake --install build --prefix DIR` makes one for your system. Then:
 
 ```cmake
 find_package(vulkui REQUIRED) # with -DCMAKE_PREFIX_PATH=/path/to/package
-target_link_libraries(my_app PRIVATE vulkui::app)
+target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 ```
 
 For Android, use `-Dvulkui_DIR=/path/to/package/lib/${ANDROID_ABI}/cmake/vulkui`
-instead. The Windows package brings GLFW with it, and is a Release build.
+instead, and for iOS and the web
+`-Dvulkui_DIR=/path/to/package/lib/cmake/vulkui`. The packages for Windows and macOS bring GLFW with them, and the one for
+Windows is a Release build.
 
 | System | What it needs |
 | --- | --- |
@@ -112,9 +143,87 @@ instead. The Windows package brings GLFW with it, and is a Release build.
 | Linux, with X11 or Wayland | GLFW 3.3 |
 | Windows | GLFW 3.3 |
 | macOS | GLFW 3.3 and MoltenVK, from the Vulkan SDK or Homebrew |
+| iOS 15 or newer | Xcode; see [On iOS](#on-ios) |
+| A browser with WebGPU | Emscripten 7; see [In a browser](#in-a-browser) |
 
 If CMake does not find GLFW or the Vulkan headers, it downloads them. `libvulkan` is
 loaded when the program runs.
+
+## Without Material
+
+`vulkui/vulkui.h` has no widgets and no theme: only touch, layout, text, drawing and
+animations. With `vulkui::app` alone, how everything looks is up to the program:
+
+```c
+#include <vulkui/app.h>
+
+// A button that is only of this program.
+static bool button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label)
+{
+        // Goes from 0 to 1 while a finger is on it.
+        float held = vulkui_spring(ui, id, 0, vulkui_is_held(ui, id) ? 1 : 0,
+                                   VULKUI_SPRING_FAST);
+        VulkUIColor color = vulkui_mix(vulkui_rgb(0x2060C0), vulkui_rgb(0x103060), held);
+
+        vulkui_draw_rect(ui, r, vulkui_dp(ui, 6), color);
+        vulkui_text_center(ui, VULKUI_FONT_BUTTON, r, vulkui_rgb(0xFFFFFF), label, false);
+        return vulkui_clicked(ui, id, r);
+}
+```
+
+`vulkui_editor()` is a text field without its box, and `vulkui_set_background()` changes
+what is behind everything, that is white. `-DVULKUI_MD3=OFF` does not even build
+Material 3. It can also be added later: the two work in the same window.
+
+## More windows
+
+A program can open as many as it wants. On Linux, Windows and macOS they are windows as
+any other; in Android they float over the other apps, as the ones of a floating
+`Service`, next to the one on the whole screen, and in a browser
+[over the page](https://trindadedev13.github.io/VulkUI/floating/):
+
+```c
+// The loop of the other window. data is the .data of VulkUIWindow.
+static int bubble(VulkUIApp *app, void *data)
+{
+        VulkUI *ui = vulkui_open(app, NULL);
+
+        while (vulkui_next_frame(app)) {
+                const VulkUIFrame *f = vulkui_current_frame(ui);
+                VulkUIRect all = { 0, 0, f->width, f->height };
+
+                // Dragging any part of it moves the window...
+                vulkui_window_handle(app, all);
+
+                // ... and a tap still is for the button.
+                if (m3_fab(ui, 1, all, VULKUI_ICON_ADD, &(M3Fab){ .margin = 8 }))
+                        vulkui_show_main(app);
+        }
+        return 0;
+}
+
+// In vulkui_main(). The size is in dp. If it is already open, does nothing.
+vulkui_window_open(app, ID_BUBBLE, &(VulkUIWindow){ .run = bubble,
+                   .width = 72, .height = 72,
+                   .transparent = true, .frameless = true, .on_top = true });
+```
+
+<img src="docs/floating.png" width="300" alt="The bubble of one program over the gallery, which is another one">
+
+Each one has its own loop, in its own thread (not in a browser, that has a single one),
+and stays when the main one is closed.
+Without `.frameless` it has the title and the borders of the system. X11 does not make
+them transparent, and Wayland does not let a program move its own windows.
+
+In Android it needs no Java, no service and no other activity, only a permission in the
+manifest, which the user also has to allow (`vulkui_window_ask()`):
+
+```xml
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+```
+
+[`examples/floating`](examples/floating) has one that opens into a panel, with a text
+field, and shares a counter with the screen.
 
 ## The API
 
@@ -122,14 +231,15 @@ The headers are the documentation:
 
 | Header | What it is for |
 | --- | --- |
-| [`vulkui/vulkui.h`](include/vulkui/vulkui.h) | layout, text, drawing, themes, animations and simple widgets |
-| [`vulkui/material.h`](include/vulkui/material.h) | the components of Material 3 |
-| [`vulkui/icons.h`](include/vulkui/icons.h) | the names of the icons |
-| [`vulkui/app.h`](include/vulkui/app.h) | the window and the loop, in every system |
-| [`vulkui/vulkan.h`](include/vulkui/vulkan.h) | for who already has a Vulkan surface and a loop; link only `vulkui::vulkui` |
+| [`vulkui/vulkui.h`](core/include/vulkui/vulkui.h) | the core: touch, layout, text, drawing and animations |
+| [`vulkui/md3.h`](md3/include/vulkui/md3.h) | Material 3: themes, shapes and components; link `vulkui::md3` |
+| [`vulkui/icons.h`](core/include/vulkui/icons.h) | the names of the icons |
+| [`vulkui/app.h`](core/include/vulkui/app.h) | the window and the loop, in every system |
+| [`vulkui/vulkan.h`](core/include/vulkui/vulkan.h) | for who already has a Vulkan surface and a loop; link only `vulkui::vulkui` |
+| [`vulkui/webgpu.h`](core/include/vulkui/webgpu.h) | the same with a WebGPU surface, when built with Emscripten |
 
 Types are called `VulkUISomething`, functions `vulkui_something()` and constants
-`VULKUI_SOMETHING`. The ones of `material.h` start with `M3` and `m3_`.
+`VULKUI_SOMETHING`. The components of `md3.h` start with `M3` and `m3_`.
 
 ### Ids
 
@@ -137,6 +247,7 @@ Each widget that can be touched has a number, chosen by the program and differen
 the others on the screen. Lists add the index to a base:
 
 ```c
+// ID_DELETE has to be far from the next id, for all the items to fit.
 if (vulkui_button(ui, ID_DELETE + i, r, "Delete", VULKUI_DANGER, true))
 ```
 
@@ -146,12 +257,16 @@ Widgets take a rectangle in pixels. A `VulkUIColumn` hands them out from top to 
 and `vulkui_split()` puts things side by side:
 
 ```c
+// A list that scrolls, with a card in it, with a line in the card.
 VulkUIColumn list = vulkui_scroll_begin(ui, ID_LIST, area, vulkui_dp(ui, 12));
 VulkUIColumn card = vulkui_card_begin(ui, ID_CARD, &list, vulkui_dp(ui, 10));
 VulkUIRect row = vulkui_next(&card, vulkui_dp(ui, VULKUI_BUTTON_HEIGHT));
 
+// Two buttons in that line: parts 0 and 1, of 2.
 vulkui_button(ui, ID_NO, vulkui_split(row, 0, 2, gap), "No", VULKUI_NORMAL, true);
 vulkui_button(ui, ID_YES, vulkui_split(row, 1, 2, gap), "Yes", VULKUI_PRIMARY, true);
+
+// What was begun last ends first.
 vulkui_card_end(ui, ID_CARD, &list, &card);
 vulkui_scroll_end(ui, ID_LIST, &list);
 ```
@@ -164,8 +279,10 @@ fraction.
 ### Typing
 
 ```c
+// Outside of the loop: the field changes it, and it has to stay.
 char name[64] = "";
 
+// Inside of the loop.
 vulkui_text_field(ui, ID_NAME, r, name, sizeof name,
                   &(VulkUITextField){ .label = "Name" });
 ```
@@ -185,8 +302,9 @@ if (vulkui_shortcut(ui, 'S', VULKUI_CTRL)) /* the command key in macOS */
         save();
 ```
 
-`vulkui_copy()` and `vulkui_paste()` use the clipboard of the system, and
-`vulkui_dropped()` tells which file was dropped on the window.
+`vulkui_clipboard()` and `vulkui_set_clipboard()` are the clipboard of the system, and
+`vulkui_dropped()` tells which file was dropped on the window. In a browser the keys only
+arrive while something has the keyboard.
 
 ### Code
 
@@ -211,8 +329,8 @@ With `vulkui_typing_near()` it tells the keyboard of a phone what is around the 
 for its suggestions and corrections. The header has a whole example.
 
 `vulkui_popup_begin()` puts something small over the rest without closing the keyboard
-nor stopping what is around it, as a list of suggestions. `vulkui_scrollbar()` goes next
-to any list.
+nor stopping what is around it, as a list of suggestions. `vulkui_scrollbar()`, of
+`md3.h`, goes next to any list.
 
 ### Dialogs
 
@@ -221,8 +339,10 @@ with an animation, and the program only has to stop drawing them:
 
 ```c
 if (asking) {
+        VulkUIRect r; // where to draw what goes in it
+
         if (!vulkui_modal_begin(ui, ID_DIALOG, VULKUI_DIALOG, max_width, height, &r)) {
-                asking = false; /* a tap outside, or the back button */
+                asking = false; // a tap outside, or the back button
         } else {
                 ...
                 vulkui_modal_end(ui);
@@ -235,9 +355,13 @@ does, the system takes care of it.
 
 ### Theme
 
+It is part of `md3.h`, as the dialogs and the cards.
+
 ```c
+// Light or dark, the color as 0xRRGGBB, and the style.
 VulkUITheme theme = vulkui_theme_from_color(dark, 0x7C5CFF, VULKUI_TONAL_SPOT);
 
+// The theme is copied, and used from now on.
 vulkui_set_theme(ui, &theme);
 ```
 
@@ -257,10 +381,12 @@ font has to be Roboto.
 `vulkui_spring()` gives a value that goes to its target by itself:
 
 ```c
+// 24, and little by little 32 after liked changes. 0 is the first value of ID_HEART.
 float size = vulkui_spring(ui, ID_HEART, 0, liked ? 32 : 24, VULKUI_SPRING_FAST);
 ```
 
-They are off if the user removed the animations in the settings of Android.
+They are off if the user removed the animations in the settings of Android, or asked a
+browser for less motion.
 
 ### New widgets
 
@@ -270,14 +396,123 @@ The ones in the library only use the shapes, the springs, `vulkui_clicked()`,
 ```c
 bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 {
+        // Larger while a finger is on it.
         float grow = vulkui_spring(ui, id, 0, vulkui_is_held(ui, id) ? 1.2f : 1,
-                                   VULKUI_SPRING_FAST);
+                                  VULKUI_SPRING_FAST);
 
+        // In the middle of its rectangle, with a color of the theme.
         vulkui_draw_circle(ui, r.x + r.w / 2, r.y + r.h / 2, r.h / 2 * grow,
                            vulkui_theme(ui)->primary);
+
+        // Looks at the touch, and says if this was tapped.
         return vulkui_clicked(ui, id, r);
 }
 ```
+
+## In a browser
+
+The same program, with the same loop, becomes a page. It is drawn with WebGPU, in a
+canvas. [The gallery](https://trindadedev13.github.io/VulkUI/gallery/) and
+[more windows](https://trindadedev13.github.io/VulkUI/floating/) run in the site, that is
+[one more program](https://trindadedev13.github.io/VulkUI/).
+
+### Building it
+
+With [Emscripten](https://emscripten.org) 7, that has to be active in the terminal:
+
+```bash
+emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON
+cmake --build build-web
+python3 -m http.server -d build-web/examples/gallery
+```
+
+And <http://localhost:8000/gallery.html> has the gallery. For your own program, what is
+different is the name of what it makes:
+
+```cmake
+add_executable(my_app main.c)
+target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
+if(EMSCRIPTEN)
+  set_target_properties(my_app PROPERTIES SUFFIX .html) # a page, not only a .js
+endif()
+```
+
+### Publishing it
+
+It is three files, `.html`, `.js` and `.wasm`, for any place that serves files, such as
+GitHub Pages: [`docs.yml`](.github/workflows/docs.yml) does it with the documentation. A
+browser only gives WebGPU to pages in `https://` or in `localhost`, so opening the
+`.html` from the disk does not work.
+
+### In a page of yours
+
+The page that it makes is only a canvas. To have the program in yours, leave out the
+`SUFFIX`, and add the canvas and the `.js`. The size is the one that the CSS gives to it:
+
+```html
+<canvas id="canvas" style="width: 400px; height: 600px"></canvas>
+<script>
+  var Module = {
+    // The browser has no WebGPU, or it could not be used.
+    onVulkUIFail: (why) => alert(why),
+    // Without this, the title of the page becomes the one of the program.
+    vulkuiKeepTitle: true,
+  };
+</script>
+<script src="my_app.js"></script>
+```
+
+`Module.canvas` can have another canvas. Without any, it makes one over the whole page.
+With `data-vulkui-scroll="page"` in the canvas, the wheel, and the fingers that go up or
+down, are for the page and not for the program.
+
+### More windows in the page
+
+`vulkui_window_open()` makes one that floats over the page, with a title and a button to
+close it, or without them if it is `.frameless`. If there is a
+`<canvas data-vulkui-window="ID">`, with the id of the window, it is drawn there instead.
+
+### What is different
+
+- There is a single thread for all the windows. They take turns in
+  `vulkui_next_frame()`, and a program that takes long in its loop stops the page.
+- A page can not read the fonts of the system. Roboto goes in the `.wasm`, and is 1 MB of
+  its 1.4 MB. `-DVULKUI_WEB_FONTS=/folder` takes `Roboto-Regular.ttf`, and the Medium and
+  Bold ones if they are there, from a folder instead of downloading them.
+- The files that it writes are in memory, and are lost with the page. To keep something,
+  use `localStorage` or IndexedDB, when `vulkui_is_leaving()` says so.
+- The theme follows the one of the browser, light or dark, and the animations are off if
+  the user asked for less motion.
+- The keyboard of a phone writes in a field that is not seen, so what is drawn is not
+  read by a screen reader.
+
+## On iOS
+
+It needs a Mac with Xcode, and iOS 15 or newer. CMake downloads MoltenVK, that turns
+Vulkan into Metal, and Roboto, because a program can not read the fonts of the system:
+both go inside of the program. In the simulator:
+
+```bash
+cmake -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator \
+  -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DVULKUI_EXAMPLES=ON
+cmake --build build-ios
+xcrun simctl install booted build-ios/examples/gallery/gallery.app
+xcrun simctl launch booted dev.vulkui.gallery
+```
+
+For an iPhone or an iPad use `iphoneos`, and `-G Xcode`, that signs the program with your
+team. Your own program also has to be a bundle:
+
+```cmake
+if(IOS)
+  vulkui_ios_app(my_app com.example.my-app) # its id for Apple
+endif()
+```
+
+What is different there:
+
+- There is only one window: `vulkui_window_allowed()` is always false.
+- There is no back button, so whatever opens needs another way to close.
 
 ## Limits
 
@@ -286,19 +521,25 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 - One finger, or two for a zoom. The text fields do not select text yet.
 - No screen reader support.
 - On computers the theme starts light: GLFW does not tell which one the system uses.
-- No iOS.
+- In Android the windows that float end with the process: it is kept while one is visible,
+  but not by "force stop" nor by some manufacturers.
+- In a browser it needs WebGPU: without it, it only says so. There is no version for
+  WebGL. It is only tested in Chrome.
 - Version 0.4: the API may still change.
 
-## Building the example
+## Building the examples
 
-On a computer:
+For a browser, see [In a browser](#in-a-browser), and for a phone of Apple, [On iOS](#on-ios). On a computer:
 
 ```bash
 cmake -B build -DVULKUI_EXAMPLES=ON
 cmake --build build
 ```
 
-For Android, with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
+`examples/docs` also needs Python 3.8, that takes its texts out of this file, the headers
+and its `examples.h`. Without it, it is left out.
+
+For Android (this one, `examples/floating` or `examples/docs`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
 make a key):
 
 ```bash
@@ -310,36 +551,77 @@ vapk run .
 ## Tests
 
 They do not need a screen, but they do need a Vulkan driver with
-`VK_EXT_headless_surface` (lavapipe), the validation layers and a font:
+`VK_EXT_headless_surface` (lavapipe, or MoltenVK on macOS), the validation layers and a font:
 
 ```bash
 cmake -B build -DVULKUI_TESTS=ON -DVULKUI_TEST_FONT=/path/to/Roboto-Regular.ttf
 cmake --build build && ctest --test-dir build --output-on-failure
 ```
 
-To test your own program in the same way, link `vulkui_headless` and look for what is on
+On macOS, with the layers of Homebrew, put `DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib`
+before `ctest`: without it Vulkan does not find them.
+
+The version for the web is tested in Chrome or Chromium, with Node and Playwright:
+
+```bash
+npm install playwright-core
+CHROME=/path/to/chrome node tests/web.js build-web/examples
+```
+
+The one for iOS is tested in a simulator that is already on. `tests/ios` is a program that
+touches itself:
+
+```bash
+cmake -S tests/ios -B build-test -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator \
+  -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
+cmake --build build-test
+tests/ios/run.sh build-test screen
+```
+
+`tests/pictures` takes pictures of all of the gallery: `-DGALLERY_TOUR=ON` builds one that
+goes through its pages by itself, and `take.sh` takes one of each thing that it shows. The
+VulkUI workflow does it in every system, and leaves them in its `Gallery` artifact.
+
+To test your own program without a screen, link `vulkui_headless` and look for what is on
 the screen with `vulkui_find_text()`.
 
 ## Code
 
 | Where | What it has |
 | --- | --- |
-| `src/context.c` | life cycle, frames and theme |
-| `src/draw.c`, `path.c`, `shapes.c`, `layer.c` | rectangles, lines, the shapes of Material and what goes over the rest |
-| `src/font.c`, `text.c`, `image.c` | glyphs, text and images |
-| `src/color.c`, `hct.c`, `theme.c` | colors and themes |
-| `src/input.c`, `layout.c`, `scrollbar.c`, `modal.c`, `popup.c` | touch, keys, scrolling, cards, sheets, dialogs and popups |
-| `src/edit.c`, `typing.c` | typing: in the fields, and in widgets that keep their own text |
-| `src/m3/` | the components of Material 3 |
-| `src/widgets.c`, `color_picker.c` | the simple widgets |
-| `src/spring.c` | animations |
-| `src/gpu_*.c` | the Vulkan renderer |
-| `src/app/app.c` | the loop, the same for all systems |
-| `src/app/android/`, `src/app/desktop/` | what is different in each one |
-| `shaders/` | run `build.sh` after changing one (uses `glslangValidator`) |
+| `core/` | what the others are made of: `include/`, `src/` and its `CMakeLists.txt`, as in `md3/` |
+| `core/src/context.c` | life cycle and frames |
+| `core/src/draw.c`, `path.c`, `layer.c` | rectangles, lines and what goes over the rest |
+| `core/src/font.c`, `text.c`, `image.c` | glyphs, text and images |
+| `core/src/color.c` | colors |
+| `core/src/input.c`, `layout.c`, `pager.c`, `popup.c` | touch, scrolling, pages and popups |
+| `core/src/edit.c`, `typing.c` | typing: in the fields, and in widgets that keep their own text; keys and the clipboard |
+| `core/src/spring.c` | animations |
+| `md3/` | all of Material 3: a file for each group of components, and the ones below. The core never includes anything of it |
+| `md3/src/module.c` | what joins it to the core, and what it remembers |
+| `md3/src/theme.c`, `hct.c`, `shapes.c`, `state.c` | the themes, their colors, the shapes, and how what is touched looks |
+| `md3/src/modal.c`, `scrollbar.c`, `widgets.c`, `color_picker.c` | sheets, dialogs, scrollbars and the simple widgets |
+| `core/src/gpu_*.c` | the Vulkan renderer |
+| `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
+| `core/src/app/app.c` | the loop, the same for all systems |
+| `core/src/app/android/`, `core/src/app/desktop/`, `core/src/app/ios/`, `core/src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; on iOS, it is for UIKit; in a browser each window is a fiber |
+| `examples/docs/` | the documentation: `content.py` takes what it shows out of this file, the headers and `examples.h` |
+| `docs/` | puts the examples together in the site |
+| `shaders/` | the same shader in GLSL and WGSL; run `build.sh` after changing one (uses `glslangValidator`) |
 | `icons/` | `build.py` makes the font of icons from the names in `names.txt` |
 
-To add a system, write the functions at the end of `src/app/app_internal.h`.
+To make the site, with Emscripten and Python, and see it in <http://localhost:8000>:
+
+```bash
+emcmake cmake -B build-web -DVULKUI_DOCS=ON
+cmake --build build-web
+python3 -m http.server -d build-web/site
+```
+
+The only class that is not from Android, 768 bytes that hear the touches of a window that
+floats, is written by `core/src/app/android/listener.py`, without Java.
+
+To add a system, write the functions at the end of `core/src/app/app_internal.h`.
 
 ## License
 
@@ -348,6 +630,6 @@ distributed.
 
 - `third_party/stb_truetype.h` is by Sean Barrett (public domain or MIT).
 - Under the [Apache License 2.0](LICENSE-APACHE): the icons are some of Google's
-  Material Symbols; `src/hct.c` is a port of material-color-utilities and `src/shapes.c`
+  Material Symbols; `md3/src/hct.c` is a port of material-color-utilities and `md3/src/shapes.c`
   of graphics-shapes and the shapes of Compose Material 3; the components follow the
   measures and animations of Compose Material 3.

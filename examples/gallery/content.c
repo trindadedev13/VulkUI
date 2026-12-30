@@ -9,6 +9,7 @@ enum {
         PHOTOS = ID_CONTENT,
         TABS,
         TABS_2,
+        PAGER,
         LIST_CARD,
         SHAPES,
         TYPE,
@@ -81,10 +82,16 @@ static void tabs(Gallery *g, VulkUI *ui, VulkUIColumn *list)
         static const M3Item names[] = { { .label = "Overview" },
                                         { .label = "Details" },
                                         { .label = "Reviews" } };
-        M3Tabs second = { .secondary = true };
+        static const char *const texts[] = { "Swipe to see the details",
+                                             "Swipe to see the reviews",
+                                             "This is the last page" };
+        float position = vulkui_pager_position(ui, PAGER);
+        M3Tabs first = { .position = &position };
+        M3Tabs second = { .secondary = true, .position = &position };
+        VulkUIPages pages;
         float h = m3_tabs_height(ui, items, 3, NULL);
         int hit = m3_tabs(ui, TABS, vulkui_next(list, h), items, 3, g->tabs,
-                          NULL);
+                          &first);
 
         if (hit < 0)
                 hit = m3_tabs(ui, TABS_2,
@@ -95,6 +102,16 @@ static void tabs(Gallery *g, VulkUI *ui, VulkUIColumn *list)
                 vulkui_next(list, m3_tabs_height(ui, names, 3, &second));
         if (hit >= 0)
                 g->tabs = hit;
+
+        pages = vulkui_pager(ui, PAGER, vulkui_next(list, vulkui_dp(ui, 96)), 3,
+                             &g->tabs);
+        while (vulkui_next_page(ui, &pages)) {
+                vulkui_draw_rect(ui, pages.area, vulkui_dp(ui, 12),
+                                 vulkui_theme(ui)->surface_container);
+                vulkui_label(ui, VULKUI_BODY_LARGE, pages.area, VULKUI_CENTER,
+                             vulkui_theme(ui)->on_surface, texts[pages.i],
+                             false);
+        }
 }
 
 /* apart from each other by 2 dp; the first one leaves with a swipe */

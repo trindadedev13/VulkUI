@@ -1,0 +1,416 @@
+name: VulkUI
+
+on:
+  push:
+    paths: # what is compiled or tested; not docs/, the README nor the licenses
+      - core/**
+      - md3/**
+      - shaders/**
+      - icons/**
+      - third_party/**
+      - examples/**
+      - tests/**
+      - cmake/**
+      - CMakeLists.txt
+      - .github/workflows/vulkui.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a push cancels what is still running for the older ones of the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GALLERY: examples/gallery
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, system: linux, os: ubuntu-24.04, package: vulkui-linux-x86_64 }
+          - { name: windows, system: windows, os: windows-latest, package: vulkui-windows-x64 }
+          - { name: macos + ios, system: macos, os: macos-latest, package: vulkui-macos-arm64 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0" # or it only works in the macOS of the runner
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the Vulkan driver and the libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libglfw3-dev \
+            libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers fonts-roboto-unhinted \
+            xvfb imagemagick
+          font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
+          echo "TEST_FONT=$font" >> "$GITHUB_ENV"
+
+      - name: Install the Vulkan driver and the font (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install vulkan-loader vulkan-validationlayers molten-vk
+          cd "$RUNNER_TEMP"
+          curl -sSfLO https://github.com/googlefonts/roboto-2/releases/download/v2.138/roboto-unhinted.zip
+          echo "70f64c718510a601fbcf752aafe644314dacaeb85474dc689c89787c4a72a728  roboto-unhinted.zip" |
+            shasum -a 256 -c
+          unzip -qoj roboto-unhinted.zip Roboto-Regular.ttf
+          echo "TEST_FONT=$PWD/Roboto-Regular.ttf" >> "$GITHUB_ENV"
+
+      - name: Build
+        shell: bash
+        run: |
+          tests=
+          if [ -n "$TEST_FONT" ]; then
+            tests="-DVULKUI_TESTS=ON -DVULKUI_TEST_FONT=$TEST_FONT"
+          fi
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON $tests
+          cmake --build build --config Release --parallel
+
+      - name: Test
+        if: runner.os != 'Windows' # which has no driver without a screen
+        run: |
+          # where Homebrew puts the validation layers. Here and not in env:,
+          # because macOS takes DYLD_* away from its own bash.
+          if [ "$RUNNER_OS" = macOS ]; then
+            export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
+          fi
+          ctest --test-dir build --output-on-failure
+
+      - name: Make the package, and build the gallery with it
+        shell: bash
+        run: |
+          cmake --install build --config Release --prefix package
+          cmake -S "$GALLERY" -B build-gallery -DCMAKE_BUILD_TYPE=Release \
+            -DGALLERY_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
+          cmake --build build-gallery --config Release
+
+      - name: Build it without Material 3
+        shell: bash
+        run: |
+          cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release -DVULKUI_MD3=OFF
+          cmake --build build-core --config Release --parallel
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.package }}
+          path: package
+          if-no-files-found: error
+
+      - name: Build the gallery that shows all of itself
+        shell: bash
+        run: |
+          cmake -S "$GALLERY" -B build-tour -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON \
+            -DGALLERY_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
+          cmake --build build-tour --config Release
+
+      - name: Take pictures of the gallery (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a -s "-screen 0 420x800x24" bash -c '
+            build-tour/gallery > tour.txt 2>&1 &
+            tests/pictures/take.sh tour.txt pictures import -window root'
+
+      - name: Take pictures of the gallery (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          swiftc -o window tests/pictures/window.swift
+          export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
+          build-tour/gallery > tour.txt 2>&1 &
+          for _ in $(seq 100); do
+            id=$(./window)
+            [ -n "$id" ] && break
+            sleep 0.2
+          done
+          tests/pictures/take.sh tour.txt pictures screencapture -x -o -l "$id" || (cat tour.txt; exit 1)
+          kill %1
+
+      - name: Take pictures of the gallery (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # Chrome brings a driver without a GPU. An administrator only gets the
+          # ones of the registry, and not the ones of VK_DRIVER_FILES.
+          driver=$(ls -d "/c/Program Files/Google/Chrome/Application/"*/vk_swiftshader_icd.json | tail -n 1)
+          cp "$(dirname "$driver")/vulkan-1.dll" build-tour/Release
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' \
+            /v "$(cygpath -w "$driver")" /t REG_DWORD /d 0 /f
+          build-tour/Release/gallery.exe > tour.txt 2>&1 &
+          tests/pictures/take.sh tour.txt pictures pwsh -File tests/pictures/windows.ps1 ||
+            (cat tour.txt; exit 1)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gallery-${{ matrix.system }}
+          path: pictures
+          if-no-files-found: error
+
+      # In the job of macOS, and not in another one, because the machines with it
+      # are few and take long to get.
+      - name: Turn an iPhone on, in the simulator (iOS)
+        if: ${{ runner.os == 'macOS' && !cancelled() }}
+        run: | # it goes on starting while the next step builds
+          # or the keyboard would not be on the screen
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = sorted(k for k in devices if "iOS" in k and devices[k])[-1]
+          print(next(d["udid"] for d in devices[ios] if "iPhone" in d["name"]))')"
+
+      - name: Make the packages, and build the gallery with them (iOS)
+        id: ios
+        if: ${{ runner.os == 'macOS' && !cancelled() }}
+        run: |
+          unset MACOSX_DEPLOYMENT_TARGET
+          for sdk in iphoneos iphonesimulator; do
+            ios="-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=$sdk -DCMAKE_OSX_ARCHITECTURES=arm64
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release"
+            cmake -S . -B "build-ios/$sdk" $ios
+            cmake --build "build-ios/$sdk" --parallel
+            cmake --install "build-ios/$sdk" --prefix "package-ios/$sdk"
+            cmake -S "$GALLERY" -B "build-ios/gallery-$sdk" $ios -DGALLERY_FIND_VULKUI=ON \
+              -Dvulkui_DIR="$PWD/package-ios/$sdk/lib/cmake/vulkui"
+            cmake --build "build-ios/gallery-$sdk" --parallel
+          done
+          cmake -S tests/ios -B build-ios/test $ios
+          cmake --build build-ios/test --parallel
+          cmake -S "$GALLERY" -B build-ios/tour $ios -DGALLERY_TOUR=ON -DGALLERY_FIND_VULKUI=ON \
+            -Dvulkui_DIR="$PWD/package-ios/iphonesimulator/lib/cmake/vulkui"
+          cmake --build build-ios/tour --parallel
+          mkdir apps
+          mv build-ios/test/ios_test.app build-ios/gallery-iphonesimulator/gallery.app apps
+
+      - name: Test in the simulator (iOS)
+        id: simulator
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        run: |
+          xcrun simctl bootstatus booted > /dev/null
+          tests/ios/run.sh apps screen
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        with:
+          name: ios-screen
+          path: screen
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        with:
+          name: vulkui-ios
+          path: package-ios
+          if-no-files-found: error
+
+      - name: Take pictures of the gallery (iOS)
+        id: ios-pictures
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: |
+          xcrun simctl terminate booted dev.vulkui.gallery || true
+          xcrun simctl install booted build-ios/tour/gallery.app
+          touch tour-ios.txt
+          xcrun simctl launch --stdout="$PWD/tour-ios.txt" --stderr="$PWD/tour-ios.txt" \
+            booted dev.vulkui.gallery
+          tests/pictures/take.sh tour-ios.txt pictures-ios xcrun simctl io booted screenshot
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.ios-pictures.outcome == 'success' }}
+        with:
+          name: gallery-ios
+          path: pictures-ios
+          if-no-files-found: error
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EMSDK_VERSION: 7.0.5 # the same as in docs.yml
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Emscripten
+        run: |
+          git clone -q --depth 1 -b "$EMSDK_VERSION" \
+            https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Build
+        run: |
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON
+          cmake --build build --parallel
+
+      - name: Test in Chrome, with a GPU made of software
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/web" playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
+            node tests/web.js build/examples
+
+      - name: Make the package, and build the gallery with it
+        run: |
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          cmake --install build --prefix package
+          emcmake cmake -S "$GALLERY" -B build-gallery -DCMAKE_BUILD_TYPE=Release \
+            -DGALLERY_FIND_VULKUI=ON -Dvulkui_DIR="$PWD/package/lib/cmake/vulkui"
+          cmake --build build-gallery
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vulkui-web
+          path: package
+          if-no-files-found: error
+
+      - name: Take pictures of the gallery
+        run: |
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S "$GALLERY" -B build-tour -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON \
+            -DGALLERY_FIND_VULKUI=ON -Dvulkui_DIR="$PWD/package/lib/cmake/vulkui" \
+            -DCMAKE_C_FLAGS=-DHOLD=12 # the driver of Chrome is slow
+          cmake --build build-tour
+          NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
+            node tests/pictures/web.js build-tour pictures
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gallery-web
+          path: pictures
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: # the same as in build.yml
+      VAPK_COMMIT: 5be899a2ba82ce0d3193fe594650b287a2f95454
+      BUILD_TOOLS: 34.0.0
+      NDK: 27.2.12479018
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the Android SDK and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdkmanager" --install "platforms;android-34" \
+            "build-tools;$BUILD_TOOLS" "ndk;$NDK" > /dev/null
+          echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+
+      - name: Build vapk
+        run: |
+          git init -q "$RUNNER_TEMP/vapk"
+          cd "$RUNNER_TEMP/vapk"
+          git fetch -q --depth 1 https://github.com/trindadedev13/vapk "$VAPK_COMMIT"
+          git checkout -q FETCH_HEAD
+          # vapk is written for Android's libc. In glibc, struct DIR is called
+          # __dirstream, and fcntl.h has to be included.
+          CFLAGS="-D__dirstream=DIR -include fcntl.h" ruby make.rb
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Make the package, and build the gallery with it
+        run: |
+          toolchain="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            android="-DCMAKE_TOOLCHAIN_FILE=$toolchain -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26"
+            cmake -S . -B "build/$abi" $android \
+              -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR="lib/$abi"
+            cmake --build "build/$abi" --parallel
+            cmake --install "build/$abi" --prefix package
+            cmake -S "$GALLERY" -B "build-gallery/$abi" $android \
+              -DCMAKE_BUILD_TYPE=Release -DGALLERY_FIND_VULKUI=ON \
+              -Dvulkui_DIR="$PWD/package/lib/$abi/cmake/vulkui"
+            cmake --build "build-gallery/$abi"
+          done
+
+      - name: Build the examples
+        run: |
+          mkdir apks
+          for name in gallery floating docs; do
+            cd "$GITHUB_WORKSPACE/examples/$name"
+            # only an example: a new key each time, so uninstall the old one first
+            keytool -genkeypair -keystore $name.keystore -alias $name \
+              -storepass android -dname CN=$name -keyalg RSA -validity 9999
+            vapk run .
+            apksigner verify .build/signed.apk
+            mv .build/signed.apk "$GITHUB_WORKSPACE/apks/$name.apk"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vulkui-android
+          path: package
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Examples
+          path: apks
+          if-no-files-found: error
+
+      - name: Build the gallery that shows all of itself
+        working-directory: examples/gallery
+        run: | # for the processor of the emulator
+          sed -i 's/arm64-v8a/x86_64/g' project.yml
+          cmake -S . -B .build/x86_64 -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON
+          vapk run .
+          mv .build/signed.apk "$GITHUB_WORKSPACE/tour.apk"
+
+      - name: Turn a phone on, in the emulator
+        run: |
+          export ANDROID_AVD_HOME="$HOME/.android/avd" # the two agree on it
+          mkdir -p "$ANDROID_AVD_HOME"
+          image="system-images;android-34;google_apis;x86_64"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.txt 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 300 "$adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' ||
+            (tail -n 40 emulator.txt; exit 1)
+
+      - name: Take pictures of the gallery
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          # Android explains the full screen over the first one
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb install tour.apk
+          adb logcat -c
+          adb logcat -v raw -s tour > tour.txt &
+          adb shell am start -W -n dev.vulkui.gallery/android.app.NativeActivity
+          tests/pictures/take.sh tour.txt pictures bash -c 'adb exec-out screencap -p > "$1"' - ||
+            (adb logcat -d | grep -iE 'vulkui|vulkan|gallery|DEBUG' | tail -n 60; tail emulator.txt; exit 1)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gallery-android
+          path: pictures
+          if-no-files-found: error
+
+  pictures: # all of them in one artifact, with a folder for each system
+    needs: [desktop, web, android]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/upload-artifact/merge@v7
+        with:
+          name: Gallery
+          pattern: gallery-*
+          separate-directories: true # and the others stay, for when only a
+          # part of the jobs runs again

@@ -9,13 +9,21 @@ if(VULKUI_APP)
   set_target_properties(vulkui_app PROPERTIES EXPORT_NAME app)
   install(TARGETS vulkui_app EXPORT vulkui)
 endif()
+if(VULKUI_MD3)
+  set_target_properties(vulkui_md3 PROPERTIES EXPORT_NAME md3)
+  install(TARGETS vulkui_md3 EXPORT vulkui)
+  install(DIRECTORY md3/include/vulkui DESTINATION include)
+endif()
 install(EXPORT vulkui FILE vulkui-targets.cmake NAMESPACE vulkui::
   DESTINATION ${VULKUI_CMAKE_DIR})
-install(DIRECTORY include/vulkui DESTINATION include)
+install(DIRECTORY core/include/vulkui DESTINATION include)
 install(FILES LICENSE LICENSE-APACHE DESTINATION .)
 
 write_basic_package_version_file(${PROJECT_BINARY_DIR}/vulkui-config-version.cmake
   COMPATIBILITY SameMinorVersion)
+if(IOS)
+  install(FILES cmake/Ios.cmake DESTINATION ${VULKUI_CMAKE_DIR})
+endif()
 install(FILES cmake/vulkui-config.cmake
   ${PROJECT_BINARY_DIR}/vulkui-config-version.cmake
   DESTINATION ${VULKUI_CMAKE_DIR})

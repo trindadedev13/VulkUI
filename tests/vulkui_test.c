@@ -389,6 +389,56 @@ static void test_inputs(void)
               "a new time");
 }
 
+static void test_pager(void)
+{
+        float x, y, x0 = 0, x1;
+
+        reveal(PAGE_CONTENT, "Swipe to see the reviews");
+        check(vulkui_find_text(ui, "Swipe to see the reviews", &x, &y) &&
+                      !vulkui_find_text(ui, "This is the last page", &x, &y),
+              "a tab changes the page, and only that one is drawn");
+        vulkui_find_text(ui, "Swipe to see the reviews", &x, &y);
+        drag(x, y, -300, 0, 40);
+        check(gallery.tabs == 1, "a short and slow swipe stays in the page");
+        drag(x, y, -200, 0, 4);
+        check(gallery.tabs == 2, "a fast one goes to the next");
+        drag(x, y, -900, 0, 8);
+        check(gallery.tabs == 2, "there is nothing after the last one");
+        settle();
+        vulkui_find_text(ui, "This is the last page", &x0, &y);
+        touch(x, y, true, false);
+        touch(x - 60, y, false, false);
+        touch(x - 500, y, false, false);
+        run(NULL);
+        check(vulkui_find_text(ui, "This is the last page", &x1, &y) &&
+                      x1 < x0 - 4,
+              "but it stretches");
+        picture("pager_edge");
+        touch(x - 500, y, false, true);
+        settle();
+        check(vulkui_find_text(ui, "This is the last page", &x1, &y) &&
+                      fabsf(x1 - x0) < 1,
+              "and goes back");
+        drag(x, y, 700, 0, 40);
+        check(gallery.tabs == 1, "a long one goes back");
+        touch(x, y, true, false);
+        touch(x - 60, y, false, false);
+        touch(x - 540, y, false, false);
+        picture("pager");
+        check(vulkui_find_text(ui, "This is the last page", &x, &y),
+              "two pages are seen while a finger moves them");
+        touch(x, y, false, true);
+        settle();
+        gallery.tabs = 0;
+        check(shows("Swipe to see the details"), "the program changes it too");
+        gallery.tabs = 1;
+        settle();
+        reveal(PAGE_CONTENT, "Swipe to see the reviews");
+        vulkui_find_text(ui, "Swipe to see the reviews", &x, &y);
+        drag(x, y, 0, -400, 8);
+        check(gallery.tabs == 1, "up and down it is the list that moves");
+}
+
 static void test_content(void)
 {
         float x, y;
@@ -397,6 +447,7 @@ static void test_content(void)
         picture("content");
         tap_text("Trips");
         check(gallery.tabs == 1, "tabs");
+        test_pager();
         reveal(PAGE_CONTENT, "Swipe me");
         check(vulkui_find_text(ui, "Swipe me", &x, &y), "item of a list");
         drag(x, y, 60, 0, 40);
@@ -696,8 +747,8 @@ static void test_own_text(void)
         run(NULL);
         check(!note_save && note_used, "another one is not the same");
 
-        vulkui_copy(ui, "\xc3\xa7 copied");
-        check(strcmp(vulkui_paste(ui), "\xc3\xa7 copied") == 0, "copies");
+        vulkui_set_clipboard(ui, "\xc3\xa7 copied");
+        check(strcmp(vulkui_clipboard(ui), "\xc3\xa7 copied") == 0, "copies");
         run(&(VulkUITouch){ .x = 200, .y = 500, .zoom = 1.5f });
         run(&(VulkUITouch){ .x = 5, .y = 500, .zoom = 1.5f });
         run(NULL);
@@ -799,6 +850,50 @@ static void test_colors(void)
               "light and dark colors");
 }
 
+static bool pixel_is(const uint8_t *p, int color, int alpha)
+{
+        return abs(p[0] - color) < 3 && abs(p[1] - color) < 3 &&
+               abs(p[2] - color) < 3 && abs(p[3] - alpha) < 3;
+}
+
+/* a window that floats: one half is empty, and then it grows */
+static void test_transparent(void *font, size_t size)
+{
+        VulkUI *u = vulkui_create(
+                &(VulkUIConfig){ .font = font, .font_size = size });
+        uint32_t w = 0, h = 0, side;
+        uint8_t *p;
+
+        check(u && headless_attach_transparent(u, 64, 64), "transparent");
+        for (side = 64; u && side <= 96; side += 32) {
+                VulkUIFrame f = { .width = (float)side, .height = (float)side };
+
+                if (side > 64) {
+                        vulkui_surface_changed(u, side, side);
+                        vulkui_present(u);
+                }
+                vulkui_begin(u, &f);
+                vulkui_draw_rect(u, (VulkUIRect){ 0, 0, 16, f.height }, 0,
+                                 0xFFFFFFFF);
+                vulkui_draw_rect(u, (VulkUIRect){ 16, 0, 16, f.height }, 0,
+                                 0x80FFFFFF);
+                vulkui_end(u);
+                check(vulkui_present(u) == VULKUI_OK, "show it");
+                p = vulkui_capture(u, &w, &h);
+                check(p && w == side && h == side, "the size that was asked");
+                if (p) {
+                        const uint8_t *row = p + (size_t)w * (h / 2) * 4;
+
+                        check(pixel_is(row + 8 * 4, 255, 255), "solid");
+                        check(pixel_is(row + 24 * 4, 128, 128),
+                              "premultiplied");
+                        check(pixel_is(row + 48 * 4, 0, 0), "nothing");
+                }
+                free(p);
+        }
+        vulkui_destroy(u);
+}
+
 static void test_life_cycle(void *font, size_t size)
 {
         VulkUIConfig bad = { .font = "not a font at all", .font_size = 18 };
@@ -855,6 +950,7 @@ int main(int argc, char **argv)
         test_own_text();
         test_popup();
         test_colors();
+        test_transparent(font, config.font_size);
         test_life_cycle(font, config.font_size);
         vulkui_destroy(ui);
         free(font);

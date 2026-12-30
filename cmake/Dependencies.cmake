@@ -38,3 +38,16 @@ macro(vulkui_find_glfw)
     FetchContent_MakeAvailable(glfw)
   endif()
 endmacro()
+
+# for the systems where a program can not use the fonts of the system
+function(vulkui_download_roboto folder)
+  FetchContent_Declare(roboto
+    URL https://github.com/googlefonts/roboto-2/releases/download/v2.138/roboto-unhinted.zip
+    URL_HASH SHA256=70f64c718510a601fbcf752aafe644314dacaeb85474dc689c89787c4a72a728)
+  FetchContent_MakeAvailable(roboto)
+  file(GLOB_RECURSE fonts ${roboto_SOURCE_DIR}/Roboto-Regular.ttf)
+  list(FILTER fonts EXCLUDE REGEX __MACOSX)
+  list(GET fonts 0 font)
+  get_filename_component(font ${font} DIRECTORY)
+  set(${folder} ${font} PARENT_SCOPE)
+endfunction()

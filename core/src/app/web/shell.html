@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- The page of a program made with VulkUI, if it has none: --shell-file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, interactive-widget=resizes-visual">
+<title>VulkUI</title>
+<style>
+:root { color-scheme: light dark }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none }
+#canvas { display: block; width: 100%; height: 100% }
+#why { position: fixed; inset: 0; margin: auto; padding: 24px; height: fit-content; max-width: 30em; font: 17px/1.5 system-ui, sans-serif; text-align: center }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<p id="why" hidden></p>
+<script>
+var Module = {
+  canvas: document.getElementById("canvas"),
+  onVulkUIFail(text) {
+    const why = document.getElementById("why");
+    why.textContent = text + ". Use a recent Chrome, Edge, Safari or Firefox, with the acceleration of graphics turned on.";
+    why.hidden = false;
+  },
+};
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
