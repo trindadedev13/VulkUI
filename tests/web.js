@@ -124,7 +124,7 @@ async function floating() {
 
 async function docs() {
   const problems = [];
-  const { browser, page } = await open("docs/vulkui_docs.html", GPU, problems);
+  const { browser, page } = await open("docs/index.html", GPU, problems);
   const copied = () => page.evaluate(() => navigator.clipboard.readText());
 
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -136,6 +136,13 @@ async function docs() {
     await page.mouse.click(200, 110);
     return (await copied()) === "VULKUI_ICON_ALARM";
   });
+  const at = () => page.evaluate(() => location.hash);
+  await until("has an address", async () => (await at()) === "#search");
+  await page.evaluate(() => (location.hash = "m3_button"));
+  await until("that can be a name", async () => (await at()) === "#reference/material/buttons");
+  await page.goBack();
+  await page.goBack();
+  await until("and goes back", async () => (await at()) === "#search");
   await browser.close();
   assert.deepStrictEqual(problems, []);
 }

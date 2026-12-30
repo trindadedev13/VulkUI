@@ -1,17 +1,11 @@
 # Alone, or with -DVULKUI_EXAMPLES=ON in the library. It needs Python 3.8, to take
-# the docs out of the source, and a compiler with the nullptr of C23, for docs/examples.h.
+# the docs out of the source.
 cmake_minimum_required(VERSION 3.22)
 project(vulkui_docs_app LANGUAGES C)
 
 find_package(Python3 3.8 COMPONENTS Interpreter)
-include(CheckCSourceCompiles)
-set(CMAKE_REQUIRED_FLAGS -std=c2x)
-check_c_source_compiles(
-  "int main(void) { int *a = nullptr; return a != 0; }"
-  VULKUI_HAVE_C23)
-unset(CMAKE_REQUIRED_FLAGS)
-if(NOT Python3_Interpreter_FOUND OR NOT VULKUI_HAVE_C23)
-  message(STATUS "Without the app of the docs: it needs Python 3.8 and C23")
+if(NOT Python3_Interpreter_FOUND)
+  message(STATUS "Without the app of the docs: it needs Python 3.8")
   return()
 endif()
 
@@ -40,11 +34,11 @@ add_custom_command(
   OUTPUT ${MADE}/content.h ${MADE}/mono.h ${MADE}/examples_list.h
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/content.py
           ${MADE} ${MONO}
-  DEPENDS content.py ${ROOT}/docs/build.py ${ROOT}/docs/examples.h
+  DEPENDS content.py source.py examples.h
           ${ROOT}/README.md ${HEADERS} ${MONO}
   VERBATIM)
 
-set(SOURCES content.c examples.c main.c text.c
+set(SOURCES address.c content.c examples.c main.c text.c
   ${MADE}/content.h ${MADE}/mono.h ${MADE}/examples_list.h)
 if(ANDROID)
   add_library(vulkui_docs SHARED ${SOURCES})
@@ -55,10 +49,11 @@ if(ANDROID)
 else()
   add_executable(vulkui_docs WIN32 ${SOURCES})
 endif()
-if(EMSCRIPTEN) # a page, not only a script
-  set_target_properties(vulkui_docs PROPERTIES SUFFIX .html)
+if(EMSCRIPTEN) # it has a page of its own
+  foreach(file index.html icon.svg)
+    configure_file(${file} ${file} COPYONLY)
+  endforeach()
 endif()
 target_include_directories(vulkui_docs PRIVATE ${MADE})
 target_link_libraries(vulkui_docs PRIVATE vulkui::app)
 set_target_properties(vulkui_docs PROPERTIES C_STANDARD 11)
-set_source_files_properties(examples.c PROPERTIES COMPILE_OPTIONS -std=gnu2x)

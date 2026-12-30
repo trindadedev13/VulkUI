@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!-- The site was made of pages before: their addresses go to the same place. -->
+<meta charset="utf-8">
+<title>VulkUI</title>
+<p>It is not here. <a href="/VulkUI/">Go to the documentation</a>.</p>
+<script>
+const file = location.pathname.split("/").pop().replace(/\.html$/, "");
+const id = location.hash.slice(1);
+const to = {
+  guide: "guide/" + id,
+  components: "examples/" + id,
+  web: "guide/in-a-browser",
+  icons: "icons",
+}[file] || (/^(vulkui|material|app|vulkan|webgpu|surface)$/.test(file) ? `reference/${file}/${id || "about"}` : "");
+location.replace("/VulkUI/" + (to && "#" + to));
+</script>

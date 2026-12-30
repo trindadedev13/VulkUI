@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The examples of the page of components. pictures.c draws them, and build.py
- * shows the code of each one next to its picture: so what is on the page always
- * compiles and always looks like that.
+/* What is in the tab of examples. Each one runs next to its own code, that
+ * content.py takes from here: so what is shown always compiles.
  *
  * EXAMPLE(name, height in dp) is after a comment with a title and a text, and
- * GROUP starts a part of the page. The variables of each example are static so
- * that it is whole. They are in C23, the library is not. The comments are narrow
- * to fit in the column of the page. */
+ * GROUP starts a part of the list. The variables of each example are static so
+ * that it is whole. The comments are narrow to fit in a phone. */
 
 /* GROUP Actions */
 
@@ -113,7 +111,7 @@ EXAMPLE(split_button, 188)
 
         // The menu goes next to the button, and closes
         // itself after a choice.
-        if (m3_menu(ui, 2, r, others, 2, &open, nullptr) == 0)
+        if (m3_menu(ui, 2, r, others, 2, &open, NULL) == 0)
                 puts("later");
 }
 
@@ -238,7 +236,7 @@ EXAMPLE(chips, 64)
 EXAMPLE(sliders, 196)
 {
         static float volume = 0.6f, balance = 0.7f, from = 0.2f, to = 0.8f;
-        float h = m3_slider_height(ui, nullptr);
+        float h = m3_slider_height(ui, NULL);
 
         // With 4 stops between the ends.
         m3_slider(ui, 1, vulkui_next(&page, h), &volume,
@@ -250,7 +248,7 @@ EXAMPLE(sliders, 196)
                   &(M3Slider){ .centered = true });
 
         // Two handles, for a range.
-        m3_range_slider(ui, 3, vulkui_next(&page, h), &from, &to, nullptr);
+        m3_range_slider(ui, 3, vulkui_next(&page, h), &from, &to, NULL);
 }
 
 /* GROUP Text and dates */
@@ -343,13 +341,13 @@ EXAMPLE(time_dialog, 600)
         static bool asking = true;
 
         VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
-        r.w = m3_button_width(ui, "Alarm", nullptr);
-        if (m3_button(ui, 2, r, "Alarm", nullptr))
+        r.w = m3_button_width(ui, "Alarm", NULL);
+        if (m3_button(ui, 2, r, "Alarm", NULL))
                 asking = true;
 
         // Any answer closes it: the program just stops
         // drawing it.
-        if (asking && m3_time_dialog(ui, 1, &alarm, nullptr) != M3_WAITING)
+        if (asking && m3_time_dialog(ui, 1, &alarm, NULL) != M3_WAITING)
                 asking = false;
 }
 
@@ -421,7 +419,7 @@ EXAMPLE(carousel, 192)
                                        t->tertiary_container };
         float size = vulkui_dp(ui, 24);
         VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 160));
-        M3Slides s = m3_carousel(ui, 1, r, 9, nullptr);
+        M3Slides s = m3_carousel(ui, 1, r, 9, NULL);
 
         // s.i is the item. s.whole is all of it, for a
         // picture that does not shrink, and s.seen the
@@ -449,7 +447,7 @@ EXAMPLE(menu, 236)
         // goes.
         VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
         r.w = r.h;
-        if (m3_icon_button(ui, 1, r, VULKUI_ICON_MORE_VERT, nullptr))
+        if (m3_icon_button(ui, 1, r, VULKUI_ICON_MORE_VERT, NULL))
                 open = true;
 
         // It returns the item, or -1. A choice or a tap
@@ -467,8 +465,8 @@ EXAMPLE(alert, 340)
         static bool asking = true;
 
         VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
-        r.w = m3_button_width(ui, "Delete", nullptr);
-        if (m3_button(ui, 2, r, "Delete", nullptr))
+        r.w = m3_button_width(ui, "Delete", NULL);
+        if (m3_button(ui, 2, r, "Delete", NULL))
                 asking = true;
 
         if (asking) {
@@ -520,7 +518,7 @@ EXAMPLE(navigation_bar, 88)
 
         // It shows where the program is, and returns
         // where to go, or -1.
-        int hit = m3_navigation_bar(ui, 1, area, places, 3, place, nullptr);
+        int hit = m3_navigation_bar(ui, 1, area, places, 3, place, NULL);
         if (hit >= 0)
                 place = hit;
 }
@@ -598,8 +596,8 @@ EXAMPLE(snackbar, 136)
         static bool archived = true;
 
         VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
-        r.w = m3_button_width(ui, "Archive", nullptr);
-        if (m3_button(ui, 2, r, "Archive", nullptr))
+        r.w = m3_button_width(ui, "Archive", NULL);
+        if (m3_button(ui, 2, r, "Archive", NULL))
                 archived = true;
 
         // M3_WAITING while it is there. Then,
