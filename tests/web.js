@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// node tests/web.js build-web/examples: uses the examples in Chrome, that draws
+// node tests/web.js build-web: uses the examples and the docs in Chrome, that draws
 // with SwiftShader if there is no GPU. Needs playwright; CHROME is the browser to
 // use, if it is not the one of playwright.
 "use strict";
@@ -61,7 +61,7 @@ async function open(url, args, problems) {
 
 async function gallery() {
   const problems = [];
-  const { browser, page } = await open("gallery/gallery.html", GPU, problems);
+  const { browser, page } = await open("examples/gallery/gallery.html", GPU, problems);
   const typed = () => page.evaluate(() => document.activeElement.value);
   const brightness = async () => (await look(page, 200, 8)).at[0];
 
@@ -97,7 +97,7 @@ async function gallery() {
 
 async function floating() {
   const problems = [];
-  const { browser, page } = await open("floating/floating.html", GPU, problems);
+  const { browser, page } = await open("examples/floating/floating.html", GPU, problems);
   const boxes = () => page.evaluate(() =>
     [...document.querySelectorAll(".vulkui-window")].map((w) => w.getBoundingClientRect().toJSON()));
 
@@ -152,7 +152,7 @@ async function docs() {
 }
 
 async function without() {
-  const { browser, page } = await open("gallery/gallery.html", ["--disable-features=WebGPU", "--disable-gpu"], []);
+  const { browser, page } = await open("examples/gallery/gallery.html", ["--disable-features=WebGPU", "--disable-gpu"], []);
 
   await page.addInitScript(() => delete Navigator.prototype.gpu);
   await page.reload();

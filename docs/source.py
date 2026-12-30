@@ -10,7 +10,7 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
+ROOT = os.path.dirname(HERE)
 REPO = "https://github.com/trindadedev13/VulkUI"
 HEADERS = ["vulkui", "md3", "app", "vulkan", "webgpu", "surface"]
 # parts of the README that are not for who only uses the library

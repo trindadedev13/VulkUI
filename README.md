@@ -7,9 +7,9 @@ browser. The same program runs on Android, iOS, Linux, Windows, macOS and the we
 
 **[Documentation](https://trindadedev13.github.io/VulkUI/)**: a guide, every component
 running next to its code, the reference and the icons. The site is a program made with
-VulkUI: [`examples/docs`](examples/docs).
+VulkUI: [`docs`](docs).
 
-![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/gallery.png)
+![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/web/gallery.png)
 
 - All the components of Material 3 Expressive, with the sizes, colors, shapes and
   animations that they have in Jetpack Compose.
@@ -64,7 +64,7 @@ widget function draws the widget, looks at the touch and returns what happened.
 
 [`examples/gallery`](examples/gallery) uses everything, and also
 [runs in a browser](https://trindadedev13.github.io/VulkUI/gallery/).
-[`examples/docs`](examples/docs) is the [documentation](https://trindadedev13.github.io/VulkUI/),
+[`docs`](docs) is the [documentation](https://trindadedev13.github.io/VulkUI/),
 and as a program for Android or a computer it works without internet.
 
 ## Components
@@ -206,7 +206,7 @@ vulkui_window_open(app, ID_BUBBLE, &(VulkUIWindow){ .run = bubble,
                    .transparent = true, .frameless = true, .on_top = true });
 ```
 
-<img src="docs/floating.png" width="300" alt="The bubble of one program over the gallery, which is another one">
+<img src="docs/web/floating.png" width="300" alt="The bubble of one program over the gallery, which is another one">
 
 Each one has its own loop, in its own thread (not in a browser, that has a single one),
 and stays when the main one is closed.
@@ -494,10 +494,10 @@ cmake -B build -DVULKUI_EXAMPLES=ON
 cmake --build build
 ```
 
-`examples/docs` also needs Python 3.8, that takes its texts out of this file, the headers
+`docs` also needs Python 3.8, that takes its texts out of this file, the headers
 and its `examples.h`. Without it, it is left out.
 
-For Android (this one, `examples/floating` or `examples/docs`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
+For Android (this one, `examples/floating` or `docs`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
 make a key):
 
 ```bash
@@ -523,7 +523,7 @@ The version for the web is tested in Chrome or Chromium, with Node and Playwrigh
 
 ```bash
 npm install playwright-core
-CHROME=/path/to/chrome node tests/web.js build-web/examples
+CHROME=/path/to/chrome node tests/web.js build-web
 ```
 
 The one for iOS is tested in a simulator that is already on. `tests/ios` is a program that
@@ -562,8 +562,8 @@ the screen with `vulkui_find_text()`.
 | `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
 | `core/src/app/app.c` | the loop, the same for all systems |
 | `core/src/app/android/`, `core/src/app/desktop/`, `core/src/app/ios/`, `core/src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; on iOS, it is for UIKit; in a browser each window is a fiber |
-| `examples/docs/` | the documentation: `content.py` takes what it shows out of this file, the headers and `examples.h` |
-| `docs/` | puts the examples together in the site |
+| `docs/` | the documentation: `content.py` takes what it shows out of this file, the headers and `examples.h` |
+| `docs/web/` | puts it and the examples together in the site |
 | `shaders/` | the same shader in GLSL and WGSL; run `build.sh` after changing one (uses `glslangValidator`) |
 | `icons/` | `build.py` makes the font of icons from the names in `names.txt` |
 

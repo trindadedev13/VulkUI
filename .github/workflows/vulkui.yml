@@ -2,13 +2,15 @@ name: VulkUI
 
 on:
   push:
-    paths: # what is compiled or tested; not docs/, the README nor the licenses
+    paths: # what is compiled or tested; not docs/web/, the README nor the licenses
       - core/**
       - md3/**
       - shaders/**
       - icons/**
       - third_party/**
       - examples/**
+      - docs/**
+      - "!docs/web/**"
       - tests/**
       - cmake/**
       - CMakeLists.txt
@@ -255,7 +257,7 @@ jobs:
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/web" playwright-core@1.56.1
           NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
-            node tests/web.js build/examples
+            node tests/web.js build
 
       - name: Make the package, and build the gallery with it
         run: |
@@ -336,8 +338,9 @@ jobs:
       - name: Build the examples
         run: |
           mkdir apks
-          for name in gallery floating docs; do
-            cd "$GITHUB_WORKSPACE/examples/$name"
+          for folder in examples/gallery examples/floating docs; do
+            name=$(basename $folder)
+            cd "$GITHUB_WORKSPACE/$folder"
             # only an example: a new key each time, so uninstall the old one first
             keytool -genkeypair -keystore $name.keystore -alias $name \
               -storepass android -dname CN=$name -keyalg RSA -validity 9999
