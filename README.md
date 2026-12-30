@@ -3,6 +3,9 @@
 A small immediate-mode UI library in C, drawn with Vulkan. The same program runs on
 Android, Linux, Windows and macOS.
 
+**[Documentation](https://trindadedev13.github.io/VulkUI/)**: a guide, every component
+with its picture and code, the reference and the icons.
+
 ![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/gallery.png)
 
 - All the components of Material 3 Expressive, with the sizes, colors, shapes and
@@ -346,8 +349,16 @@ the screen with `vulkui_find_text()`.
 | `src/gpu_*.c` | the Vulkan renderer |
 | `src/app/app.c` | the loop, the same for all systems |
 | `src/app/android/`, `src/app/desktop/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own |
+| `docs/` | the site: `build.py` makes it from this file, the headers and `examples.h`, which also draws the pictures |
 | `shaders/` | run `build.sh` after changing one (uses `glslangValidator`) |
 | `icons/` | `build.py` makes the font of icons from the names in `names.txt` |
+
+To make the site, with what the tests need and Python, and see it in `build/docs/site`:
+
+```bash
+cmake -B build -DVULKUI_DOCS=ON -DVULKUI_DOCS_FONTS=/folder/with/Roboto-Regular.ttf
+cmake --build build --target docs
+```
 
 The only class that is not from Android, 768 bytes that hear the touches of a window that
 floats, is written by `src/app/android/listener.py`, without Java.
