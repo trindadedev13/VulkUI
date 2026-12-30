@@ -1,0 +1,676 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* vulkui_test FONT.ttf OUTPUT_DIR: uses the gallery through touches, and tries
+ * what it does not cover. */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gallery.h"
+#include "headless.h"
+
+static VulkUI *ui;
+static Gallery gallery;
+static void draw_gallery(VulkUI *u)
+{
+        gallery_draw(&gallery, u);
+}
+
+static void (*program)(VulkUI *) = draw_gallery;
+static VulkUIFrame frame = { .width = 1080,
+                             .height = 2340,
+                             .inset_top = 90,
+                             .inset_bottom = 60,
+                             .dark = true };
+static const char *out_dir;
+static int failures;
+
+static void check(bool ok, const char *what)
+{
+        printf("%s %s\n", ok ? "ok  " : "FAIL", what);
+        failures += !ok;
+}
+
+static void run(const VulkUITouch *t)
+{
+        frame.time += 0.016;
+        frame.touch = t;
+        vulkui_begin(ui, &frame);
+        program(ui);
+        vulkui_end(ui);
+}
+
+/* until the animations end */
+static void settle(void)
+{
+        int i;
+
+        run(NULL);
+        for (i = 0; i < 300 && vulkui_is_animating(ui); ++i)
+                run(NULL);
+        if (i == 300)
+                check(false, "the animations end");
+}
+
+static void touch(float x, float y, bool pressed, bool released)
+{
+        VulkUITouch t = { .x = x,
+                          .y = y,
+                          .down = !released,
+                          .pressed = pressed,
+                          .released = released };
+
+        run(&t);
+        if (released)
+                run(NULL);
+}
+
+static void tap(float x, float y)
+{
+        touch(x, y, true, false);
+        touch(x, y, false, true);
+}
+
+static bool shows(const char *text)
+{
+        float x, y;
+
+        settle();
+        return vulkui_find_text(ui, text, &x, &y);
+}
+
+static void tap_text(const char *text)
+{
+        float x, y;
+
+        settle();
+        if (vulkui_find_text(ui, text, &x, &y))
+                tap(x, y);
+        else
+                check(false, text);
+}
+
+static void picture(const char *name)
+{
+        char path[512];
+        int i;
+
+        /* several frames, to go through all the swapchain images */
+        for (i = 0; i < 6; ++i) {
+                run(NULL);
+                if (vulkui_present(ui) == VULKUI_FAILED) {
+                        printf("FAIL %s\n", vulkui_error(ui));
+                        exit(1);
+                }
+        }
+        snprintf(path, sizeof path, "%s/%s.ppm", out_dir, name);
+        check(headless_save(ui, path), name);
+}
+
+/* ---- the gallery ---- */
+
+static void check_text(const char *expected, size_t cursor, const char *what)
+{
+        VulkUIEditing e = { 0 };
+
+        run(NULL);
+        check(vulkui_editing(ui, &e) && strcmp(e.text, expected) == 0 &&
+                      strcmp(gallery.name, expected) == 0 && e.cursor == cursor,
+              what);
+}
+
+static void test_typing(void)
+{
+        VulkUIEditing e = { 0 }, before = { 0 };
+        float x, y, below;
+
+        check(!vulkui_editing(ui, &e), "no keyboard before a tap");
+        strcpy(gallery.name, "Ab");
+        run(NULL);
+        tap(540,
+            frame.height - frame.inset_bottom - vulkui_dp(ui, 12 + 52 + 40));
+        check(vulkui_editing(ui, &before) && strcmp(before.text, "Ab") == 0 &&
+                      before.cursor == 2,
+              "a tap opens it, with the cursor at the end");
+        check(shows("Done") && vulkui_find_text(ui, "Done", &x, &below),
+              "field");
+        frame.inset_keyboard = 900;
+        settle();
+        check(vulkui_find_text(ui, "Done", &x, &y) && y < below - 700,
+              "the sheet goes above the keyboard");
+        vulkui_edit_insert(ui, "\xc3\xa7\xc3\xa3o");
+        check_text("Ab\xc3\xa7\xc3\xa3o", 7, "types");
+        vulkui_edit_key(ui, VULKUI_KEY_LEFT);
+        vulkui_edit_key(ui, VULKUI_KEY_LEFT);
+        check_text("Ab\xc3\xa7\xc3\xa3o", 4, "moves by characters");
+        vulkui_edit_key(ui, VULKUI_KEY_BACKSPACE);
+        vulkui_edit_key(ui, VULKUI_KEY_DELETE);
+        check_text("Abo", 2, "erases them whole");
+        vulkui_editing(ui, &e);
+        check(e.revision == before.revision, "the keyboard is not disturbed");
+        strcpy(gallery.name, "New");
+        check_text("New", 3, "the program changes it");
+        vulkui_editing(ui, &e);
+        check(e.revision != before.revision, "and the keyboard is told");
+        vulkui_edit_set(ui, "From the system", 4);
+        check_text("From the system", 4, "all at once");
+        picture("sheet");
+        check(vulkui_find_text(ui, "From the system", &x, &y),
+              "shows what was typed");
+        vulkui_edit_set(ui, "0123456789012345678901234567890\xc3\xa7", 99);
+        check_text("0123456789012345678901234567890", 31, "the end is cut");
+        vulkui_edit_key(ui, VULKUI_KEY_BACKSPACE);
+        vulkui_edit_insert(ui, "\xc3\xa7");
+        check_text("012345678901234567890123456789", 30,
+                   "never half a character");
+        vulkui_edit_set(ui, "VulkUI", 6);
+        run(NULL);
+        tap(540, 300);
+        frame.inset_keyboard = 0;
+        settle();
+        check(!vulkui_editing(ui, &e) && gallery.showing == NOTHING,
+              "a tap outside closes everything");
+        tap_text("Sheet");
+        settle();
+}
+
+static void test_gallery(void)
+{
+        VulkUIColor primary;
+        VulkUIEditing e;
+        float x, y;
+        int i;
+
+        run(NULL);
+        check(vulkui_is_animating(ui), "a new card asks for another frame");
+        run(NULL);
+        run(NULL);
+        check(!vulkui_is_animating(ui), "and then it stops");
+        picture("gallery");
+        tap_text("Disabled");
+        check(!shows("Close"), "a disabled button does nothing");
+        tap_text("Dialog");
+        run(NULL);
+        run(NULL);
+        picture("dialog_opening");
+        check(shows("Close"), "opens a dialog");
+        picture("dialog");
+        tap_text("Sheet");
+        check(!shows("Done"), "what is behind does not react");
+        tap_text("Dialog");
+        tap_text("Close");
+        run(NULL);
+        check(vulkui_is_animating(ui) && vulkui_find_text(ui, "Close", &x, &y),
+              "it fades out");
+        tap(x, y);
+        check(gallery.showing == NOTHING, "without reacting");
+        check(!shows("Close"), "closes it with the button");
+        tap_text("Dialog");
+        tap(540, 200);
+        check(!shows("Close"), "a tap outside closes it");
+        tap_text("Sheet");
+        check(shows("Done"), "and the next tap already works");
+        test_typing();
+        frame.back = true;
+        run(NULL);
+        check(!vulkui_back_is_unused(ui), "back closes it");
+        run(NULL);
+        check(vulkui_back_is_unused(ui), "and then it is for the system");
+        frame.back = false;
+        check(!shows("Done"), "it is closed");
+        tap_text("Dark theme");
+        check(!vulkui_theme(ui)->dark, "switch");
+        tap_text("Dark theme");
+
+        /* dragging a button scrolls the list, and it does not click */
+        primary = vulkui_theme(ui)->primary;
+        touch(300, 1800, true, false);
+        for (i = 1; i <= 10; ++i)
+                touch(300, 1800 - 15 * (float)i, false, false);
+        touch(300, 1650, false, true);
+        for (i = 0; i < 300 && vulkui_is_animating(ui); ++i)
+                run(NULL);
+        check(i > 2 && i < 300, "the list goes on for a while and stops");
+        /* to the end; not over the color picker, which takes the drag */
+        touch(300, 1000, true, false);
+        touch(300, 600, false, false);
+        touch(300, 100, false, false);
+        touch(300, 100, false, true);
+        check(vulkui_theme(ui)->primary == primary && shows("#7C5CFF"),
+              "scrolling changes nothing else");
+        picture("gallery_end");
+
+        /* a field in a list goes to where it can be seen */
+        check(vulkui_find_text(ui, "#7C5CFF", &x, &y), "color field");
+        tap(x, y);
+        check(vulkui_editing(ui, &e) && strcmp(e.text, "#7C5CFF") == 0,
+              "types a color");
+        frame.inset_keyboard = 1000;
+        settle();
+        vulkui_edit_set(ui, "#12AB", 5);
+        check(shows("#12AB") && gallery.picker.color == 0x7C5CFF,
+              "it is not one yet");
+        check(vulkui_find_text(ui, "#12AB", &x, &y) && y < 1340 && y > 90,
+              "above the keyboard");
+        vulkui_edit_set(ui, "12ab9f", 6);
+        run(NULL);
+        check(gallery.picker.color == 0x12AB9F, "now it is");
+        picture("typing_color");
+        vulkui_focus(ui, 0);
+        frame.inset_keyboard = 0;
+        check(shows("#12AB9F"), "and it is shown as the others");
+
+        /* wheel */
+        for (i = 0; i < 40; ++i)
+                run(&(VulkUITouch){ .x = 500, .y = 500, .scroll = -100 });
+        check(shows("Buttons"), "the wheel goes to the top");
+        run(&(VulkUITouch){ .x = 500, .y = 500, .scroll = 1e5f });
+        check(!shows("Buttons"), "and to the end");
+
+        vulkui_set_animations(ui, false);
+        gallery.showing = DIALOG;
+        run(NULL);
+        run(NULL);
+        check(!vulkui_is_animating(ui), "without animations");
+        gallery.showing = NOTHING;
+        settle();
+        vulkui_set_animations(ui, true);
+        vulkui_scroll_to(ui, 1, 0);
+}
+
+/* ---- the other pages: Material 3 ---- */
+
+static void drag(float x, float y, float dx, float dy, int steps)
+{
+        int i;
+
+        touch(x, y, true, false);
+        for (i = 1; i <= steps; ++i)
+                touch(x + dx * (float)i / (float)steps,
+                      y + dy * (float)i / (float)steps, false, false);
+        touch(x + dx, y + dy, false, true);
+}
+
+/* scrolls the list of the page until the text is there */
+static void reveal(GalleryPage page, const char *text)
+{
+        float limit, offset, x, y;
+
+        vulkui_scroll_to(ui, 1 + (VulkUIID)page, 0);
+        run(NULL);
+        for (offset = 0;; offset += 500) {
+                vulkui_scroll_to(ui, 1 + (VulkUIID)page, offset);
+                settle();
+                vulkui_scroll_offset(ui, 1 + (VulkUIID)page, &limit);
+                if ((vulkui_find_text(ui, text, &x, &y) && y > 400 &&
+                     y < 1900) ||
+                    offset > limit)
+                        return;
+        }
+}
+
+static void test_actions(void)
+{
+        float x, y;
+
+        tap_text("Actions");
+        check(gallery.page == PAGE_ACTIONS, "goes to another page");
+        picture("actions");
+        reveal(PAGE_ACTIONS, "Month");
+        tap_text("Month");
+        check(gallery.group == 4 || gallery.segments == 4, "button groups");
+        reveal(PAGE_ACTIONS, "Send");
+        check(vulkui_find_text(ui, "Send", &x, &y), "split button");
+        tap(x + vulkui_dp(ui, 52), y);
+        check(gallery.split && shows("Send later"), "opens a menu");
+        picture("menu");
+        tap_text("Discard");
+        check(!gallery.split && !shows("Send later"), "and closes it");
+        tap_text("Floating toolbar");
+        check(gallery.toolbar, "switch");
+        picture("toolbar");
+        tap_text("Floating toolbar");
+        tap(frame.width - vulkui_dp(ui, 44),
+            frame.height - frame.inset_bottom - vulkui_dp(ui, 80 + 44));
+        check(gallery.fab_menu && shows("Reminder"), "menu of a button");
+        picture("fab_menu");
+        tap_text("Reminder");
+        check(!gallery.fab_menu && !shows("Reminder"), "that closes too");
+}
+
+static void test_inputs(void)
+{
+        VulkUIEditing e = { 0 };
+
+        tap_text("Inputs");
+        picture("inputs");
+        tap_text("Download the updates");
+        check(gallery.checked[0] && gallery.checked[1], "all the checkboxes");
+        tap_text("Download the updates");
+        check(!gallery.checked[0] && !gallery.checked[1], "none of them");
+        tap_text("Never");
+        check(gallery.radio == 2, "radio buttons");
+        reveal(PAGE_INPUTS, "Music");
+        tap_text("Music");
+        check(gallery.chips == 5, "chips");
+        reveal(PAGE_INPUTS, "Price");
+        tap_text("Price");
+        vulkui_edit_insert(ui, "12345678");
+        run(NULL);
+        check(vulkui_editing(ui, &e) && strcmp(gallery.price, "12345678") == 0,
+              "types in a field");
+        check(shows("8/6"), "counts the letters");
+        vulkui_focus(ui, 0);
+        reveal(PAGE_INPUTS, "City");
+        tap_text("City");
+        picture("select");
+        tap_text("Mumbai");
+        check(gallery.city == 2, "selects one of a list");
+        reveal(PAGE_INPUTS, "2025-08-17");
+        tap_text("2025-08-17");
+        check(shows("Select date") && shows("August 2025"), "date dialog");
+        picture("date");
+        tap_text("28");
+        tap_text("OK");
+        check(gallery.date.day == 28 && gallery.date.month == 8, "a new date");
+        tap_text("2025-08-28");
+        tap_text("5");
+        tap_text("Cancel");
+        check(gallery.date.day == 28, "the same one");
+        tap_text("10:20");
+        check(shows("Select time"), "time dialog");
+        picture("time");
+        tap_text("4");
+        check(shows("55"), "after the hours, the minutes");
+        tap_text("45");
+        tap_text("PM");
+        tap_text("OK");
+        check(gallery.time.hour == 16 && gallery.time.minute == 45,
+              "a new time");
+}
+
+static void test_content(void)
+{
+        float x, y;
+
+        tap_text("Content");
+        picture("content");
+        tap_text("Trips");
+        check(gallery.tabs == 1, "tabs");
+        reveal(PAGE_CONTENT, "Swipe me");
+        check(vulkui_find_text(ui, "Swipe me", &x, &y), "item of a list");
+        drag(x, y, 60, 0, 40);
+        check(shows("Swipe me") && !gallery.swiped,
+              "a short and slow swipe is nothing");
+        drag(x, y, 800, 0, 8);
+        check(!shows("Swipe me") && gallery.swiped, "a long one takes it out");
+        reveal(PAGE_CONTENT, "Label small");
+        picture("content_end");
+}
+
+static void test_feedback(void)
+{
+        float x, y;
+        int i;
+
+        tap(frame.width - 100, frame.height - frame.inset_bottom - 100);
+        check(gallery.page == PAGE_FEEDBACK, "the last page");
+        picture("feedback");
+        /* it never stops: there is no settle() here */
+        check(vulkui_find_text(ui, "Snackbar", &x, &y), "messages");
+        tap(x, y);
+        for (i = 0; i < 60; ++i)
+                run(NULL);
+        check(vulkui_find_text(ui, "Undo", &x, &y), "a message appears");
+        picture("snackbar");
+        for (i = 0; i < 300; ++i)
+                run(NULL);
+        check(!vulkui_find_text(ui, "Undo", &x, &y) && !gallery.snackbar,
+              "and leaves by itself");
+        vulkui_find_text(ui, "Alert", &x, &y);
+        tap(x, y);
+        for (i = 0; i < 60; ++i)
+                run(NULL);
+        picture("alert");
+        check(vulkui_find_text(ui, "Delete", &x, &y), "alert");
+        tap(x, y);
+        for (i = 0; i < 60; ++i)
+                run(NULL);
+        check(gallery.showing == NOTHING &&
+                      !vulkui_find_text(ui, "Delete", &x, &y),
+              "that is answered");
+        drag(300, 600, 0, 900, 30);
+        for (i = 0; i < 60; ++i)
+                run(NULL);
+        check(gallery.refreshing, "pulls to refresh");
+        picture("refreshing");
+        for (i = 0; i < 200; ++i)
+                run(NULL);
+        check(!gallery.refreshing, "until it is done");
+}
+
+static void test_around(void)
+{
+        int i;
+
+        gallery.page = PAGE_BASICS;
+        vulkui_scroll_to(ui, 1, 0);
+        settle();
+        tap(vulkui_dp(ui, 28), frame.inset_top + vulkui_dp(ui, 32));
+        check(gallery.drawer && shows("Basics"), "drawer");
+        picture("drawer");
+        drag(600, 1000, -500, 0, 5);
+        settle();
+        check(!gallery.drawer, "a finger closes it");
+        tap(frame.width - vulkui_dp(ui, 28),
+            frame.inset_top + vulkui_dp(ui, 32));
+        check(shows("Fruit salad"), "menu of an app bar");
+        tap_text("Vibrant");
+        check(gallery.variant == VULKUI_VIBRANT, "changes the theme");
+        gallery.variant = VULKUI_TONAL_SPOT;
+
+        /* what is touched in a list waits a bit to look pressed */
+        settle();
+        touch(300, 520, true, false);
+        check(!vulkui_is_held(ui, 1010), "it may be going to scroll");
+        for (i = 0; i < 8; ++i)
+                touch(300, 520, false, false);
+        check(vulkui_is_held(ui, 1010), "but it was not");
+        touch(300, 520, false, true);
+        settle();
+        gallery.showing = NOTHING;
+        settle();
+
+        check(vulkui_wait(ui) < 0, "nothing to wait for");
+        vulkui_animate_after(ui, 2);
+        check(vulkui_wait(ui) > 1.9f && vulkui_wait(ui) <= 2, "waits");
+
+        /* a tablet */
+        frame.width = 2200;
+        frame.height = 1400;
+        frame.inset_top = 60;
+        settle();
+        check(shows("Feedback"), "wide window");
+        frame.width = 1080;
+        frame.height = 2340;
+        frame.inset_top = 90;
+        settle();
+}
+
+/* ---- what the gallery does not have ---- */
+
+static int clicks;
+
+static void clipped(VulkUI *u)
+{
+        VulkUIRect all = { 100, 100, 800, 800 };
+        VulkUIRect half = { 100, 100, 400, 800 };
+        int i;
+
+        vulkui_push_clip(u, half);
+        vulkui_draw_rect(u, all, 0, vulkui_rgb(0xFF0000));
+        clicks += vulkui_clicked(u, 1, all);
+        vulkui_pop_clip(u);
+        /* more than the library keeps: they still have to match */
+        for (i = 0; i < 20; ++i)
+                vulkui_push_clip(u, half);
+        for (i = 0; i < 20; ++i)
+                vulkui_pop_clip(u);
+        vulkui_pop_clip(u); /* one too many */
+        vulkui_draw_circle(u, 900, 1500, 50, vulkui_rgb(0x00FF00));
+}
+
+static void many(VulkUI *u)
+{
+        int i;
+
+        for (i = 0; i < 20000; ++i) {
+                VulkUIRect r = { (float)(i % 100) * 10, (float)(i / 100) * 10,
+                                 8, 8 };
+
+                vulkui_draw_rect(u, r, 2, vulkui_rgb(0x00FF00));
+        }
+}
+
+static uint32_t pixel(int x, int y)
+{
+        uint32_t w, h, c = 0;
+        uint8_t *p = vulkui_capture(ui, &w, &h);
+
+        if (p)
+                memcpy(&c, p + ((uint32_t)y * w + (uint32_t)x) * 4, 4);
+        free(p);
+        return c;
+}
+
+static void test_drawing(void)
+{
+        program = clipped;
+        picture("clip");
+        check(pixel(499, 500) == vulkui_rgb(0xFF0000) &&
+                      pixel(501, 500) == vulkui_theme(ui)->background,
+              "clips what is drawn");
+        check(pixel(900, 1500) == vulkui_rgb(0x00FF00), "and only that");
+        tap(700, 500);
+        check(clicks == 0, "and what is touched");
+        tap(300, 500);
+        check(clicks == 1, "inside it works");
+
+        program = many;
+        picture("many");
+        check(pixel(994, 1994) == vulkui_rgb(0x00FF00),
+              "draws 20000 shapes in a frame");
+}
+
+static void test_text(void)
+{
+        float w = vulkui_text_width(ui, VULKUI_FONT_BODY, "word word");
+        float one = vulkui_paragraph_height(ui, VULKUI_FONT_BODY, w + 1,
+                                            "word word");
+
+        check(vulkui_dp(ui, 1) == 3 && vulkui_dp(ui, 2) == 6 &&
+                      vulkui_dp_exact(ui, 1) == 2.8125f,
+              "sizes in whole pixels, and exact ones");
+        check(w == floorf(w) && one == floorf(one),
+              "a text takes whole pixels");
+        check(vulkui_paragraph_height(ui, VULKUI_FONT_BODY, w, "word word") ==
+                      one,
+              "a text fits in its own width");
+        check(vulkui_paragraph_height(ui, VULKUI_FONT_BODY, w - 1,
+                                      "word word") == 2 * one,
+              "breaks lines at spaces");
+        check(vulkui_paragraph_height(ui, VULKUI_FONT_BODY, 1e5f, "a\nb") ==
+                      2 * one,
+              "and at \\n");
+        check(vulkui_paragraph_height(ui, VULKUI_FONT_BODY, 1, "abc") ==
+                      3 * one,
+              "a width of nothing still ends");
+        check(vulkui_paragraph_height(ui, VULKUI_FONT_BODY, 100, "") == 0,
+              "an empty text has no height");
+        check(vulkui_text_width(ui, VULKUI_FONT_BODY, "\xe6\xbc\xa2") ==
+                      vulkui_text_width(ui, VULKUI_FONT_BODY, "?"),
+              "a character that is not in the font");
+        check(vulkui_text_width(ui, VULKUI_FONT_BODY, "\xe2\x82\xac") !=
+                      vulkui_text_width(ui, VULKUI_FONT_BODY, "?"),
+              "and one that is");
+}
+
+static void test_colors(void)
+{
+        float h, s, v;
+        uint32_t c;
+        bool same = true;
+
+        for (c = 0; c < 0x1000000; c += 4099) {
+                h = s = v = 0;
+                vulkui_rgb_to_hsv(c, &h, &s, &v);
+                same = same && vulkui_hsv_to_rgb(h, s, v) == c;
+        }
+        check(same, "RGB to HSV and back");
+        check(vulkui_mix(vulkui_rgb(0), vulkui_rgb(0xFFFFFF), 0.5f) ==
+                      vulkui_rgb(0x808080),
+              "mixes colors");
+        check(vulkui_is_light(vulkui_rgb(0xFFEB3B)) &&
+                      !vulkui_is_light(vulkui_rgb(0x1A237E)),
+              "light and dark colors");
+}
+
+static void test_life_cycle(void *font, size_t size)
+{
+        VulkUIConfig bad = { .font = "not a font at all", .font_size = 18 };
+        VulkUIConfig good = { .font = font, .font_size = size };
+        VulkUI *other;
+
+        check(!vulkui_create(&bad), "refuses a bad font");
+        check(!vulkui_set_density(ui, 2), "no new density while attached");
+        other = vulkui_create(&good);
+        check(other && headless_attach(other, 300, 200),
+              "two at the same time");
+        check(vulkui_present(ui) != VULKUI_FAILED &&
+                      vulkui_present(other) != VULKUI_FAILED,
+              "both draw");
+        vulkui_destroy(other);
+
+        vulkui_surface_changed(ui, 0, 0);
+        check(vulkui_present(ui) == VULKUI_RETRY &&
+                      vulkui_present(ui) == VULKUI_OK,
+              "after a new size");
+        vulkui_detach(ui);
+        vulkui_detach(ui);
+        check(vulkui_present(ui) == VULKUI_FAILED, "nothing to draw on");
+        check(vulkui_set_density(ui, 1.5f) && vulkui_set_density(ui, 8) &&
+                      headless_attach(ui, 1080, 2340),
+              "new density and new surface");
+        vulkui_destroy(NULL);
+}
+
+int main(int argc, char **argv)
+{
+        VulkUIConfig config = { .density = 2.8125f };
+        void *font = argc > 2 ? headless_read_file(argv[1], &config.font_size) :
+                                NULL;
+
+        if (!font)
+                return 2;
+        out_dir = argv[2];
+        config.font = font;
+        gallery = gallery_start();
+        ui = vulkui_create(&config);
+        if (!ui || !headless_attach(ui, 1080, 2340)) {
+                printf("FAIL %s\n", ui ? vulkui_error(ui) : "font");
+                return 1;
+        }
+        test_gallery();
+        test_actions();
+        test_inputs();
+        test_content();
+        test_feedback();
+        test_around();
+        test_drawing();
+        test_text();
+        test_colors();
+        test_life_cycle(font, config.font_size);
+        vulkui_destroy(ui);
+        free(font);
+        return failures != 0;
+}

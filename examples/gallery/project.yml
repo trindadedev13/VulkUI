@@ -1,0 +1,26 @@
+# To build with vapk: vapk run .
+name: vulkui-gallery
+build-path: .build
+
+android:
+  sdk-api-version: 34
+  sdk-min-api-version: 26
+  no-java: true
+
+  manifest-path: AndroidManifest.xml
+  res-path: res
+
+  # make one with: keytool -genkeypair -keystore gallery.keystore -alias gallery
+  #   -storepass android -dname CN=gallery -keyalg RSA -validity 9999
+  keystore-path: gallery.keystore
+  keystore-alias: gallery
+  keystore-store-pass: android
+  keystore-key-pass: android
+
+native:
+  path: .
+  abis:
+    arm64-v8a:
+      build-command: ./build.sh arm64-v8a
+      object-path: .build/arm64-v8a/libgallery.so
+      target-path: lib/arm64-v8a/libgallery.so

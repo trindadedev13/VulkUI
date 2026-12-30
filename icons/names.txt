@@ -1,0 +1,28 @@
+add remove close check done_all menu more_vert more_horiz search settings
+arrow_back arrow_forward arrow_upward arrow_downward arrow_drop_down arrow_drop_up
+arrow_back_ios_new arrow_forward_ios arrow_outward chevron_left chevron_right
+keyboard_arrow_down keyboard_arrow_up keyboard_arrow_left keyboard_arrow_right
+expand_more expand_less unfold_more first_page last_page subdirectory_arrow_right
+home favorite star bookmark person group account_circle face badge
+notifications notifications_off mail inbox send drafts archive delete
+delete_forever edit edit_note draw content_copy content_cut content_paste
+save download upload share link attach_file file_open folder folder_open
+description article image photo_library photo_camera videocam mic mic_off
+music_note album play_arrow pause stop skip_next skip_previous replay shuffle repeat
+volume_up volume_down volume_off headphones movie
+calendar_today date_range event schedule alarm timer history keyboard hourglass_top
+visibility visibility_off lock lock_open key fingerprint shield verified
+info help error warning check_circle cancel block report bug_report
+thumb_up thumb_down chat forum call sms public language translate
+light_mode dark_mode contrast palette colorize brush format_paint wallpaper style
+tune filter_list sort swap_vert swap_horiz sync refresh undo redo
+place map directions navigation explore flight directions_car directions_bus
+wifi bluetooth battery_full signal_cellular_alt power_settings_new mobile computer
+code terminal data_object extension widgets apps grid_view view_list dashboard
+shopping_cart store payments credit_card sell redeem
+bolt eco water_drop ac_unit partly_cloudy_day pets restaurant local_cafe fitness_center
+school work build rocket_launch auto_awesome magic_button lightbulb
+format_bold format_italic format_underlined format_align_left format_align_center
+format_align_right format_list_bulleted format_quote format_size
+open_in_new fullscreen fullscreen_exit zoom_in zoom_out crop rotate_right
+drag_handle drag_indicator touch_app backspace radio_button_unchecked
