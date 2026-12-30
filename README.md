@@ -584,6 +584,9 @@ goes through its pages by itself, and through other windows, and `take.sh` takes
 whole screen for each thing that it shows. The VulkUI workflow does it in every system, and
 leaves them in its `Gallery` artifact.
 
+`tests/input` has a program that asks to be touched and typed on, in two windows. The
+workflow does it with the mouse, the finger and the keyboard of each system.
+
 To test your own program without a screen, link `vulkui_headless` and look for what is on
 the screen with `vulkui_find_text()`.
 

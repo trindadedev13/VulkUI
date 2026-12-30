@@ -53,8 +53,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends libglfw3-dev \
             libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers fonts-roboto-unhinted \
-            xvfb imagemagick x11-utils dbus-x11 xfwm4 xfdesktop4 xfce4-panel xfce4-settings \
-            elementary-xfce-icon-theme greybird-gtk-theme librsvg2-common
+            xvfb imagemagick x11-utils xdotool dbus-x11 xfwm4 xfdesktop4 xfce4-panel \
+            xfce4-settings elementary-xfce-icon-theme greybird-gtk-theme librsvg2-common
           font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
           echo "TEST_FONT=$font" >> "$GITHUB_ENV"
 
@@ -109,6 +109,48 @@ jobs:
           path: package
           if-no-files-found: error
 
+      - name: Make the screen big enough, and empty (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1280 -Height 1024 -Force
+          (New-Object -ComObject Shell.Application).MinimizeAll() # the terminal of the runner
+
+      - name: Install a Vulkan driver (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # Chrome brings one that needs no GPU. An administrator only gets the
+          # ones of the registry, and not the ones of VK_DRIVER_FILES.
+          driver=$(ls -d "/c/Program Files/Google/Chrome/Application/"*/vk_swiftshader_icd.json | tail -n 1)
+          cp "$(dirname "$driver")/vulkan-1.dll" /c/Windows/System32
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' \
+            /v "$(cygpath -w "$driver")" /t REG_DWORD /d 0 /f
+
+      - name: Test the mouse and the keyboard
+        shell: bash
+        run: |
+          cmake -S tests/input -B build-input -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-input --config Release --parallel
+          touch input.txt
+          case "$RUNNER_OS" in
+          Linux)
+            tests/pictures/desktop.sh bash -c '
+              build-input/input_test > input.txt 2>&1 &
+              tests/input/drive.sh input.txt tests/input/linux.sh'
+            ;;
+          Windows)
+            build-input/Release/input_test.exe > input.txt 2>&1 &
+            tests/input/drive.sh input.txt pwsh -File tests/input/windows.ps1
+            ;;
+          macOS)
+            export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
+            build-input/input_test > input.txt 2>&1 &
+            tests/input/drive.sh input.txt build-input/input_mac
+            ;;
+          esac
+          kill %1 2> /dev/null || true
+
       - name: Build the gallery that shows all of itself
         shell: bash
         run: |
@@ -131,23 +173,10 @@ jobs:
           tests/pictures/take.sh tour.txt pictures screencapture -x || (cat tour.txt; exit 1)
           kill %1
 
-      - name: Make the screen big enough, and empty (Windows)
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          Set-DisplayResolution -Width 1280 -Height 1024 -Force
-          (New-Object -ComObject Shell.Application).MinimizeAll() # the terminal of the runner
-
       - name: Take pictures of the gallery (Windows)
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          # Chrome brings a driver without a GPU. An administrator only gets the
-          # ones of the registry, and not the ones of VK_DRIVER_FILES.
-          driver=$(ls -d "/c/Program Files/Google/Chrome/Application/"*/vk_swiftshader_icd.json | tail -n 1)
-          cp "$(dirname "$driver")/vulkan-1.dll" build-tour/Release
-          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' \
-            /v "$(cygpath -w "$driver")" /t REG_DWORD /d 0 /f
           build-tour/Release/gallery.exe > tour.txt 2>&1 &
           tests/pictures/take.sh tour.txt pictures pwsh -File tests/pictures/windows.ps1 ||
             (cat tour.txt; exit 1)
@@ -191,6 +220,8 @@ jobs:
           cmake -S "$GALLERY" -B build-ios/tour $ios -DGALLERY_TOUR=ON -DGALLERY_FIND_VULKUI=ON \
             -Dvulkui_DIR="$PWD/package-ios/iphonesimulator/lib/cmake/vulkui"
           cmake --build build-ios/tour --parallel
+          cmake -S tests/input -B build-ios/input $ios
+          cmake --build build-ios/input --parallel
           mkdir apps
           mv build-ios/test/ios_test.app build-ios/gallery-iphonesimulator/gallery.app apps
 
@@ -213,6 +244,25 @@ jobs:
           name: vulkui-ios
           path: package-ios
           if-no-files-found: error
+
+      - name: Test the finger and the keyboard (iOS)
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: |
+          unset MACOSX_DEPLOYMENT_TARGET
+          brew install xcodegen
+          xcodegen --spec tests/input/ios/project.yml --project tests/input/ios
+          phone=$(xcrun simctl list devices booted -j | python3 -c '
+          import json, sys
+          print(next(d["udid"] for all in json.load(sys.stdin)["devices"].values() for d in all))')
+          xcrun simctl install booted build-ios/input/input_test.app
+          touch input-ios.txt
+          xcrun simctl launch --stdout="$PWD/input-ios.txt" --stderr="$PWD/input-ios.txt" \
+            booted dev.trindade.vulkui.input
+          TEST_RUNNER_INPUT_LOG="$PWD/input-ios.txt" xcodebuild test -quiet \
+            -project tests/input/ios/input.xcodeproj -scheme input_ios -destination "id=$phone" \
+            -derivedDataPath build-ios/xcode || (cat input-ios.txt; exit 1)
+          cat input-ios.txt
+          xcrun simctl terminate booted dev.trindade.vulkui.input
 
       - name: Take pictures of the gallery (iOS)
         id: ios-pictures
@@ -381,6 +431,14 @@ jobs:
           vapk run .
           mv .build/signed.apk "$GITHUB_WORKSPACE/tour.apk"
 
+      - name: Build the test of the finger and the keyboard
+        working-directory: tests/input
+        run: |
+          keytool -genkeypair -keystore input.keystore -alias input \
+            -storepass android -dname CN=input -keyalg RSA -validity 9999
+          vapk run .
+          mv .build/signed.apk "$GITHUB_WORKSPACE/input.apk"
+
       - name: Turn a phone on, in the emulator
         run: |
           export ANDROID_AVD_HOME="$HOME/.android/avd" # the two agree on it
@@ -397,11 +455,23 @@ jobs:
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' ||
             (tail -n 40 emulator.txt; exit 1)
 
-      - name: Take pictures of the gallery
+      - name: Test the finger and the keyboard
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           # Android explains the full screen over the first one
           adb shell settings put secure immersive_mode_confirmations confirmed
+          adb install input.apk
+          adb shell appops set dev.trindade.vulkui.input SYSTEM_ALERT_WINDOW allow
+          adb logcat -c
+          adb logcat -v raw -s input > input.txt &
+          adb shell am start -W -n dev.trindade.vulkui.input/android.app.NativeActivity
+          tests/input/drive.sh input.txt tests/input/android.sh ||
+            (adb logcat -d | grep -iE 'vulkui|vulkan|input_test|DEBUG' | tail -n 60; exit 1)
+          adb uninstall dev.trindade.vulkui.input
+
+      - name: Take pictures of the gallery
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb install tour.apk
           adb shell appops set dev.trindade.vulkui.gallery SYSTEM_ALERT_WINDOW allow
           adb logcat -c

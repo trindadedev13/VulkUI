@@ -1,0 +1,22 @@
+# For xcodegen, that makes the project that Xcode needs to touch another program.
+name: input
+options:
+  bundleIdPrefix: dev.trindade.vulkui
+targets:
+  input_ios:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources: [input.m]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGN_IDENTITY: "-"
+      CODE_SIGNING_REQUIRED: NO
+      CLANG_ENABLE_OBJC_ARC: YES
+schemes:
+  input_ios:
+    build:
+      targets:
+        input_ios: [test]
+    test:
+      targets: [input_ios]

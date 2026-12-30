@@ -1,0 +1,26 @@
+# To build with vapk, for the emulator: vapk run .
+name: vulkui-input
+build-path: .build
+
+android:
+  sdk-api-version: 34
+  sdk-min-api-version: 26
+  no-java: true
+
+  manifest-path: AndroidManifest.xml
+  res-path: ../../examples/floating/res
+
+  # make one with: keytool -genkeypair -keystore input.keystore -alias input
+  #   -storepass android -dname CN=input -keyalg RSA -validity 9999
+  keystore-path: input.keystore
+  keystore-alias: input
+  keystore-store-pass: android
+  keystore-key-pass: android
+
+native:
+  path: .
+  abis:
+    x86_64:
+      build-command: ./build.sh x86_64
+      object-path: .build/x86_64/libinput_test.so
+      target-path: lib/x86_64/libinput_test.so
