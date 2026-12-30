@@ -24,35 +24,55 @@ jobs:
         include:
           - { os: ubuntu-24.04, package: vulkui-linux-x86_64 }
           - { os: windows-latest, package: vulkui-windows-x64 }
-          - { os: macos-latest }
+          - { os: macos-latest, package: vulkui-macos-arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0" # or it only works in the macOS of the runner
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - name: Install the Vulkan driver and the libraries
+      - name: Install the Vulkan driver and the libraries (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends libglfw3-dev \
             libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers fonts-roboto-unhinted
+          font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
+          echo "TEST_FONT=$font" >> "$GITHUB_ENV"
+
+      - name: Install the Vulkan driver and the font (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install vulkan-loader vulkan-validationlayers molten-vk
+          cd "$RUNNER_TEMP"
+          curl -sSfLO https://github.com/googlefonts/roboto-2/releases/download/v2.138/roboto-unhinted.zip
+          echo "70f64c718510a601fbcf752aafe644314dacaeb85474dc689c89787c4a72a728  roboto-unhinted.zip" |
+            shasum -a 256 -c
+          unzip -qoj roboto-unhinted.zip Roboto-Regular.ttf
+          echo "TEST_FONT=$PWD/Roboto-Regular.ttf" >> "$GITHUB_ENV"
 
       - name: Build
         shell: bash
         run: |
           tests=
-          if [ "$RUNNER_OS" = Linux ]; then
-            font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
-            tests="-DVULKUI_TESTS=ON -DVULKUI_TEST_FONT=$font"
+          if [ -n "$TEST_FONT" ]; then
+            tests="-DVULKUI_TESTS=ON -DVULKUI_TEST_FONT=$TEST_FONT"
           fi
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON $tests
           cmake --build build --config Release --parallel
 
       - name: Test
-        if: runner.os == 'Linux'
-        run: ctest --test-dir build --output-on-failure
+        if: runner.os != 'Windows' # which has no driver without a screen
+        run: |
+          # where Homebrew puts the validation layers. Here and not in env:,
+          # because macOS takes DYLD_* away from its own bash.
+          if [ "$RUNNER_OS" = macOS ]; then
+            export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
+          fi
+          ctest --test-dir build --output-on-failure
 
       - name: Make the package, and build the gallery with it
         shell: bash
@@ -63,7 +83,6 @@ jobs:
           cmake --build build-gallery --config Release
 
       - uses: actions/upload-artifact@v7
-        if: matrix.package
         with:
           name: ${{ matrix.package }}
           path: package

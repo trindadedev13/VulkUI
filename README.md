@@ -93,7 +93,8 @@ target_link_libraries(my_app PRIVATE vulkui::app)
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
 
 It can also be used already built. The VulkUI workflow on GitHub makes packages for
-Windows (x64, Visual Studio), Linux (x86-64) and Android (all four ABIs), and
+Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon) and
+Android (all four ABIs), and
 `cmake --install build --prefix DIR` makes one for your system. Then:
 
 ```cmake
@@ -102,7 +103,8 @@ target_link_libraries(my_app PRIVATE vulkui::app)
 ```
 
 For Android, use `-Dvulkui_DIR=/path/to/package/lib/${ANDROID_ABI}/cmake/vulkui`
-instead. The Windows package brings GLFW with it, and is a Release build.
+instead. The packages for Windows and macOS bring GLFW with them, and the one for
+Windows is a Release build.
 
 | System | What it needs |
 | --- | --- |
@@ -269,12 +271,15 @@ vapk run .
 ## Tests
 
 They do not need a screen, but they do need a Vulkan driver with
-`VK_EXT_headless_surface` (lavapipe), the validation layers and a font:
+`VK_EXT_headless_surface` (lavapipe, or MoltenVK on macOS), the validation layers and a font:
 
 ```bash
 cmake -B build -DVULKUI_TESTS=ON -DVULKUI_TEST_FONT=/path/to/Roboto-Regular.ttf
 cmake --build build && ctest --test-dir build --output-on-failure
 ```
+
+On macOS, with the layers of Homebrew, put `DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib`
+before `ctest`: without it Vulkan does not find them.
 
 To test your own program in the same way, link `vulkui_headless` and look for what is on
 the screen with `vulkui_find_text()`.
