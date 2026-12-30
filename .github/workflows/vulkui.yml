@@ -372,6 +372,9 @@ jobs:
         working-directory: examples/gallery
         run: | # for the processor of the emulator
           sed -i 's/arm64-v8a/x86_64/g' project.yml
+          # it also opens other windows
+          sed -i '0,/<application/s//<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" \/>\n&/' \
+            AndroidManifest.xml
           cmake -S . -B .build/x86_64 -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-26 \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON
@@ -400,6 +403,7 @@ jobs:
           # Android explains the full screen over the first one
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb install tour.apk
+          adb shell appops set dev.trindade.vulkui.gallery SYSTEM_ALERT_WINDOW allow
           adb logcat -c
           adb logcat -v raw -s tour > tour.txt &
           adb shell am start -W -n dev.trindade.vulkui.gallery/android.app.NativeActivity
