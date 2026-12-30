@@ -536,6 +536,10 @@ cmake --build build-test
 tests/ios/run.sh build-test screen
 ```
 
+`tests/pictures` takes pictures of all of the gallery: `-DGALLERY_TOUR=ON` builds one that
+goes through its pages by itself, and `take.sh` takes one of each thing that it shows. The
+VulkUI workflow does it in every system, and leaves them in its `Gallery` artifact.
+
 To test your own program without a screen, link `vulkui_headless` and look for what is on
 the screen with `vulkui_find_text()`.
 

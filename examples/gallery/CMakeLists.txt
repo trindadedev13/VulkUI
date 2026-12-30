@@ -9,8 +9,14 @@ elseif(NOT TARGET vulkui)
   add_subdirectory(../.. vulkui)
 endif()
 
-set(SOURCES actions.c basics.c content.c feedback.c gallery.c inputs.c main.c
-  modals.c)
+option(GALLERY_TOUR "It goes through all of it by itself: see tests/pictures" OFF)
+set(SOURCES actions.c basics.c content.c feedback.c gallery.c inputs.c modals.c)
+if(GALLERY_TOUR)
+  list(APPEND SOURCES ../../tests/pictures/tour.c)
+  include_directories(.)
+else()
+  list(APPEND SOURCES main.c)
+endif()
 if(ANDROID)
   add_library(gallery SHARED ${SOURCES})
   target_link_options(gallery PRIVATE
