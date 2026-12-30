@@ -37,18 +37,31 @@ static VkResult create(VkInstance instance, PFN_vkGetInstanceProcAddr get,
                                                          surface);
 }
 
-bool headless_attach(VulkUI *ui, uint32_t width, uint32_t height)
+static bool attach(VulkUI *ui, uint32_t width, uint32_t height,
+                   bool transparent)
 {
         VulkUISurface surface = {
                 .extension = VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME,
                 .create = create,
                 .width = width,
                 .height = height,
+                .sized = transparent,
+                .transparent = transparent,
                 .validate = true,
                 .capture = true
         };
 
         return vulkui_attach(ui, &surface);
+}
+
+bool headless_attach(VulkUI *ui, uint32_t width, uint32_t height)
+{
+        return attach(ui, width, height, false);
+}
+
+bool headless_attach_transparent(VulkUI *ui, uint32_t width, uint32_t height)
+{
+        return attach(ui, width, height, true);
 }
 
 bool headless_save(VulkUI *ui, const char *path)

@@ -15,6 +15,21 @@ void vulkui_gpu_destroy_images(VulkUIGPU *vk)
         vk->image_count = 0;
 }
 
+static VkCompositeAlphaFlagBitsKHR
+pick_alpha(const VulkUIGPU *vk, VkCompositeAlphaFlagsKHR supported)
+{
+        VkCompositeAlphaFlagBitsKHR wanted =
+                vk->transparent ? VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR :
+                                  VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+
+        if (supported & wanted)
+                return wanted;
+        /* in Android the window decides */
+        if (supported & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR)
+                return VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+        return VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+}
+
 bool vulkui_gpu_create_swapchain(VulkUIGPU *vk)
 {
         VkSurfaceCapabilitiesKHR caps;
@@ -43,7 +58,7 @@ bool vulkui_gpu_create_swapchain(VulkUIGPU *vk)
                "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
 
         vk->extent = caps.currentExtent;
-        if (vk->extent.width == UINT32_MAX) {
+        if (vk->sized || vk->extent.width == UINT32_MAX) {
                 vk->extent.width = vk->width;
                 vk->extent.height = vk->height;
         }
@@ -60,11 +75,7 @@ bool vulkui_gpu_create_swapchain(VulkUIGPU *vk)
                                 VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR ?
                         VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR :
                         caps.currentTransform;
-        info.compositeAlpha =
-                caps.supportedCompositeAlpha &
-                                VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR ?
-                        VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR :
-                        VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+        info.compositeAlpha = pick_alpha(vk, caps.supportedCompositeAlpha);
         if (vk->capture)
                 info.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 

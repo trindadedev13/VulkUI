@@ -666,6 +666,50 @@ static void test_colors(void)
               "light and dark colors");
 }
 
+static bool pixel_is(const uint8_t *p, int color, int alpha)
+{
+        return abs(p[0] - color) < 3 && abs(p[1] - color) < 3 &&
+               abs(p[2] - color) < 3 && abs(p[3] - alpha) < 3;
+}
+
+/* a window that floats: one half is empty, and then it grows */
+static void test_transparent(void *font, size_t size)
+{
+        VulkUI *u = vulkui_create(
+                &(VulkUIConfig){ .font = font, .font_size = size });
+        uint32_t w = 0, h = 0, side;
+        uint8_t *p;
+
+        check(u && headless_attach_transparent(u, 64, 64), "transparent");
+        for (side = 64; u && side <= 96; side += 32) {
+                VulkUIFrame f = { .width = (float)side, .height = (float)side };
+
+                if (side > 64) {
+                        vulkui_surface_changed(u, side, side);
+                        vulkui_present(u);
+                }
+                vulkui_begin(u, &f);
+                vulkui_draw_rect(u, (VulkUIRect){ 0, 0, 16, f.height }, 0,
+                                 0xFFFFFFFF);
+                vulkui_draw_rect(u, (VulkUIRect){ 16, 0, 16, f.height }, 0,
+                                 0x80FFFFFF);
+                vulkui_end(u);
+                check(vulkui_present(u) == VULKUI_OK, "show it");
+                p = vulkui_capture(u, &w, &h);
+                check(p && w == side && h == side, "the size that was asked");
+                if (p) {
+                        const uint8_t *row = p + (size_t)w * (h / 2) * 4;
+
+                        check(pixel_is(row + 8 * 4, 255, 255), "solid");
+                        check(pixel_is(row + 24 * 4, 128, 128),
+                              "premultiplied");
+                        check(pixel_is(row + 48 * 4, 0, 0), "nothing");
+                }
+                free(p);
+        }
+        vulkui_destroy(u);
+}
+
 static void test_life_cycle(void *font, size_t size)
 {
         VulkUIConfig bad = { .font = "not a font at all", .font_size = 18 };
@@ -720,6 +764,7 @@ int main(int argc, char **argv)
         test_drawing();
         test_text();
         test_colors();
+        test_transparent(font, config.font_size);
         test_life_cycle(font, config.font_size);
         vulkui_destroy(ui);
         free(font);

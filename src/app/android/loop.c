@@ -2,6 +2,7 @@
 /* The thread of the program, and what app.c needs from Android. */
 #include <android/configuration.h>
 #include <android/log.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -21,6 +22,14 @@ void *vulkui_native_handle(VulkUIApp *app)
         return ((VulkUIAndroid *)app)->activity;
 }
 
+JNIEnv *vulkui_android_env(VulkUIAndroid *a)
+{
+        JNIEnv *env = NULL;
+
+        (*a->vm)->GetEnv(a->vm, (void **)&env, JNI_VERSION_1_6);
+        return env;
+}
+
 /* ---- opening ---- */
 
 static float read_config(VulkUIAndroid *a)
@@ -28,7 +37,7 @@ static float read_config(VulkUIAndroid *a)
         AConfiguration *config = AConfiguration_new();
         int32_t dpi;
 
-        AConfiguration_fromAssetManager(config, a->activity->assetManager);
+        AConfiguration_fromAssetManager(config, a->assets);
         dpi = AConfiguration_getDensity(config);
         a->dark = AConfiguration_getUiModeNight(config) ==
                   ACONFIGURATION_UI_MODE_NIGHT_YES;
@@ -41,12 +50,10 @@ static float read_config(VulkUIAndroid *a)
 /* "remove animations", in the accessibility settings */
 static bool wants_no_animations(VulkUIAndroid *a)
 {
-        JNIEnv *env;
+        JNIEnv *env = vulkui_android_env(a);
         jclass c;
         bool on;
 
-        (*a->activity->vm)
-                ->GetEnv(a->activity->vm, (void **)&env, JNI_VERSION_1_6);
         c = (*env)->FindClass(env, "android/animation/ValueAnimator");
         on = (*env)->CallStaticBooleanMethod(
                 env, c,
@@ -88,6 +95,14 @@ bool vulkui_os_surface(VulkUIApp *app, VulkUISurface *surface)
         surface->extension = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME;
         surface->create = create_surface;
         surface->arg = a->window;
+        if (!a->activity) {
+                surface->sized = true;
+                surface->transparent = a->floating.config.transparent;
+                pthread_mutex_lock(&a->lock);
+                surface->width = (uint32_t)a->width;
+                surface->height = (uint32_t)a->height;
+                pthread_mutex_unlock(&a->lock);
+        }
         return a->window != NULL;
 }
 
@@ -120,7 +135,7 @@ void vulkui_os_frame(VulkUIApp *app, VulkUIFrame *f)
         if ((float)r.bottom > f->height * 0.75f) {
                 if ((float)r.bottom <= f->height)
                         a->inset_bottom = f->height - (float)r.bottom;
-        } else if (r.bottom > 0 && a->activity->sdkVersion < 30) {
+        } else if (r.bottom > 0 && a->sdk < 30) {
                 keyboard = f->height - (float)r.bottom;
         }
         f->inset_bottom = a->inset_bottom;
@@ -151,6 +166,8 @@ void vulkui_os_back(VulkUIApp *app)
 {
         VulkUIAndroid *a = (VulkUIAndroid *)app;
 
+        if (!a->activity)
+                return;
         pthread_mutex_lock(&a->lock);
         a->want_back = true;
         vulkui_keyboard_wake(a);
@@ -159,7 +176,16 @@ void vulkui_os_back(VulkUIApp *app)
 
 void vulkui_quit(VulkUIApp *app)
 {
-        app->quit = true;
+        VulkUIAndroid *a = (VulkUIAndroid *)app;
+
+        if (a->activity) {
+                app->quit = true;
+                return;
+        }
+        pthread_mutex_lock(&a->lock); /* see vulkui_windows_find() */
+        a->quit = true;
+        ALooper_wake(a->looper);
+        pthread_mutex_unlock(&a->lock);
 }
 
 void vulkui_wake(VulkUIApp *app)
@@ -191,9 +217,12 @@ static void sync_queue(VulkUIAndroid *a)
 static void sync_window(VulkUIAndroid *a, bool config_changed, bool resized)
 {
         ANativeWindow *window;
+        uint32_t width, height;
 
         pthread_mutex_lock(&a->lock);
         window = a->wanted_window;
+        width = (uint32_t)a->width;
+        height = (uint32_t)a->height;
         pthread_mutex_unlock(&a->lock);
 
         if (window != a->window || (config_changed && a->app.ui)) {
@@ -208,13 +237,28 @@ static void sync_window(VulkUIAndroid *a, bool config_changed, bool resized)
                         a->app.failures = 0;
                 }
         } else if (resized && a->app.ui) {
-                vulkui_surface_changed(a->app.ui, 0, 0);
+                vulkui_surface_changed(a->app.ui, width, height);
                 a->app.dirty = true;
         }
         /* the window may be older than the ui */
         if (a->app.ui && a->window && !vulkui_is_attached(a->app.ui) &&
             !a->app.quit)
                 vulkui_app_attach(&a->app);
+}
+
+/* a window that floats has no queue: see on_touch() */
+static void read_touches(VulkUIAndroid *a)
+{
+        VulkUITouch touches[MAX_TOUCHES];
+        int i, n;
+
+        pthread_mutex_lock(&a->lock);
+        n = a->touch_count;
+        memcpy(touches, a->touches, (size_t)n * sizeof *touches);
+        a->touch_count = 0;
+        pthread_mutex_unlock(&a->lock);
+        for (i = 0; i < n; ++i)
+                vulkui_app_touch(&a->app, &touches[i]);
 }
 
 static void read_typed(VulkUIAndroid *a)
@@ -261,6 +305,7 @@ void vulkui_os_poll(VulkUIApp *app, float wait)
         if (config_changed)
                 vulkui_app_event(app, EVENT_SETTINGS);
         vulkui_android_read_events(a);
+        read_touches(a);
         read_typed(a);
         if (stopped && !a->told_stop)
                 vulkui_app_event(app, EVENT_LEAVE);
@@ -290,26 +335,62 @@ static void wait_for_the_end(VulkUIAndroid *a)
         }
 }
 
-void *vulkui_android_thread(void *arg)
+static void *run(void *arg)
 {
         VulkUIAndroid *a = arg;
-        JavaVM *vm = a->activity->vm;
+        const VulkUIFloat *f = &a->floating.config;
+        JavaVM *vm = a->vm;
         JNIEnv *env;
 
-        a->finger = -1;
         (*vm)->AttachCurrentThread(vm, &env, NULL);
         pthread_mutex_lock(&a->lock);
         a->looper = ALooper_prepare(ALOOPER_PREPARE_ALLOW_NON_CALLBACKS);
+        ALooper_acquire(a->looper); /* others may wake it after the end */
         pthread_cond_broadcast(&a->changed);
         pthread_mutex_unlock(&a->lock);
 
-        vulkui_main(&a->app);
+        if (a->activity)
+                vulkui_main(&a->app);
+        else
+                f->run(&a->app, f->data);
         vulkui_app_close(&a->app);
-        pthread_mutex_lock(&a->lock);
-        if (!a->quit)
-                ANativeActivity_finish(a->activity);
-        pthread_mutex_unlock(&a->lock);
-        wait_for_the_end(a);
+        if (a->activity) {
+                pthread_mutex_lock(&a->lock);
+                if (!a->quit)
+                        ANativeActivity_finish(a->activity);
+                pthread_mutex_unlock(&a->lock);
+                wait_for_the_end(a);
+        }
         (*vm)->DetachCurrentThread(vm);
+        if (!a->activity) {
+                pthread_mutex_lock(&a->lock);
+                a->finished = true;
+                vulkui_keyboard_wake(a); /* the main thread frees it */
+                pthread_mutex_unlock(&a->lock);
+        }
         return NULL;
+}
+
+bool vulkui_android_start(VulkUIAndroid *a)
+{
+        a->finger = -1;
+        pthread_mutex_init(&a->lock, NULL);
+        pthread_cond_init(&a->changed, NULL);
+        if (pthread_create(&a->thread, NULL, run, a) != 0)
+                return false;
+        pthread_mutex_lock(&a->lock);
+        while (!a->looper)
+                pthread_cond_wait(&a->changed, &a->lock);
+        pthread_mutex_unlock(&a->lock);
+        return true;
+}
+
+void vulkui_android_free(VulkUIAndroid *a)
+{
+        if (a->looper)
+                ALooper_release(a->looper);
+        ALooper_release(a->main_looper);
+        pthread_cond_destroy(&a->changed);
+        pthread_mutex_destroy(&a->lock);
+        free(a);
 }

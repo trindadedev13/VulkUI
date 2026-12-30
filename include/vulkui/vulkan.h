@@ -21,8 +21,12 @@ typedef struct VulkUISurface {
         void *arg; /* for create */
         /* NULL: looks for the libvulkan of the system */
         PFN_vkGetInstanceProcAddr loader;
-        /* only used if the surface does not know its size */
+        /* only used if the surface does not know its size, or if sized */
         uint32_t width, height;
+        bool sized; /* what the surface says does not matter: it stretches */
+        /* what is not drawn shows what is behind, instead of the background of
+         * the theme; the surface gets premultiplied alpha */
+        bool transparent;
         bool validate; /* turns the validation layers on */
         bool capture; /* allows vulkui_capture() */
 } VulkUISurface;

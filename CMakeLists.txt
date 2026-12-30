@@ -106,9 +106,12 @@ if(VULKUI_APP)
       src/app/app.c
       src/app/android/activity.c
       src/app/android/events.c
+      src/app/android/float.c
       src/app/android/font.c
+      src/app/android/jni.c
       src/app/android/keyboard.c
-      src/app/android/loop.c)
+      src/app/android/loop.c
+      src/app/android/windows.c)
     target_link_libraries(vulkui_app PUBLIC android log)
     # nothing in the program calls it, only Android
     target_link_options(vulkui_app INTERFACE -Wl,-u,ANativeActivity_onCreate)
@@ -130,6 +133,7 @@ if(VULKUI_INSTALL)
 endif()
 if(VULKUI_EXAMPLES)
   add_subdirectory(examples/gallery)
+  add_subdirectory(examples/floating)
 endif()
 if(VULKUI_TESTS AND NOT ANDROID)
   enable_testing()

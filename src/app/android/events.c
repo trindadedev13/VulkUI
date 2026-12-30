@@ -1,21 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "android.h"
 
-/* only the first finger counts; returns true if the event was used */
-static bool read_touch(VulkUIAndroid *a, AInputEvent *event)
+bool vulkui_android_touch(VulkUIAndroid *a, int32_t action, int32_t id, float x,
+                          float y, VulkUITouch *touch)
 {
-        int32_t id = AMotionEvent_getPointerId(event, 0);
-        VulkUITouch e = { .x = AMotionEvent_getX(event, 0),
-                          .y = AMotionEvent_getY(event, 0) };
+        VulkUITouch e = { .x = x, .y = y };
 
-        switch (AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK) {
+        switch (action) {
         case AMOTION_EVENT_ACTION_DOWN:
                 a->finger = id;
                 e.pressed = e.down = true;
                 break;
         case AMOTION_EVENT_ACTION_MOVE:
                 if (id != a->finger)
-                        return true;
+                        return false;
                 e.down = true;
                 break;
         case AMOTION_EVENT_ACTION_UP:
@@ -26,12 +24,25 @@ static bool read_touch(VulkUIAndroid *a, AInputEvent *event)
                 e.cancelled = true;
                 break;
         default:
-                return true;
+                return false;
         }
-        vulkui_app_touch(&a->app, &e);
+        *touch = e;
         return true;
 }
 
+static void read_touch(VulkUIAndroid *a, AInputEvent *event)
+{
+        VulkUITouch e;
+
+        if (vulkui_android_touch(
+                    a, AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK,
+                    AMotionEvent_getPointerId(event, 0),
+                    AMotionEvent_getX(event, 0), AMotionEvent_getY(event, 0),
+                    &e))
+                vulkui_app_touch(&a->app, &e);
+}
+
+/* returns true if the event was used */
 static bool read_key(VulkUIAndroid *a, AInputEvent *event)
 {
         if (AKeyEvent_getKeyCode(event) != AKEYCODE_BACK)
@@ -51,10 +62,12 @@ void vulkui_android_read_events(VulkUIAndroid *a)
 
                 if (AInputQueue_preDispatchEvent(a->queue, event))
                         continue;
-                if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_MOTION)
-                        used = read_touch(a, event);
-                else if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_KEY)
+                if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_MOTION) {
+                        read_touch(a, event);
+                        used = true;
+                } else if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_KEY) {
                         used = read_key(a, event);
+                }
                 AInputQueue_finishEvent(a->queue, event, used);
         }
 }

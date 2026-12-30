@@ -9,6 +9,8 @@
 void *headless_read_file(const char *path, size_t *size);
 /* with the validation layers and vulkui_capture() on */
 bool headless_attach(VulkUI *, uint32_t width, uint32_t height);
+/* the same, for a window that floats: see VulkUISurface */
+bool headless_attach_transparent(VulkUI *, uint32_t width, uint32_t height);
 /* saves the last presented frame as PPM */
 bool headless_save(VulkUI *, const char *path);
 

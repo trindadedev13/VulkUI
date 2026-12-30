@@ -134,15 +134,18 @@ jobs:
             cmake --build "build-gallery/$abi"
           done
 
-      - name: Build Gallery.apk
+      - name: Build the examples
         run: |
-          cd "$GALLERY"
-          # only an example: a new key each time, so uninstall the old one first
-          keytool -genkeypair -keystore gallery.keystore -alias gallery \
-            -storepass android -dname CN=gallery -keyalg RSA -validity 9999
-          vapk run .
-          apksigner verify .build/signed.apk
-          mv .build/signed.apk "$GITHUB_WORKSPACE/Gallery.apk"
+          mkdir apks
+          for name in gallery floating; do
+            cd "$GITHUB_WORKSPACE/examples/$name"
+            # only an example: a new key each time, so uninstall the old one first
+            keytool -genkeypair -keystore $name.keystore -alias $name \
+              -storepass android -dname CN=$name -keyalg RSA -validity 9999
+            vapk run .
+            apksigner verify .build/signed.apk
+            mv .build/signed.apk "$GITHUB_WORKSPACE/apks/$name.apk"
+          done
 
       - uses: actions/upload-artifact@v7
         with:
@@ -152,6 +155,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Gallery
-          path: Gallery.apk
+          name: Examples
+          path: apks
           if-no-files-found: error

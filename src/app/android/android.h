@@ -8,6 +8,9 @@
 #include <pthread.h>
 
 #include "../app_internal.h"
+#include "jni.h"
+
+#define MAX_TOUCHES 64
 
 /* What is in the EditText. In C strings, cursor counts bytes. */
 typedef struct VulkUITyped {
@@ -15,12 +18,44 @@ typedef struct VulkUITyped {
         size_t cursor;
 } VulkUITyped;
 
-/* Android calls activity.c on the main thread. It only records what was asked,
- * with the lock held; the thread of the program (loop.c) does the work. The
- * keyboard is the opposite: the program asks and the main thread does it. */
-typedef struct VulkUIAndroid {
+/* A window that floats. The main thread only, see float.c. */
+typedef struct VulkUIFloating {
+        VulkUIFloat config;
+        /* global references */
+        jobject manager, root, params, listener, surface;
+        bool added; /* the root is on the screen */
+        bool focusable;
+        int32_t x, y; /* where the user left it, in pixels */
+        int32_t width, height;
+        int32_t lift; /* how much it went up because of the keyboard */
+        int lift_wait; /* times */
+        /* the finger moves the window */
+        bool may_drag, dragging;
+        float start_x, start_y; /* of the finger, on the screen */
+        int32_t from_x, from_y; /* of the window */
+} VulkUIFloating;
+
+/* One for each window: the one of an activity, on the whole screen, and the ones
+ * that float, which have no activity and live as long as the process. Each one
+ * has a thread for the program.
+ *
+ * Android calls activity.c and float.c on the main thread. They only record what
+ * was asked, with the lock held; the thread of the program (loop.c) does the
+ * work. The keyboard, and moving a window that floats, are the opposite: the
+ * program asks and the main thread does it. */
+typedef struct VulkUIAndroid VulkUIAndroid;
+struct VulkUIAndroid {
         VulkUIApp app; /* has to be the first */
-        ANativeActivity *activity;
+        ANativeActivity *activity; /* NULL if it floats */
+        JavaVM *vm;
+        JNIEnv *env; /* of the main thread */
+        ALooper *main_looper;
+        jobject context; /* the activity, or the application if it floats */
+        AAssetManager *assets;
+        jobject assets_owner; /* global reference, or NULL */
+        int sdk;
+        VulkUIID id; /* 0 if it does not float */
+        VulkUIAndroid *next; /* see windows.c */
         pthread_t thread;
         pthread_mutex_t lock;
         pthread_cond_t changed;
@@ -38,7 +73,14 @@ typedef struct VulkUIAndroid {
         VulkUIInput want_input;
         size_t want_max;
         uint32_t want_revision;
+        bool want_move, want_size;
+        float want_x, want_y, want_width, want_height; /* dp */
+        VulkUIRect handle;
         /* from it */
+        VulkUITouch touches[MAX_TOUCHES];
+        int touch_count;
+        int32_t width, height; /* of a window that floats */
+        bool finished; /* the thread will not touch this again */
         bool typed_changed, keyboard_closed;
         VulkUITyped typed;
         float keyboard_height;
@@ -46,7 +88,8 @@ typedef struct VulkUIAndroid {
         /* program thread only */
         bool dark, told_stop;
         float inset_bottom;
-        int32_t finger; /* the one that counts */
+
+        int32_t finger; /* the one that counts, for who reads the touches */
 
         /* main thread only */
         int timer; /* wakes up keyboard.c */
@@ -56,13 +99,40 @@ typedef struct VulkUIAndroid {
         uint32_t revision;
         VulkUITyped last;
         int waited;
-} VulkUIAndroid;
+        VulkUIFloating floating;
+};
 
 /* loop.c */
-void *vulkui_android_thread(void *);
+/* Starts the thread of the program and waits until it can be woken up. */
+bool vulkui_android_start(VulkUIAndroid *);
+/* after the thread ended */
+void vulkui_android_free(VulkUIAndroid *);
+/* of the current thread */
+JNIEnv *vulkui_android_env(VulkUIAndroid *);
 
 /* events.c */
 void vulkui_android_read_events(VulkUIAndroid *);
+/* Only the first finger counts; false if there is nothing to tell. */
+bool vulkui_android_touch(VulkUIAndroid *, int32_t action, int32_t finger,
+                          float x, float y, VulkUITouch *);
+
+/* windows.c: all the ones of the process. It has a lock, to be taken before the
+ * one of a window and not after. */
+void vulkui_windows_lock(void);
+void vulkui_windows_unlock(void);
+/* with the lock */
+void vulkui_windows_add(VulkUIAndroid *);
+void vulkui_windows_remove(VulkUIAndroid *);
+VulkUIAndroid *vulkui_windows_find(VulkUIID);
+
+/* float.c, on the main thread */
+/* Does what the program asked. False if the window is no more, nor a. */
+bool vulkui_float_update(VulkUIAndroid *, JNIEnv *);
+/* the keyboard needs it; without it, who is behind has the keys */
+void vulkui_float_focus(VulkUIAndroid *, JNIEnv *, bool);
+/* Moves the window out of the way of the keyboard. Returns how much of it still
+ * is over the window. */
+float vulkui_float_lift(VulkUIAndroid *, JNIEnv *, float covered);
 
 /* keyboard.c, on the main thread */
 bool vulkui_keyboard_open(VulkUIAndroid *);
