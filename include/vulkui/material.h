@@ -224,6 +224,7 @@ void m3_loading(VulkUI *, VulkUIID, VulkUIRect, float value, bool contained);
 
 typedef struct M3TextField {
         bool outlined; /* a border instead of a background */
+        bool round; /* round ends and no line, as the one of a search */
         const char *label; /* goes to the top when there is a text */
         const char *placeholder; /* shown while there is no text */
         const char *prefix, *suffix;

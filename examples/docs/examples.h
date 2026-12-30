@@ -91,13 +91,13 @@ EXAMPLE(button_groups, 128)
 
 /* Split button
  * What is done most of the time, next to a menu with the rest. */
-EXAMPLE(split_button, 188)
+EXAMPLE(split_button, 72)
 {
         const M3Item others[] = {
                 { .label = "Send later", .icon = VULKUI_ICON_SCHEDULE },
                 { .label = "Save the draft", .icon = VULKUI_ICON_SAVE }
         };
-        static bool open = true;
+        static bool open;
         M3Button look = { .icon = VULKUI_ICON_SEND };
 
         // As wide as its text, and not as the page.
@@ -335,10 +335,10 @@ EXAMPLE(date_picker, 544)
 
 /* Clock
  * In a dialog the variable only changes with `M3_CONFIRMED`. */
-EXAMPLE(time_dialog, 600)
+EXAMPLE(time_dialog, 72)
 {
         static M3Time alarm = { 10, 20 };
-        static bool asking = true;
+        static bool asking;
 
         VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
         r.w = m3_button_width(ui, "Alarm", NULL);
@@ -433,7 +433,7 @@ EXAMPLE(carousel, 192)
 
 /* Menu
  * Next to an anchor, for as long as the variable is true. */
-EXAMPLE(menu, 236)
+EXAMPLE(menu, 72)
 {
         const M3Item items[] = { { .label = "Edit", .icon = VULKUI_ICON_EDIT },
                                  { .label = "Share",
@@ -441,7 +441,7 @@ EXAMPLE(menu, 236)
                                  { .label = "Delete",
                                    .icon = VULKUI_ICON_DELETE,
                                    .divider = true } };
-        static bool open = true;
+        static bool open;
 
         // The button that opens it is also where it
         // goes.
@@ -460,9 +460,9 @@ EXAMPLE(menu, 236)
 /* Dialog
  * Stop showing it after any answer but `M3_WAITING`. For your own contents, see
  * `vulkui_modal_begin()`. */
-EXAMPLE(alert, 340)
+EXAMPLE(alert, 72)
 {
-        static bool asking = true;
+        static bool asking;
 
         VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
         r.w = m3_button_width(ui, "Delete", NULL);
@@ -593,7 +593,7 @@ EXAMPLE(loading, 80)
  * A message at the bottom that leaves by itself. */
 EXAMPLE(snackbar, 136)
 {
-        static bool archived = true;
+        static bool archived;
 
         VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
         r.w = m3_button_width(ui, "Archive", NULL);

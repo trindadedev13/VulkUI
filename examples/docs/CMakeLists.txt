@@ -28,18 +28,19 @@ endif()
 
 get_filename_component(ROOT ../.. ABSOLUTE)
 file(GLOB HEADERS ${ROOT}/include/vulkui/*.h)
+file(GLOB PICTURES ${CMAKE_CURRENT_SOURCE_DIR}/pictures/*.png)
 set(MADE ${CMAKE_CURRENT_BINARY_DIR}/made)
 file(MAKE_DIRECTORY ${MADE})
 add_custom_command(
-  OUTPUT ${MADE}/content.h ${MADE}/mono.h ${MADE}/examples_list.h
+  OUTPUT ${MADE}/content.h ${MADE}/data.h ${MADE}/examples_list.h
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/content.py
           ${MADE} ${MONO}
-  DEPENDS content.py source.py examples.h
+  DEPENDS content.py source.py examples.h ${PICTURES}
           ${ROOT}/README.md ${HEADERS} ${MONO}
   VERBATIM)
 
-set(SOURCES address.c content.c examples.c main.c text.c
-  ${MADE}/content.h ${MADE}/mono.h ${MADE}/examples_list.h)
+set(SOURCES address.c content.c examples.c home.c icons.c main.c page.c text.c
+  ${MADE}/content.h ${MADE}/data.h ${MADE}/examples_list.h)
 if(ANDROID)
   add_library(vulkui_docs SHARED ${SOURCES})
   target_link_options(vulkui_docs PRIVATE

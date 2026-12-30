@@ -211,6 +211,10 @@ bool m3_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text, size_t size,
                         w = vulkui_text_width(ui, VULKUI_BODY_SMALL, o->label) *
                             vulkui_clamp(up, 0, 1);
                 draw_border(ui, r, w, thick, c.line);
+        } else if (o->round) {
+                vulkui_draw_rect(ui, r, r.h / 2,
+                                 o->error ? t->error_container :
+                                            t->surface_container_high);
         } else {
                 VulkUIRect bottom = { r.x, r.y + r.h - thick, r.w, thick };
 
