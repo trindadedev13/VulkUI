@@ -20,3 +20,6 @@ else()
 endif()
 target_link_libraries(floating PRIVATE vulkui::app)
 set_target_properties(floating PROPERTIES C_STANDARD 11)
+if(MSVC) # for stdatomic.h
+  target_compile_options(floating PRIVATE /experimental:c11atomics)
+endif()
