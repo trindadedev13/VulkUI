@@ -18,7 +18,7 @@ add_executable(vulkui_pictures pictures.c ${GALLERY})
 target_include_directories(vulkui_pictures PRIVATE
   ../examples/gallery ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(vulkui_pictures PRIVATE vulkui_headless)
-set_target_properties(vulkui_pictures PROPERTIES C_STANDARD 11)
+set_target_properties(vulkui_pictures PROPERTIES C_STANDARD 23)
 
 set(PICTURES ${CMAKE_CURRENT_BINARY_DIR}/pictures)
 file(MAKE_DIRECTORY ${PICTURES})

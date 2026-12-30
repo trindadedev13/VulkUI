@@ -6,7 +6,7 @@
  * - The last parameter of each one is a struct with what is optional. It may be
  *   NULL, and 0 in any of its fields is the usual value:
  *
- *      m3_button(ui, ID_SAVE, r, "Save", NULL);
+ *      m3_button(ui, ID_SAVE, r, "Save", nullptr); // the usual one
  *      m3_button(ui, ID_SAVE, r, "Save",
  *                &(M3Button){ .style = M3_TONAL, .icon = VULKUI_ICON_SAVE });
  *
@@ -444,9 +444,10 @@ typedef struct M3AppBar {
  * -1. To make it follow a list, draw the list before the bar, like this:
  *
  *      M3AppBar bar = { .style = M3_BAR_LARGE, .list = ID_LIST };
- *      VulkUIRect page = m3_app_bar_page(ui, area, &bar);
- *      VulkUIColumn list = vulkui_scroll_begin(ui, ID_LIST, page, gap);
+ *      auto page = m3_app_bar_page(ui, area, &bar);
+ *      auto list = vulkui_scroll_begin(ui, ID_LIST, page, gap);
  *
+ *      // the list starts under the bar, and goes behind it
  *      list.y += m3_app_bar_space(ui, &bar);
  *      ...
  *      vulkui_scroll_end(ui, ID_LIST, &list);
@@ -535,8 +536,9 @@ typedef struct M3Slides {
 /* Items side by side that change their size as they move. Never leave the loop
  * before its end:
  *
- *      M3Slides s = m3_carousel(ui, ID_PHOTOS, r, 10, NULL);
+ *      auto s = m3_carousel(ui, ID_PHOTOS, r, 10, nullptr);
  *
+ *      // only the ones that are seen: s.i is which one
  *      while (m3_next_slide(ui, &s))
  *              vulkui_draw_image(ui, photos[s.i], s.whole, 0);
  */

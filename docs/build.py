@@ -46,12 +46,12 @@ def slug(text):
 # ---- C ----
 
 KEYWORDS = set(
-    "bool break case char const continue default do double else enum extern float"
+    "auto bool break case char const continue default do double else enum extern float"
     " for if int long return short signed size_t sizeof static struct switch"
-    " typedef uint8_t uint32_t unsigned void while true false NULL".split()
+    " typedef uint8_t uint32_t unsigned void while true false NULL nullptr".split()
 )
 TOKEN = re.compile(
-    r"(?P<comment>/\*.*?\*/)|(?P<string>\"(?:\\.|[^\"\\])*\")"
+    r"(?P<comment>/\*.*?\*/|//[^\n]*)|(?P<string>\"(?:\\.|[^\"\\])*\")"
     r"|(?P<pre>^#\s*\w+)|(?P<word>[A-Za-z_]\w*)|(?P<number>\b\d[\w.]*)",
     re.S | re.M,
 )
@@ -387,6 +387,7 @@ EXAMPLE = re.compile(
 def write_components():
     body = [
         "<h1>Components</h1><div class=intro><p>Each picture was drawn by VulkUI with the code next to it."
+        ' It is C23, but the library does not ask for it: <a href="guide.html#adding-it-to-a-project">see the guide</a>.'
         " In that code <code>page</code> is a "
         + f"<code>{link('VulkUIColumn')}</code>, <code>area</code> is the whole picture, and the variables are"
         " static so that each example is complete: in a program, they go in your own struct.</p></div>"

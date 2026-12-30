@@ -24,21 +24,27 @@ with its picture and code, the reference and the icons.
 
 #include <vulkui/app.h>
 
+// Each widget that can be touched has a number.
 enum { ID_BUTTON = 1 };
 
+// The library has the main() of each system, and it calls this one.
 int vulkui_main(VulkUIApp *app)
 {
-        VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Counter" });
+        auto ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Counter" });
         int clicks = 0;
 
+        // Once for each frame, until the window is closed.
         while (vulkui_next_frame(app)) {
+                // x, y, width and gap: places from top to bottom.
                 VulkUIColumn page = { 40, 200, 600, 20 };
-                char label[32];
+                auto place = vulkui_next(&page, vulkui_dp(ui, 52));
 
+                char label[32];
                 snprintf(label, sizeof label, "Clicked %d times", clicks);
-                if (vulkui_button(ui, ID_BUTTON,
-                                  vulkui_next(&page, vulkui_dp(ui, 52)), label,
-                                  VULKUI_PRIMARY, true))
+
+                // Draws the button, and returns true if it was clicked.
+                if (vulkui_button(ui, ID_BUTTON, place, label, VULKUI_PRIMARY,
+                                  true))
                         ++clicks;
         }
         return 0;
@@ -55,13 +61,16 @@ widget function draws the widget, looks at the touch and returns what happened.
 ## Components
 
 They are in [`vulkui/material.h`](include/vulkui/material.h). The last parameter is a
-struct with what is optional, and may be `NULL`:
+struct with what is optional, and may be null:
 
 ```c
+// Only what is different from the usual one is written.
 if (m3_button(ui, ID_SAVE, r, "Save",
               &(M3Button){ .style = M3_TONAL, .icon = VULKUI_ICON_SAVE }))
         save();
-m3_checkbox(ui, ID_WIFI, r, &only_wifi, NULL);
+
+// Nothing is different. It changes only_wifi when it is tapped.
+m3_checkbox(ui, ID_WIFI, r, &only_wifi, nullptr);
 ```
 
 | | |
@@ -92,9 +101,16 @@ else()
   add_executable(my_app WIN32 main.c)
 endif()
 target_link_libraries(my_app PRIVATE vulkui::app)
+
+# only for a program written as the examples of this guide
+set_target_properties(my_app PROPERTIES C_STANDARD 23)
 ```
 
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
+
+The examples of the documentation are in C23, that is shorter: `auto` takes the type from
+the value, and `nullptr` is `NULL`. They need GCC 13, Clang 18 or newer. In a compiler
+without `auto`, write the type that the function returns, and everything else is the same.
 
 It can also be used already built. The VulkUI workflow on GitHub makes packages for
 Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon) and
@@ -127,22 +143,26 @@ any other; in Android they float over the other apps, as the ones of a floating
 `Service`, next to the one on the whole screen:
 
 ```c
+// The loop of the other window. data is the .data of VulkUIWindow.
 static int bubble(VulkUIApp *app, void *data)
 {
-        VulkUI *ui = vulkui_open(app, NULL);
+        auto ui = vulkui_open(app, nullptr);
 
         while (vulkui_next_frame(app)) {
-                const VulkUIFrame *f = vulkui_current_frame(ui);
+                auto f = vulkui_current_frame(ui);
                 VulkUIRect all = { 0, 0, f->width, f->height };
 
-                vulkui_window_handle(app, all); /* dragging it moves the window */
+                // Dragging any part of it moves the window...
+                vulkui_window_handle(app, all);
+
+                // ... and a tap still is for the button.
                 if (m3_fab(ui, 1, all, VULKUI_ICON_ADD, &(M3Fab){ .margin = 8 }))
                         vulkui_show_main(app);
         }
         return 0;
 }
 
-/* in vulkui_main() */
+// In vulkui_main(). The size is in dp. If it is already open, does nothing.
 vulkui_window_open(app, ID_BUBBLE, &(VulkUIWindow){ .run = bubble,
                    .width = 72, .height = 72,
                    .transparent = true, .frameless = true, .on_top = true });
@@ -185,6 +205,7 @@ Each widget that can be touched has a number, chosen by the program and differen
 the others on the screen. Lists add the index to a base:
 
 ```c
+// ID_DELETE has to be far from the next id, for all the items to fit.
 if (vulkui_button(ui, ID_DELETE + i, r, "Delete", VULKUI_DANGER, true))
 ```
 
@@ -194,12 +215,16 @@ Widgets take a rectangle in pixels. A `VulkUIColumn` hands them out from top to 
 and `vulkui_split()` puts things side by side:
 
 ```c
-VulkUIColumn list = vulkui_scroll_begin(ui, ID_LIST, area, vulkui_dp(ui, 12));
-VulkUIColumn card = vulkui_card_begin(ui, ID_CARD, &list, vulkui_dp(ui, 10));
-VulkUIRect row = vulkui_next(&card, vulkui_dp(ui, VULKUI_BUTTON_HEIGHT));
+// A list that scrolls, with a card in it, with a line in the card.
+auto list = vulkui_scroll_begin(ui, ID_LIST, area, vulkui_dp(ui, 12));
+auto card = vulkui_card_begin(ui, ID_CARD, &list, vulkui_dp(ui, 10));
+auto row = vulkui_next(&card, vulkui_dp(ui, VULKUI_BUTTON_HEIGHT));
 
+// Two buttons in that line: parts 0 and 1, of 2.
 vulkui_button(ui, ID_NO, vulkui_split(row, 0, 2, gap), "No", VULKUI_NORMAL, true);
 vulkui_button(ui, ID_YES, vulkui_split(row, 1, 2, gap), "Yes", VULKUI_PRIMARY, true);
+
+// What was begun last ends first.
 vulkui_card_end(ui, ID_CARD, &list, &card);
 vulkui_scroll_end(ui, ID_LIST, &list);
 ```
@@ -212,8 +237,10 @@ fraction.
 ### Typing
 
 ```c
+// Outside of the loop: the field changes it, and it has to stay.
 char name[64] = "";
 
+// Inside of the loop.
 vulkui_text_field(ui, ID_NAME, r, name, sizeof name,
                   &(VulkUITextField){ .label = "Name" });
 ```
@@ -230,8 +257,10 @@ with an animation, and the program only has to stop drawing them:
 
 ```c
 if (asking) {
+        VulkUIRect r; // where to draw what goes in it
+
         if (!vulkui_modal_begin(ui, ID_DIALOG, VULKUI_DIALOG, max_width, height, &r)) {
-                asking = false; /* a tap outside, or the back button */
+                asking = false; // a tap outside, or the back button
         } else {
                 ...
                 vulkui_modal_end(ui);
@@ -245,8 +274,10 @@ does, the system takes care of it.
 ### Theme
 
 ```c
-VulkUITheme theme = vulkui_theme_from_color(dark, 0x7C5CFF, VULKUI_TONAL_SPOT);
+// Light or dark, the color as 0xRRGGBB, and the style.
+auto theme = vulkui_theme_from_color(dark, 0x7C5CFF, VULKUI_TONAL_SPOT);
 
+// The theme is copied, and used from now on.
 vulkui_set_theme(ui, &theme);
 ```
 
@@ -266,7 +297,8 @@ font has to be Roboto.
 `vulkui_spring()` gives a value that goes to its target by itself:
 
 ```c
-float size = vulkui_spring(ui, ID_HEART, 0, liked ? 32 : 24, VULKUI_SPRING_FAST);
+// 24, and little by little 32 after liked changes. 0 is the first value of ID_HEART.
+auto size = vulkui_spring(ui, ID_HEART, 0, liked ? 32 : 24, VULKUI_SPRING_FAST);
 ```
 
 They are off if the user removed the animations in the settings of Android.
@@ -279,11 +311,15 @@ The ones in the library only use the shapes, the springs, `vulkui_clicked()`,
 ```c
 bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 {
-        float grow = vulkui_spring(ui, id, 0, vulkui_is_held(ui, id) ? 1.2f : 1,
-                                   VULKUI_SPRING_FAST);
+        // Larger while a finger is on it.
+        auto grow = vulkui_spring(ui, id, 0, vulkui_is_held(ui, id) ? 1.2f : 1,
+                                  VULKUI_SPRING_FAST);
 
+        // In the middle of its rectangle, with a color of the theme.
         vulkui_draw_circle(ui, r.x + r.w / 2, r.y + r.h / 2, r.h / 2 * grow,
                            vulkui_theme(ui)->primary);
+
+        // Looks at the touch, and says if this was tapped.
         return vulkui_clicked(ui, id, r);
 }
 ```

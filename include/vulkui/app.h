@@ -5,12 +5,14 @@
  *
  *      int vulkui_main(VulkUIApp *app)
  *      {
- *              VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Hi" });
+ *              auto ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Hi" });
  *              int clicks = 0;
  *
+ *              // once for each frame, until the window is closed
  *              while (vulkui_next_frame(app)) {
  *                      VulkUIRect r = { 40, 200, 600, 120 };
  *
+ *                      // draws it, and returns true if it was clicked
  *                      if (vulkui_button(ui, 1, r, "Click", VULKUI_PRIMARY, true))
  *                              ++clicks;
  *              }
@@ -79,6 +81,7 @@ void *vulkui_native_handle(VulkUIApp *);
  * On a computer they are windows as any other. In Android they float over the
  * other apps, as the ones of a Service.
  *
+ *      // notes is the function of the window; the size is in dp
  *      vulkui_window_open(app, ID_NOTES,
  *                         &(VulkUIWindow){ .run = notes,
  *                                          .width = 320, .height = 240 });
@@ -93,6 +96,7 @@ void *vulkui_native_handle(VulkUIApp *);
  * Android needs android.permission.SYSTEM_ALERT_WINDOW in the manifest, and that
  * the user allows it in the settings. The others always allow it:
  *
+ *      // before opening one: the user answers in another screen
  *      if (!vulkui_window_allowed(app))
  *              vulkui_window_ask(app); */
 

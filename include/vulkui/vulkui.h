@@ -9,11 +9,11 @@
  * program describes the whole interface again, and each widget function draws
  * it, looks at the touch and returns what happened:
  *
- *      vulkui_begin(ui, &frame);
+ *      vulkui_begin(ui, &frame); // the size, the touch and the time
  *      if (vulkui_button(ui, ID_SAVE, rect, "Save", VULKUI_PRIMARY, true))
  *              save();
  *      vulkui_end(ui);
- *      vulkui_present(ui);
+ *      vulkui_present(ui); // on the screen
  *
  * - Everything lives in a VulkUI; there are no global variables. Use each
  *   one from a single thread.
@@ -282,7 +282,7 @@ void vulkui_card_end(VulkUI *, VulkUIID, VulkUIColumn *parent,
 
 /* A list that scrolls inside area. The next frames remember its position.
  *
- *      VulkUIColumn list = vulkui_scroll_begin(ui, ID_LIST, area, gap);
+ *      auto list = vulkui_scroll_begin(ui, ID_LIST, area, gap);
  *      ... vulkui_next(&list, height) ...
  *      vulkui_scroll_end(ui, ID_LIST, &list);
  */
@@ -314,8 +314,9 @@ typedef struct VulkUIPages {
  * move there. Only the ones that are seen have to be drawn. Never leave the loop
  * before its end:
  *
- *      VulkUIPages p = vulkui_pager(ui, ID_PAGES, area, 3, &page);
+ *      auto p = vulkui_pager(ui, ID_PAGES, area, 3, &page);
  *
+ *      // only the ones that are seen: one, or two while they move
  *      while (vulkui_next_page(ui, &p))
  *              draw_page(ui, p.i, p.area);
  *
@@ -354,6 +355,7 @@ typedef enum VulkUISpring {
  * by the widget and by part, a number from 0 on for the ones of the same widget.
  * It starts at the first target:
  *
+ *      // 24, and little by little 32 after liked changes
  *      size = vulkui_spring(ui, ID_HEART, 0, liked ? 32 : 24, VULKUI_SPRING_FAST);
  */
 float vulkui_spring(VulkUI *, VulkUIID, int part, float target, VulkUISpring);
