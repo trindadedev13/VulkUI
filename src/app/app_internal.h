@@ -52,6 +52,8 @@ struct VulkUIApp {
 
 /* ---- app.c, for the system ---- */
 
+/* the last event does not matter after this one */
+bool vulkui_app_replaces(const VulkUIEvent *, const VulkUIEvent *last);
 /* takes the ownership of the text */
 void vulkui_app_push(VulkUIApp *, const VulkUIEvent *);
 void vulkui_app_touch(VulkUIApp *, const VulkUITouch *);

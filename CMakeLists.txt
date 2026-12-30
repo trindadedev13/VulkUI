@@ -120,8 +120,11 @@ if(VULKUI_APP)
     add_library(vulkui_app STATIC
       src/app/app.c
       src/app/desktop/desktop.c
-      src/app/desktop/font.c)
-    target_link_libraries(vulkui_app PUBLIC glfw)
+      src/app/desktop/events.c
+      src/app/desktop/font.c
+      src/app/desktop/loop.c)
+    find_package(Threads REQUIRED)
+    target_link_libraries(vulkui_app PUBLIC glfw Threads::Threads)
   endif()
   add_library(vulkui::app ALIAS vulkui_app)
   vulkui_library(vulkui_app)

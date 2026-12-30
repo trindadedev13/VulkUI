@@ -20,7 +20,7 @@ typedef struct VulkUITyped {
 
 /* A window that floats. The main thread only, see float.c. */
 typedef struct VulkUIFloating {
-        VulkUIFloat config;
+        VulkUIWindow config;
         /* global references */
         jobject manager, root, params, listener, surface;
         bool added; /* the root is on the screen */

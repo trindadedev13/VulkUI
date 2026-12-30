@@ -31,12 +31,17 @@ static bool is_hover(const VulkUIEvent *e)
                e->touch.scroll_x == 0;
 }
 
+/* of a drag, only where the finger is now matters */
+bool vulkui_app_replaces(const VulkUIEvent *e, const VulkUIEvent *last)
+{
+        return (is_move(last) && is_move(e)) || (is_hover(last) && is_hover(e));
+}
+
 void vulkui_app_push(VulkUIApp *app, const VulkUIEvent *e)
 {
         VulkUIEvent *last = last_event(app);
 
-        /* of a drag, only where the finger is now matters */
-        if ((is_move(last) && is_move(e)) || (is_hover(last) && is_hover(e))) {
+        if (vulkui_app_replaces(e, last)) {
                 *last = *e;
                 return;
         }

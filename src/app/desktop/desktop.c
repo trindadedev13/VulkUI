@@ -1,419 +1,451 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Windows, Linux and macOS, through GLFW. */
-#include <stdio.h>
+/* Windows, Linux and macOS, through GLFW: the main thread, that opens the
+ * windows and hears about them, and the functions to ask for one. */
+#include <math.h>
 #include <stdlib.h>
-#include <string.h>
 
-#include "../app_internal.h"
-
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
+#include "desktop.h"
 
 #define WIDTH 420
 #define HEIGHT 800
-#define WHEEL_STEP 60 /* dp */
 
-typedef struct VulkUIDesktop {
-        VulkUIApp app; /* has to be the first */
-        GLFWwindow *window;
-        float density;
-        bool down;
-} VulkUIDesktop;
+#if !defined _WIN32 && !defined __APPLE__
+/* In X11 all the threads read the same connection. The driver, while it shows a
+ * frame, may be the one that receives an event of ours, and GLFW does not notice
+ * until it looks again: so, it does while something moves. */
+#define LOOK_AGAIN
+#define LOOK_INTERVAL 0.02 /* seconds */
+#define LOOK_TIME 1 /* after the last frame */
+#endif
 
-void vulkui_os_log(VulkUIApp *app, const char *text)
+VulkUILock vulkui_desktop_lock = VULKUI_LOCK_INIT;
+/* protected by the lock */
+static VulkUIDesktop *windows;
+static VulkUICondition asked; /* for the main thread, if there is no GLFW */
+static bool has_glfw;
+static const char *why_not;
+#ifdef LOOK_AGAIN
+static double last_frame;
+static bool looking;
+#endif
+
+/* ---- the main thread ---- */
+
+static void tell_main(void)
 {
-        fprintf(stderr, "%s: %s\n",
-                app->config.title ? app->config.title : "VulkUI", text);
+        if (has_glfw)
+                glfwPostEmptyEvent();
+        else
+                condition_tell(&asked);
 }
 
-void *vulkui_native_handle(VulkUIApp *app)
+void vulkui_desktop_wake_main(void)
 {
-        return ((VulkUIDesktop *)app)->window;
+#ifdef LOOK_AGAIN
+        bool wake;
+
+        lock(&vulkui_desktop_lock);
+        wake = has_glfw && !looking;
+        last_frame = has_glfw ? glfwGetTime() : 0;
+        looking = true;
+        unlock(&vulkui_desktop_lock);
+        if (wake)
+                tell_main();
+#endif
 }
 
-/* ---- what the window tells ---- */
-
-static VulkUIDesktop *desktop(GLFWwindow *w)
+static void wait_for_events(void)
 {
-        return glfwGetWindowUserPointer(w);
-}
+        bool look = false;
 
-/* the mouse uses the units of the window, which may not be pixels */
-static VulkUITouch pointer(GLFWwindow *w, double x, double y)
-{
-        VulkUITouch t = { 0 };
-        int ww, wh, fw, fh;
-
-        glfwGetWindowSize(w, &ww, &wh);
-        glfwGetFramebufferSize(w, &fw, &fh);
-        t.x = ww > 0 ? (float)(x * fw / ww) : 0;
-        t.y = wh > 0 ? (float)(y * fh / wh) : 0;
-        t.hover = !desktop(w)->down;
-        return t;
-}
-
-static void on_move(GLFWwindow *w, double x, double y)
-{
-        VulkUITouch t = pointer(w, x, y);
-
-        t.down = desktop(w)->down;
-        vulkui_app_touch(&desktop(w)->app, &t);
-}
-
-/* outside of the window it is over nothing */
-static void on_enter(GLFWwindow *w, int entered)
-{
-        if (!entered && !desktop(w)->down)
-                vulkui_app_touch(&desktop(w)->app,
-                                 &(VulkUITouch){ .x = -1, .y = -1 });
-}
-
-static void on_button(GLFWwindow *w, int button, int action, int mods)
-{
-        VulkUIDesktop *d = desktop(w);
-        VulkUITouch t;
-        double x, y;
-
-        (void)mods;
-        if (button != GLFW_MOUSE_BUTTON_LEFT)
+        if (!has_glfw) {
+                lock(&vulkui_desktop_lock);
+                condition_wait(&asked, &vulkui_desktop_lock, 0.1f);
+                unlock(&vulkui_desktop_lock);
                 return;
-        glfwGetCursorPos(w, &x, &y);
-        d->down = action == GLFW_PRESS;
-        t = pointer(w, x, y);
-        t.down = t.pressed = d->down;
-        t.released = !t.pressed;
-        vulkui_app_touch(&d->app, &t);
-}
-
-static void on_wheel(GLFWwindow *w, double dx, double dy)
-{
-        VulkUIDesktop *d = desktop(w);
-        VulkUITouch t;
-        double x, y;
-
-        if (d->down)
-                return;
-        glfwGetCursorPos(w, &x, &y);
-        t = pointer(w, x, y);
-        t.scroll = (float)-dy * WHEEL_STEP * d->density;
-        t.scroll_x = (float)-dx * WHEEL_STEP * d->density;
-        vulkui_app_touch(&d->app, &t);
-}
-
-static void insert(VulkUIDesktop *d, const char *text)
-{
-        VulkUIEvent e = { .kind = EVENT_INSERT };
-
-        if (!text || d->app.edited == 0)
-                return;
-        e.text = malloc(strlen(text) + 1);
-        if (!e.text)
-                return;
-        strcpy(e.text, text);
-        vulkui_app_push(&d->app, &e);
-}
-
-static void on_char(GLFWwindow *w, unsigned c)
-{
-        char s[5] = { 0 };
-
-        if (c < 0x80) {
-                s[0] = (char)c;
-        } else if (c < 0x800) {
-                s[0] = (char)(0xC0 | c >> 6);
-                s[1] = (char)(0x80 | (c & 0x3F));
-        } else if (c < 0x10000) {
-                s[0] = (char)(0xE0 | c >> 12);
-                s[1] = (char)(0x80 | (c >> 6 & 0x3F));
-                s[2] = (char)(0x80 | (c & 0x3F));
-        } else {
-                s[0] = (char)(0xF0 | c >> 18);
-                s[1] = (char)(0x80 | (c >> 12 & 0x3F));
-                s[2] = (char)(0x80 | (c >> 6 & 0x3F));
-                s[3] = (char)(0x80 | (c & 0x3F));
         }
-        insert(desktop(w), s);
+#ifdef LOOK_AGAIN
+        lock(&vulkui_desktop_lock);
+        look = looking = glfwGetTime() - last_frame < LOOK_TIME;
+        unlock(&vulkui_desktop_lock);
+        if (look)
+                glfwWaitEventsTimeout(LOOK_INTERVAL);
+#endif
+        if (!look)
+                glfwWaitEvents();
 }
 
-static void on_key(GLFWwindow *w, int key, int scancode, int action, int mods)
+/* pixels of a dp, in the units that the system uses for windows */
+static float units(GLFWwindow *w)
 {
-        static const struct {
-                int glfw;
-                VulkUIKey key;
-        } keys[] = { { GLFW_KEY_BACKSPACE, VULKUI_KEY_BACKSPACE },
-                     { GLFW_KEY_DELETE, VULKUI_KEY_DELETE },
-                     { GLFW_KEY_LEFT, VULKUI_KEY_LEFT },
-                     { GLFW_KEY_RIGHT, VULKUI_KEY_RIGHT },
-                     { GLFW_KEY_UP, VULKUI_KEY_UP },
-                     { GLFW_KEY_DOWN, VULKUI_KEY_DOWN },
-                     { GLFW_KEY_HOME, VULKUI_KEY_HOME },
-                     { GLFW_KEY_END, VULKUI_KEY_END },
-                     { GLFW_KEY_ENTER, VULKUI_KEY_ENTER },
-                     { GLFW_KEY_KP_ENTER, VULKUI_KEY_ENTER } };
-        VulkUIDesktop *d = desktop(w);
-        size_t i;
+        float x, y;
+        int width, height, fw, fh;
 
-        (void)scancode;
-        if (action == GLFW_RELEASE)
-                return;
-        if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-                /* first the field, as the back button of a phone does */
-                vulkui_app_event(&d->app, d->app.edited ?
-                                                  EVENT_KEYBOARD_CLOSED :
-                                                  EVENT_BACK);
-        if (key == GLFW_KEY_V && (mods & (GLFW_MOD_CONTROL | GLFW_MOD_SUPER)))
-                insert(d, glfwGetClipboardString(w));
-        if (d->app.edited == 0)
-                return;
-        for (i = 0; i < sizeof keys / sizeof *keys; ++i)
-                if (keys[i].glfw == key)
-                        vulkui_app_push(&d->app,
-                                        &(VulkUIEvent){ .kind = EVENT_KEY,
-                                                        .key = keys[i].key });
+        glfwGetWindowContentScale(w, &x, &y);
+        glfwGetWindowSize(w, &width, &height);
+        glfwGetFramebufferSize(w, &fw, &fh);
+        return fw > 0 ? x * (float)width / (float)fw : x;
 }
 
-static void on_resize(GLFWwindow *w, int width, int height)
+static void set_position(VulkUIDesktop *d, float x, float y)
 {
-        VulkUIDesktop *d = desktop(w);
+        float u = units(d->window);
 
-        if (d->app.ui && width > 0 && height > 0)
-                vulkui_surface_changed(d->app.ui, (uint32_t)width,
-                                       (uint32_t)height);
-        d->app.dirty = true;
+        glfwSetWindowPos(d->window, (int)lroundf(x * u), (int)lroundf(y * u));
 }
 
-/* went to another monitor */
-static void on_scale(GLFWwindow *w, float x, float y)
+static void open_window(VulkUIDesktop *d)
 {
-        VulkUIDesktop *d = desktop(w);
-
-        (void)y;
-        d->density = x;
-        if (!d->app.ui)
-                return;
-        vulkui_detach(d->app.ui);
-        vulkui_set_density(d->app.ui, x);
-}
-
-static void on_minimize(GLFWwindow *w, int minimized)
-{
-        if (minimized)
-                vulkui_app_event(&desktop(w)->app, EVENT_LEAVE);
-}
-
-/* ---- for app.c ---- */
-
-bool vulkui_os_open(VulkUIApp *app, float *density, bool *still)
-{
-        VulkUIDesktop *d = (VulkUIDesktop *)app;
-        const VulkUIAppConfig *c = &app->config;
-        const char *why = NULL;
+        const VulkUIAppConfig *c = &d->app.config;
+        const VulkUIWindow *w = &d->config;
+        const char *why = why_not;
+        float width = w->width > 0 ? w->width : (float)c->width;
+        float height = w->height > 0 ? w->height : (float)c->height;
         float y;
 
-        (void)still;
-        if (glfwInit()) {
+        if (has_glfw) {
+                glfwDefaultWindowHints();
                 glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
                 glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
-                d->window = glfwCreateWindow(c->width > 0 ? c->width : WIDTH,
-                                             c->height > 0 ? c->height : HEIGHT,
-                                             c->title, NULL, NULL);
+                glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+                glfwWindowHint(GLFW_DECORATED, !w->frameless);
+                glfwWindowHint(GLFW_FLOATING, w->on_top);
+                glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, w->transparent);
+                d->window = glfwCreateWindow(
+                        width > 0 ? (int)lroundf(width) : WIDTH,
+                        height > 0 ? (int)lroundf(height) : HEIGHT, c->title,
+                        NULL, NULL);
+                if (!d->window)
+                        glfwGetError(&why);
         }
         if (!d->window) {
-                glfwGetError(&why);
-                vulkui_os_log(app, why ? why : "Could not open a window");
+                vulkui_os_log(&d->app, why ? why : "Could not open a window");
+                return;
+        }
+        glfwGetFramebufferSize(d->window, &d->width, &d->height);
+        glfwGetWindowContentScale(d->window, &d->density, &y);
+        d->surface_transparent =
+                w->transparent && glfwGetWindowAttrib(
+                                          d->window,
+                                          GLFW_TRANSPARENT_FRAMEBUFFER);
+        if (w->x != 0 || w->y != 0)
+                set_position(d, w->x, w->y);
+        vulkui_desktop_listen(d);
+        glfwShowWindow(d->window);
+}
+
+static void do_job(VulkUIDesktop *d)
+{
+        VulkUIJob job;
+
+        lock(&vulkui_desktop_lock);
+        job = d->job;
+        unlock(&vulkui_desktop_lock);
+        /* without the lock: GLFW may call events.c. The thread is waiting */
+        if (job == JOB_OPEN)
+                open_window(d);
+        else if (job == JOB_SURFACE)
+                d->surface_result = glfwCreateWindowSurface(
+                        d->instance, d->window, NULL, &d->surface);
+        else
+                return;
+        lock(&vulkui_desktop_lock);
+        d->job = JOB_NOTHING;
+        condition_tell(&d->changed);
+        unlock(&vulkui_desktop_lock);
+}
+
+static void do_wishes(VulkUIDesktop *d)
+{
+        bool move, size, focus;
+        float x, y, width, height;
+
+        if (!d->window)
+                return;
+        lock(&vulkui_desktop_lock);
+        move = d->want_move;
+        size = d->want_size;
+        focus = d->want_focus;
+        x = d->want_x;
+        y = d->want_y;
+        width = d->want_width;
+        height = d->want_height;
+        d->want_move = d->want_size = d->want_focus = false;
+        unlock(&vulkui_desktop_lock);
+        if (move)
+                set_position(d, x, y);
+        if (size && width > 0 && height > 0) {
+                float u = units(d->window);
+
+                glfwSetWindowSize(d->window, (int)lroundf(width * u),
+                                  (int)lroundf(height * u));
+        }
+        if (focus) {
+                glfwRestoreWindow(d->window);
+                glfwFocusWindow(d->window);
+        }
+}
+
+/* the thread already ended */
+static void close_window(VulkUIDesktop *d)
+{
+        VulkUIDesktop **p;
+        size_t i;
+
+        lock(&vulkui_desktop_lock);
+        for (p = &windows; *p != d; p = &(*p)->next)
+                ;
+        *p = d->next;
+        unlock(&vulkui_desktop_lock);
+        thread_join(d->thread);
+        if (d->window)
+                glfwDestroyWindow(d->window);
+        for (i = 0; i < d->event_count; ++i)
+                free(d->events[i].text);
+        free(d->events);
+        condition_close(&d->changed);
+        free(d);
+        vulkui_wake_all(NULL); /* they may show if it is open */
+}
+
+/* False when there are no windows left. Only this thread takes them out of the
+ * list, so they can be used without the lock. */
+static bool serve(void)
+{
+        VulkUIDesktop *d, *next;
+        bool finished;
+
+        lock(&vulkui_desktop_lock);
+        d = windows;
+        unlock(&vulkui_desktop_lock);
+        for (; d; d = next) {
+                lock(&vulkui_desktop_lock);
+                next = d->next;
+                finished = d->finished;
+                unlock(&vulkui_desktop_lock);
+                if (finished) {
+                        close_window(d);
+                        continue;
+                }
+                do_job(d);
+                do_wishes(d);
+        }
+        lock(&vulkui_desktop_lock);
+        d = windows;
+        unlock(&vulkui_desktop_lock);
+        return d != NULL;
+}
+
+/* ---- for the threads of the windows ---- */
+
+void vulkui_desktop_ask(VulkUIDesktop *d, VulkUIJob job)
+{
+        lock(&vulkui_desktop_lock);
+        d->job = job;
+        tell_main();
+        while (d->job != JOB_NOTHING)
+                condition_wait(&d->changed, &vulkui_desktop_lock, -1);
+        unlock(&vulkui_desktop_lock);
+}
+
+static int main_result; /* of the first vulkui_main() */
+
+VULKUI_THREAD(run, arg)
+{
+        VulkUIDesktop *d = arg;
+        int result = vulkui_desktop_run(d);
+
+        lock(&vulkui_desktop_lock);
+        if (!d->config.run && main_result == 0)
+                main_result = result;
+        d->finished = true;
+        tell_main();
+        unlock(&vulkui_desktop_lock);
+        return 0;
+}
+
+/* these two, with the lock */
+
+static VulkUIDesktop *find(VulkUIID id, bool is_main)
+{
+        VulkUIDesktop *d = windows;
+
+        while (d && (d->id != id || !d->config.run != is_main || d->closing ||
+                     d->finished))
+                d = d->next;
+        return d;
+}
+
+static bool start(VulkUIID id, const VulkUIWindow *config)
+{
+        VulkUIDesktop *d = calloc(1, sizeof *d);
+
+        if (!d)
+                return false;
+        d->id = id;
+        d->config = *config;
+        condition_open(&d->changed);
+        if (!thread_start(&d->thread, run, d)) {
+                condition_close(&d->changed);
+                free(d);
                 return false;
         }
-        glfwSetWindowUserPointer(d->window, d);
-        glfwSetCursorPosCallback(d->window, on_move);
-        glfwSetCursorEnterCallback(d->window, on_enter);
-        glfwSetMouseButtonCallback(d->window, on_button);
-        glfwSetScrollCallback(d->window, on_wheel);
-        glfwSetCharCallback(d->window, on_char);
-        glfwSetKeyCallback(d->window, on_key);
-        glfwSetFramebufferSizeCallback(d->window, on_resize);
-        glfwSetWindowContentScaleCallback(d->window, on_scale);
-        glfwSetWindowIconifyCallback(d->window, on_minimize);
-        glfwGetWindowContentScale(d->window, &d->density, &y);
-        *density = d->density;
+        d->next = windows;
+        windows = d;
         return true;
 }
 
-static VkResult create_surface(VkInstance instance,
-                               PFN_vkGetInstanceProcAddr get_proc, void *window,
-                               VkSurfaceKHR *surface)
-{
-        (void)get_proc;
-        return glfwCreateWindowSurface(instance, window, NULL, surface);
-}
-
-bool vulkui_os_surface(VulkUIApp *app, VulkUISurface *surface)
-{
-        VulkUIDesktop *d = (VulkUIDesktop *)app;
-        uint32_t n = 0, i;
-        const char **extensions = glfwGetRequiredInstanceExtensions(&n);
-        int width, height;
-
-        glfwGetFramebufferSize(d->window, &width, &height);
-        /* there are two: VK_KHR_surface and the one of the system */
-        for (i = 0; i < n; ++i)
-                if (strcmp(extensions[i], VK_KHR_SURFACE_EXTENSION_NAME) != 0)
-                        surface->extension = extensions[i];
-        if (!surface->extension) {
-                vulkui_os_log(app, "This computer has no Vulkan");
-                app->quit = true;
-                return false;
-        }
-        surface->create = create_surface;
-        surface->arg = d->window;
-        surface->width = (uint32_t)width;
-        surface->height = (uint32_t)height;
-        surface->loader = (PFN_vkGetInstanceProcAddr)glfwGetInstanceProcAddress(
-                NULL, "vkGetInstanceProcAddr");
-        return width > 0 && height > 0;
-}
-
-bool vulkui_os_is_visible(VulkUIApp *app)
-{
-        VulkUIDesktop *d = (VulkUIDesktop *)app;
-        int width, height;
-
-        glfwGetFramebufferSize(d->window, &width, &height);
-        return vulkui_is_attached(app->ui) && width > 0 && height > 0 &&
-               !glfwGetWindowAttrib(d->window, GLFW_ICONIFIED);
-}
-
-void vulkui_os_poll(VulkUIApp *app, float wait)
-{
-        VulkUIDesktop *d = (VulkUIDesktop *)app;
-
-        if (!vulkui_is_attached(app->ui) && !app->quit)
-                vulkui_app_attach(app);
-        if (wait != 0 && !app->dirty) {
-                if (wait < 0)
-                        glfwWaitEvents();
-                else
-                        glfwWaitEventsTimeout(wait);
-                app->dirty = true; /* maybe it was vulkui_wake() */
-        } else if (wait != 0 && !vulkui_os_is_visible(app)) {
-                glfwWaitEvents();
-        } else {
-                glfwPollEvents();
-        }
-        if (glfwWindowShouldClose(d->window))
-                app->quit = true;
-}
-
-void vulkui_os_frame(VulkUIApp *app, VulkUIFrame *f)
-{
-        (void)app;
-        f->time = glfwGetTime();
-}
-
-/* there is a real one */
-void vulkui_os_keyboard(VulkUIApp *app, const VulkUIEditing *e)
-{
-        (void)app;
-        (void)e;
-}
-
-/* Esc does not close a window */
-void vulkui_os_back(VulkUIApp *app)
-{
-        (void)app;
-}
+/* ---- for the program, on any thread ---- */
 
 void vulkui_quit(VulkUIApp *app)
 {
+        VulkUIDesktop *d = (VulkUIDesktop *)app;
+
+        lock(&vulkui_desktop_lock);
+        d->closing = true;
+        condition_tell(&d->changed);
+        unlock(&vulkui_desktop_lock);
         app->quit = true;
 }
 
 void vulkui_wake(VulkUIApp *app)
 {
-        (void)app;
-        glfwPostEmptyEvent();
-}
+        VulkUIDesktop *d = (VulkUIDesktop *)app;
 
-/* ---- windows that float: only in Android ---- */
+        lock(&vulkui_desktop_lock);
+        d->woken = true;
+        condition_tell(&d->changed);
+        unlock(&vulkui_desktop_lock);
+}
 
 void vulkui_wake_all(VulkUIApp *app)
 {
-        vulkui_wake(app);
+        VulkUIDesktop *d;
+
+        (void)app;
+        lock(&vulkui_desktop_lock);
+        for (d = windows; d; d = d->next) {
+                d->woken = true;
+                condition_tell(&d->changed);
+        }
+        unlock(&vulkui_desktop_lock);
 }
 
-bool vulkui_float_allowed(VulkUIApp *app)
+bool vulkui_window_allowed(VulkUIApp *app)
 {
         (void)app;
-        return false;
+        return true;
 }
 
-void vulkui_float_ask(VulkUIApp *app)
+void vulkui_window_ask(VulkUIApp *app)
 {
         (void)app;
 }
 
-bool vulkui_float_open(VulkUIApp *app, VulkUIID id, const VulkUIFloat *config)
+bool vulkui_window_open(VulkUIApp *app, VulkUIID id, const VulkUIWindow *config)
 {
+        bool ok;
+
         (void)app;
-        (void)id;
-        (void)config;
-        return false;
+        if (!config || !config->run)
+                return false;
+        lock(&vulkui_desktop_lock);
+        ok = find(id, false) != NULL || (has_glfw && start(id, config));
+        unlock(&vulkui_desktop_lock);
+        return ok;
 }
 
-bool vulkui_float_is_open(VulkUIApp *app, VulkUIID id)
+bool vulkui_window_is_open(VulkUIApp *app, VulkUIID id)
 {
+        bool open;
+
         (void)app;
-        (void)id;
-        return false;
+        lock(&vulkui_desktop_lock);
+        open = find(id, false) != NULL;
+        unlock(&vulkui_desktop_lock);
+        return open;
 }
 
-void vulkui_float_close(VulkUIApp *app, VulkUIID id)
+void vulkui_window_close(VulkUIApp *app, VulkUIID id)
 {
+        VulkUIDesktop *d;
+
         (void)app;
-        (void)id;
+        lock(&vulkui_desktop_lock);
+        d = find(id, false);
+        if (d) {
+                d->closing = true;
+                condition_tell(&d->changed);
+        }
+        unlock(&vulkui_desktop_lock);
 }
 
-void vulkui_float_handle(VulkUIApp *app, VulkUIRect r)
+void vulkui_window_handle(VulkUIApp *app, VulkUIRect r)
 {
-        (void)app;
-        (void)r;
+        lock(&vulkui_desktop_lock);
+        ((VulkUIDesktop *)app)->handle = r;
+        unlock(&vulkui_desktop_lock);
 }
 
-void vulkui_float_move(VulkUIApp *app, float x, float y)
+void vulkui_window_move(VulkUIApp *app, float x, float y)
 {
-        (void)app;
-        (void)x;
-        (void)y;
+        VulkUIDesktop *d = (VulkUIDesktop *)app;
+
+        lock(&vulkui_desktop_lock);
+        d->want_move = true;
+        d->want_x = x;
+        d->want_y = y;
+        tell_main();
+        unlock(&vulkui_desktop_lock);
 }
 
-void vulkui_float_resize(VulkUIApp *app, float width, float height)
+void vulkui_window_resize(VulkUIApp *app, float width, float height)
 {
-        (void)app;
-        (void)width;
-        (void)height;
+        VulkUIDesktop *d = (VulkUIDesktop *)app;
+
+        lock(&vulkui_desktop_lock);
+        d->want_size = true;
+        d->want_width = width;
+        d->want_height = height;
+        tell_main();
+        unlock(&vulkui_desktop_lock);
 }
 
-void vulkui_show_screen(VulkUIApp *app)
+void vulkui_show_main(VulkUIApp *app)
 {
-        glfwFocusWindow(((VulkUIDesktop *)app)->window);
+        VulkUIDesktop *d;
+
+        (void)app;
+        lock(&vulkui_desktop_lock);
+        d = find(0, true);
+        if (d) {
+                d->want_focus = true;
+                tell_main();
+        } else { /* it was closed */
+                start(0, &(VulkUIWindow){ .run = NULL });
+        }
+        unlock(&vulkui_desktop_lock);
 }
 
 /* ---- */
 
 int main(void)
 {
-        static VulkUIDesktop d;
-        int result = vulkui_main(&d.app);
-
-        vulkui_app_close(&d.app);
-        if (d.window)
-                glfwDestroyWindow(d.window);
+        condition_open(&asked);
+        has_glfw = glfwInit();
+        if (!has_glfw)
+                glfwGetError(&why_not);
+        lock(&vulkui_desktop_lock);
+        if (!start(0, &(VulkUIWindow){ .run = NULL }))
+                main_result = 1;
+        unlock(&vulkui_desktop_lock);
+        while (serve())
+                wait_for_events();
         glfwTerminate();
-        return result;
+        return main_result;
 }
 
 #ifdef _WIN32
-#include <windows.h>
-
 /* for programs without a console: WIN32 in add_executable() */
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command,
                    int show)

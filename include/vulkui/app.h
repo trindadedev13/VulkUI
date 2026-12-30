@@ -40,8 +40,8 @@ typedef struct VulkUIAppConfig {
         float text_sizes[VULKUI_FONT_COUNT]; /* the same */
 } VulkUIAppConfig;
 
-/* Written by the program. In Android it runs in a thread of its own, attached to
- * the JVM, and may run again in the same process: for example, when Android
+/* Written by the program. It runs in a thread of its own, not in the main one; in
+ * Android it is attached to the JVM, and may run again in the same process: for example, when Android
  * makes a new activity to switch between light and dark. */
 int vulkui_main(VulkUIApp *);
 
@@ -71,63 +71,72 @@ void vulkui_quit(VulkUIApp *);
 void vulkui_wake(VulkUIApp *);
 
 /* ANativeActivity * in Android, or NULL in a window that floats; GLFWwindow * in
- * the others */
+ * the others, only for the functions of GLFW that any thread can call */
 void *vulkui_native_handle(VulkUIApp *);
 
-/* ---- windows that float over the other apps ----
+/* ---- more windows ----
  *
- * Only in Android; in the others vulkui_float_open() returns false. They need
- * android.permission.SYSTEM_ALERT_WINDOW in the manifest, and that the user
- * allows it in the settings:
+ * On a computer they are windows as any other. In Android they float over the
+ * other apps, as the ones of a Service.
  *
- *      if (!vulkui_float_allowed(app))
- *              vulkui_float_ask(app);
- *      else
- *              vulkui_float_open(app, ID_BUBBLE,
- *                                &(VulkUIFloat){ .run = bubble,
- *                                                .width = 64, .height = 64 });
+ *      vulkui_window_open(app, ID_NOTES,
+ *                         &(VulkUIWindow){ .run = notes,
+ *                                          .width = 320, .height = 240 });
  *
  * Each one runs a function like vulkui_main(), in a thread of its own and with a
- * VulkUIApp and a VulkUI of its own: it calls vulkui_open() and
- * vulkui_next_frame(), and everything that works on the screen works there. It
- * stays open when vulkui_main() returns, until its function returns too. What it
- * shares with others needs a mutex or atomics, and vulkui_wake_all() when it
- * changes. */
+ * VulkUIApp and a VulkUI of its own: it calls vulkui_open(), that opens it with
+ * the title that it says, and vulkui_next_frame(). It stays open when
+ * vulkui_main() returns, until its function returns too, and the program ends
+ * after the last one. What it shares with others needs a mutex or atomics, and
+ * vulkui_wake_all() when it changes.
+ *
+ * Android needs android.permission.SYSTEM_ALERT_WINDOW in the manifest, and that
+ * the user allows it in the settings. The others always allow it:
+ *
+ *      if (!vulkui_window_allowed(app))
+ *              vulkui_window_ask(app); */
 
-typedef struct VulkUIFloat {
+typedef struct VulkUIWindow {
         int (*run)(VulkUIApp *, void *data);
         void *data; /* it may outlive vulkui_main(): no local variables */
-        /* in dp; a width or height of 0 is the one of the screen */
+        /* In dp. A width or height of 0 is the one of the screen in Android, and
+         * the one of VulkUIAppConfig on a computer; there, x and y of 0 let the
+         * system choose the place. */
         float x, y, width, height;
-        /* what is not drawn shows what is behind; if not, the background of the
-         * theme */
+        /* What is not drawn shows what is behind; if not, or if the system can
+         * not do it (X11), the background of the theme. */
         bool transparent;
-} VulkUIFloat;
+        /* in Android, always */
+        bool frameless; /* without title nor borders: see vulkui_window_handle() */
+        bool on_top; /* of the other windows, even without the focus */
+} VulkUIWindow;
 
 /* the user may allow it, or not, at any time */
-bool vulkui_float_allowed(VulkUIApp *);
+bool vulkui_window_allowed(VulkUIApp *);
 /* opens the settings where it is allowed */
-void vulkui_float_ask(VulkUIApp *);
+void vulkui_window_ask(VulkUIApp *);
 
 /* The id is chosen by the program, and any window can use it. If there already
- * is one with it, does nothing. False if it is not allowed. */
-bool vulkui_float_open(VulkUIApp *, VulkUIID, const VulkUIFloat *);
+ * is one with it, does nothing. False if it is not allowed or could not. */
+bool vulkui_window_open(VulkUIApp *, VulkUIID, const VulkUIWindow *);
 /* all the windows get a new frame when one of these closes */
-bool vulkui_float_is_open(VulkUIApp *, VulkUIID);
+bool vulkui_window_is_open(VulkUIApp *, VulkUIID);
 /* its vulkui_next_frame() returns false, as in vulkui_quit() */
-void vulkui_float_close(VulkUIApp *, VulkUIID);
+void vulkui_window_close(VulkUIApp *, VulkUIID);
 
-/* These are for the window that floats itself; on the screen they do nothing.
+/* These are for the window itself. On the whole screen of Android they do
+ * nothing, and Wayland lets no program move its windows.
  *
  * From now on, dragging from this part moves the window. A tap there still is for
  * the program, so it can have buttons, or be all of it. */
-void vulkui_float_handle(VulkUIApp *, VulkUIRect);
-/* in dp; it never leaves the screen */
-void vulkui_float_move(VulkUIApp *, float x, float y);
-void vulkui_float_resize(VulkUIApp *, float width, float height);
+void vulkui_window_handle(VulkUIApp *, VulkUIRect);
+/* in dp; in Android it never leaves the screen */
+void vulkui_window_move(VulkUIApp *, float x, float y);
+void vulkui_window_resize(VulkUIApp *, float width, float height);
 
-/* Opens the app on the whole screen, or brings it back. */
-void vulkui_show_screen(VulkUIApp *);
+/* Brings the window of vulkui_main() to the front, or runs it again if it was
+ * closed. */
+void vulkui_show_main(VulkUIApp *);
 /* vulkui_wake() for every window of the program */
 void vulkui_wake_all(VulkUIApp *);
 
