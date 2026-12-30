@@ -203,8 +203,8 @@ float rich_width(const VulkUI *ui, VulkUIFont f, const char *s)
 
 /* ---- code ----
  *
- * All the letters are as wide, so it is measured in columns. If there is room it
- * goes sideways; in a phone, the long lines continue under themselves. */
+ * All the letters are as wide, so it is measured in columns. What does not fit
+ * is seen by going sideways. */
 
 #define PADDING 18 /* dp */
 #define BUTTON 36 /* dp */
@@ -213,7 +213,7 @@ typedef struct Code {
         VulkUIRect r; /* without the padding, and as if it was not moved */
         VulkUIID id; /* of the next link */
         float letter, line;
-        int columns; /* 0: no limit */
+        bool narrow; /* the button is over the code, and not in front of it */
         int row, column;
         int widest;
 } Code;
@@ -240,32 +240,10 @@ static Code code_start(const VulkUI *ui, VulkUIRect r)
         c.line = vulkui_line_height(ui, VULKUI_CODE);
         c.r = (VulkUIRect){ r.x + pad, r.y + pad, r.w - 2 * pad, 0 };
         if (r.w < vulkui_dp(ui, 480)) {
-                c.columns = (int)(c.r.w / c.letter);
-                c.r.y += vulkui_dp(ui, BUTTON); /* the button is over it */
+                c.narrow = true;
+                c.r.y += vulkui_dp(ui, BUTTON);
         }
         return c;
-}
-
-/* until the next space */
-static int word_letters(const char *s, Look look)
-{
-        int n = 0;
-        Piece p;
-
-        for (;;) {
-                s = next_piece(s, &look, false, &p);
-                if (p.n == 0 || p.text[0] == ' ')
-                        return n;
-                n += letters(p.text);
-        }
-}
-
-/* where a line continues */
-static void code_continue(Code *c, int indent)
-{
-        indent += 4;
-        ++c->row;
-        c->column = indent < c->columns / 2 ? indent : c->columns / 2;
 }
 
 static void code_piece(VulkUI *ui, Code *c, const Piece *p, bool draw, int *link)
@@ -290,39 +268,14 @@ static void code_piece(VulkUI *ui, Code *c, const Piece *p, bool draw, int *link
 static const char *code_line(VulkUI *ui, Code *c, const char *s, Look *look,
                              bool draw, int *link)
 {
-        bool new_word = false; /* the first one goes where it is */
-        int indent;
         Piece p;
 
-        s = skip_marks(s, look);
-        indent = (int)strspn(s, " ");
-        s += indent;
-        if (c->columns && indent >= 8) /* there is not that much room */
-                indent /= 2;
-        c->column = indent;
+        c->column = 0;
         for (;;) {
                 s = skip_marks(s, look);
                 if (!*s || *s == '\n')
                         return s;
-                if (c->columns && new_word && *s != ' ' &&
-                    c->column + word_letters(s, *look) > c->columns)
-                        code_continue(c, indent);
-                s = next_piece(s, look, !c->columns, &p);
-                new_word = p.text[0] == ' ';
-                /* a word that is too long is cut anywhere */
-                while (c->columns && !new_word &&
-                       c->column + letters(p.text) > c->columns) {
-                        int fit = c->columns - c->column;
-                        Piece first = p;
-
-                        if (fit > 0) {
-                                first.text[fit] = '\0';
-                                code_piece(ui, c, &first, draw, link);
-                                memmove(p.text, p.text + fit,
-                                        strlen(p.text + fit) + 1);
-                        }
-                        code_continue(c, indent);
-                }
+                s = next_piece(s, look, true, &p);
                 code_piece(ui, c, &p, draw, link);
         }
 }
@@ -353,30 +306,25 @@ bool rich_code(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *s, int *link)
         VulkUIID button = vulkui_sub_id(id, 0);
         Code c = code_start(ui, r);
         VulkUIID all = vulkui_sub_id(id, 1);
-        bool copy = false, seen = c.columns > 0;
+        VulkUIRow row;
+        bool copy = false, seen = c.narrow;
+        float w;
 
         vulkui_draw_rect(ui, r, radius, t->surface_container_low);
         vulkui_push_round_clip(ui, r, radius);
         vulkui_clicked(ui, all, r); /* only to know where the mouse is */
         seen |= vulkui_is_hovered(ui, all) || vulkui_is_hovered(ui, button);
         c.id = id + 1;
-        if (c.columns) {
-                code_all(ui, &c, s, true, link);
-        } else {
-                VulkUIRow row = vulkui_scroll_row_begin(ui, id, r, 0);
-                float all;
-
-                c.r.x += row.x - r.x;
-                code_all(ui, &c, s, true, link);
-                all = (float)c.widest * c.letter + 2 * vulkui_dp(ui, PADDING);
-                vulkui_next_in_row(&row, all > r.w ? all : r.w);
-                vulkui_scroll_row_end(ui, id, &row);
-        }
+        row = vulkui_scroll_row_begin(ui, id, r, 0);
+        c.r.x += row.x - r.x;
+        code_all(ui, &c, s, true, link);
+        w = (float)c.widest * c.letter + 2 * vulkui_dp(ui, PADDING);
+        vulkui_next_in_row(&row, w > r.w ? w : r.w);
+        vulkui_scroll_row_end(ui, id, &row);
         /* with a mouse, only while it is over the code */
         if (seen) {
-                float w = vulkui_text_width(ui, FONT_SIDE, "Copy") +
-                          2 * vulkui_dp(ui, 14);
-
+                w = vulkui_text_width(ui, FONT_SIDE, "Copy") +
+                    2 * vulkui_dp(ui, 14);
                 r = (VulkUIRect){ r.x + r.w - w - space, r.y + space, w,
                                   vulkui_dp(ui, BUTTON) };
                 vulkui_draw_rect(ui, r, r.h / 2, t->secondary_container);
