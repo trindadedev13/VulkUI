@@ -43,9 +43,7 @@ static PFN_vkGetInstanceProcAddr find_loader(void)
 }
 
 #ifdef __APPLE__
-/* MoltenVK, on macOS, is only listed for who says to know that it does not
- * have all of Vulkan. */
-static bool has_portability(PFN_vkGetInstanceProcAddr gipa)
+static bool has_extension(PFN_vkGetInstanceProcAddr gipa, const char *name)
 {
         VkExtensionProperties list[64];
         uint32_t n = 64, i;
@@ -56,8 +54,7 @@ static bool has_portability(PFN_vkGetInstanceProcAddr gipa)
         if (!enumerate || enumerate(NULL, &n, list) < 0)
                 return false;
         for (i = 0; i < n; ++i)
-                if (strcmp(list[i].extensionName,
-                           "VK_KHR_portability_enumeration") == 0)
+                if (strcmp(list[i].extensionName, name) == 0)
                         return true;
         return false;
 }
@@ -68,8 +65,7 @@ static bool create_instance(VulkUIGPU *vk, const VulkUISurface *p)
         PFN_vkGetInstanceProcAddr gipa;
         PFN_vkCreateInstance vkCreateInstance;
         const char *extensions[] = { VK_KHR_SURFACE_EXTENSION_NAME,
-                                     p->extension,
-                                     "VK_KHR_portability_enumeration" };
+                                     p->extension, NULL, NULL };
         const char *layer = "VK_LAYER_KHRONOS_validation";
         VkApplicationInfo app = { .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
                                   .pEngineName = "VulkUI",
@@ -87,10 +83,17 @@ static bool create_instance(VulkUIGPU *vk, const VulkUISurface *p)
         if (!gipa)
                 return vulkui_gpu_fail(vk, "This device has no Vulkan", 0);
 #ifdef __APPLE__
-        if (has_portability(gipa)) {
-                info.enabledExtensionCount = 3;
+        /* MoltenVK is only listed for who says to know that it does not have
+         * all of Vulkan */
+        if (has_extension(gipa, "VK_KHR_portability_enumeration")) {
+                extensions[info.enabledExtensionCount++] =
+                        "VK_KHR_portability_enumeration";
                 info.flags = 1; /* ENUMERATE_PORTABILITY_BIT_KHR */
         }
+        /* VK_KHR_portability_subset, of the device, needs it */
+        if (has_extension(gipa, "VK_KHR_get_physical_device_properties2"))
+                extensions[info.enabledExtensionCount++] =
+                        "VK_KHR_get_physical_device_properties2";
 #endif
         vkCreateInstance = (PFN_vkCreateInstance)gipa(NULL, "vkCreateInstance");
         if (!vkCreateInstance)

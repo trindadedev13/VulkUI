@@ -58,7 +58,7 @@ struct VulkUIGPU {
         VkSurfaceFormatKHR format;
         VkSwapchainKHR swapchain;
         VkExtent2D extent;
-        uint32_t image_count, last_image;
+        uint32_t image_count;
         VkImage images[MAX_IMAGES];
         VkImageView views[MAX_IMAGES];
         VkFramebuffer framebuffers[MAX_IMAGES];
@@ -86,6 +86,9 @@ struct VulkUIGPU {
 
         uint32_t width, height; /* if the surface does not know */
         bool capture;
+        VulkUIBuffer pictures_taken[FRAMES_IN_FLIGHT]; /* for vulkui_capture() */
+        VkExtent2D taken_extent;
+        unsigned taken; /* the last of them */
 };
 
 /* records the error and returns false */
@@ -100,6 +103,11 @@ bool vulkui_gpu_fail(VulkUIGPU *, const char *what, VkResult);
 
 /* gpu_device.c */
 bool vulkui_gpu_open_device(VulkUIGPU *, const VulkUISurface *);
+
+/* gpu_capture.c */
+/* Records the copy of an image that was drawn, before it is presented: after
+ * that it is not ours. */
+bool vulkui_gpu_take_picture(VulkUIGPU *, VkCommandBuffer, VkImage);
 
 /* gpu_memory.c */
 int vulkui_gpu_memory_type(VulkUIGPU *, uint32_t bits,
