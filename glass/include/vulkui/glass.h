@@ -160,6 +160,8 @@ typedef struct GlassField {
         VulkUIIcon icon; /* VULKUI_ICON_SEARCH */
         bool password;
         bool flat; /* on something that is already glass */
+        VulkUIIcon end; /* on the right while it is empty: VULKUI_ICON_MIC */
+        bool *end_clicked;
 } GlassField;
 
 /* see vulkui_editor() */
