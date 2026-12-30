@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # take.sh LOG FOLDER COMMAND...: a picture of each thing that the gallery built
 # with -DGALLERY_TOUR=ON shows. It says them in LOG, and COMMAND writes what is on
-# the screen in the .png that is added to it.
+# the screen in the .png that is added to it. With $TOUR_TAKEN, the same for both,
+# the gallery waits for each picture.
 set -u
 log=$1 out=$2
 shift 2
@@ -32,6 +33,9 @@ while [ $idle -lt 300 ]; do # a minute without news
                 exit 1
         fi
         echo "ok $name"
+        if [ -n "${TOUR_TAKEN-}" ]; then
+                echo "$view" > "$TOUR_TAKEN"
+        fi
         taken=$((taken + 1))
 done
 echo "FAIL the gallery stopped after ${last-nothing}"

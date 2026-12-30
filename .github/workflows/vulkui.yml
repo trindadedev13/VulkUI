@@ -161,6 +161,7 @@ jobs:
       - name: Take pictures of the gallery (Linux)
         if: runner.os == 'Linux'
         run: |
+          export TOUR_TAKEN="$PWD/taken.txt"
           tests/pictures/desktop.sh bash -c '
             build-tour/gallery > tour.txt 2>&1 &
             tests/pictures/take.sh tour.txt pictures import -window root'
@@ -169,6 +170,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
+          export TOUR_TAKEN="$PWD/taken.txt"
           build-tour/gallery > tour.txt 2>&1 &
           tests/pictures/take.sh tour.txt pictures screencapture -x || (cat tour.txt; exit 1)
           kill %1
@@ -279,6 +281,7 @@ jobs:
           xcrun simctl terminate booted dev.trindade.vulkui.gallery || true
           xcrun simctl install booted build-ios/tour/gallery.app
           touch tour-ios.txt
+          export TOUR_TAKEN="$PWD/taken-ios.txt" SIMCTL_CHILD_TOUR_TAKEN="$PWD/taken-ios.txt"
           xcrun simctl launch --stdout="$PWD/tour-ios.txt" --stderr="$PWD/tour-ios.txt" \
             booted dev.trindade.vulkui.gallery
           tests/pictures/take.sh tour-ios.txt pictures-ios xcrun simctl io booted screenshot
