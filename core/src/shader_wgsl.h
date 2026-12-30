@@ -140,7 +140,7 @@ static const char ui_wgsl[] =
         "let bend = 1.0 - sqrt(max(1.0 - edge * edge, 0.0));\n"
         "var c = tint.rgb;\n"
         "if (pc.backdrop > 0.0) {\n"
-        "let spread = pc.optics.z;\n"
+        "let spread = pc.optics.z * (1.0 - 0.7 * edge);\n"
         "let level = max(log2(max(spread, 1.0)) - 1.0, 0.0);\n"
         "let moved = -side * bend * pc.optics.x;\n"
         "let apart = moved * pc.optics.y;\n"

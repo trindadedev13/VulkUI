@@ -145,7 +145,8 @@ vec4 draw_glass(vec2 p, vec4 tint)
         vec3 c = tint.rgb;
 
         if (pc.backdrop > 0.0) {
-                float spread = pc.optics.z, level = max(log2(max(spread, 1.0)) - 1.0, 0.0);
+                // the side is thinner, and what it bends can almost be read
+                float spread = pc.optics.z * (1.0 - 0.7 * edge), level = max(log2(max(spread, 1.0)) - 1.0, 0.0);
                 vec2 moved = -side * bend * pc.optics.x, apart = moved * pc.optics.y;
 
                 vec4 s = behind(p + moved, spread, level);

@@ -177,7 +177,8 @@ fn draw_glass(p: vec2f, tint: vec4f) -> vec4f {
         var c = tint.rgb;
 
         if (pc.backdrop > 0.0) {
-                let spread = pc.optics.z;
+                // the side is thinner, and what it bends can almost be read
+                let spread = pc.optics.z * (1.0 - 0.7 * edge);
                 let level = max(log2(max(spread, 1.0)) - 1.0, 0.0);
                 let moved = -side * bend * pc.optics.x;
                 let apart = moved * pc.optics.y;
