@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# a push cancels what is still running for the older ones of the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   GALLERY: examples/gallery
 
