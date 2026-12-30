@@ -52,6 +52,7 @@ VulkUILayer *vulkui_layer_begin(VulkUI *ui, const VulkUILayer *what)
         l->entrance = what->entrance;
         l->level = what->level;
         l->modal = what->modal;
+        l->covers = what->covers;
         l->scrim = what->scrim;
         l->panel = what->panel;
         l->pivot_x = what->pivot_x;
@@ -77,6 +78,19 @@ VulkUILayer *vulkui_layer_begin(VulkUI *ui, const VulkUILayer *what)
         /* the tap that opened it must not hit it too */
         vulkui_input_mute(ui, !l->was || blocked(ui, l));
         return l;
+}
+
+bool vulkui_layers_cover(const VulkUI *ui, float x, float y)
+{
+        int i;
+
+        for (i = 0; i < ui->layer_count; ++i) {
+                const VulkUILayer *l = ui->layers[i];
+
+                if (l->was && l->covers && vulkui_is_inside(l->panel, x, y))
+                        return true;
+        }
+        return false;
 }
 
 void vulkui_layer_end(VulkUI *ui)
@@ -110,6 +124,9 @@ static bool entrance(VulkUI *ui, const VulkUILayer *l, VulkUIChange *c,
         bool in = !l->closing;
         float to = in ? 1 : 0, open, alpha = 1;
 
+        *scrim = 0;
+        if (l->entrance == ENTER_AT_ONCE)
+                return !in;
         *scrim = limited_spring(ui, l, PART_FADE, VULKUI_SPRING_FLAT);
         switch (l->entrance) {
         case ENTER_FROM_BOTTOM:

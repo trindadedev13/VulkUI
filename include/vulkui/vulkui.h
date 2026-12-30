@@ -301,6 +301,10 @@ void vulkui_scroll_end(VulkUI *, VulkUIID, const VulkUIColumn *list);
 void vulkui_scroll_to(VulkUI *, VulkUIID, float offset);
 /* how far it is, and how far it can go (0: everything fits) */
 float vulkui_scroll_offset(VulkUI *, VulkUIID, float *limit);
+/* A bar that tells which part of a list is seen, and that moves it. Call it
+ * after the list, with a rectangle at its right or under it: the longest side
+ * tells the direction. Not drawn if everything fits. True while it is moved. */
+bool vulkui_scrollbar(VulkUI *, VulkUIID, VulkUIRect, VulkUIID list);
 
 /* The same, sideways. */
 VulkUIRow vulkui_scroll_row_begin(VulkUI *, VulkUIID, VulkUIRect area,
@@ -378,6 +382,12 @@ typedef enum VulkUIModal {
 bool vulkui_modal_begin(VulkUI *, VulkUIID, VulkUIModal, float max_width,
                         float height, VulkUIRect *content);
 void vulkui_modal_end(VulkUI *);
+
+/* Something small over the rest, as the suggestions next to a cursor: only what
+ * is under the rectangle stops reacting. It has nothing drawn, not even a
+ * background. It is there while it is called; false: it cannot be drawn now. */
+bool vulkui_popup_begin(VulkUI *, VulkUIID, VulkUIRect);
+void vulkui_popup_end(VulkUI *);
 
 /* ---- widgets ---- */
 

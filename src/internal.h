@@ -171,6 +171,7 @@ typedef struct VulkUIEdit {
 /* where a layer goes, from the back to the front */
 enum {
         LEVEL_SCREEN,
+        LEVEL_POPUP = 5,
         LEVEL_SNACKBAR = 10,
         LEVEL_MODAL = 20,
         LEVEL_MENU = 30,
@@ -183,7 +184,8 @@ typedef enum VulkUIEntrance {
         ENTER_FROM_LEFT, /* drawers */
         ENTER_DIALOG,
         ENTER_GROWING, /* menus, tooltips and snackbars: from the pivot */
-        ENTER_FADING
+        ENTER_FADING,
+        ENTER_AT_ONCE /* without any animation */
 } VulkUIEntrance;
 
 /* What goes over the screen: it has a list of its own, that is put together
@@ -194,6 +196,7 @@ typedef struct VulkUILayer {
         VulkUIEntrance entrance;
         int level;
         bool modal; /* nothing behind it reacts */
+        bool covers; /* what is under the panel does not */
         float scrim; /* alpha of what covers the rest */
         VulkUIRect panel;
         float pivot_x, pivot_y;
@@ -237,6 +240,7 @@ struct VulkUI {
         int blocked_level; /* of the topmost modal layer of the last frame */
         uint32_t blocked_order;
         bool muted;
+        bool covered; /* there is a popup where the touch is */
 
         /* input.c */
         VulkUITouch real; /* what happened */
@@ -354,6 +358,7 @@ void vulkui_images_free(VulkUI *);
 
 void vulkui_input_begin(VulkUI *, const VulkUITouch *);
 void vulkui_input_end(VulkUI *);
+bool vulkui_is_inside(VulkUIRect, float x, float y);
 /* while muted no widget reacts */
 void vulkui_input_mute(VulkUI *, bool);
 void vulkui_input_scroll(VulkUI *, VulkUIMemory *, VulkUIRect area, VulkUIAxis,
@@ -378,6 +383,9 @@ void vulkui_layer_end(VulkUI *);
 bool vulkui_layer_is_old(const VulkUI *, VulkUIID);
 void vulkui_layers_compose(VulkUI *);
 void vulkui_layers_free(VulkUI *);
+
+/* something that covers what is behind it was in this place */
+bool vulkui_layers_cover(const VulkUI *, float x, float y);
 
 /* ---- modal.c ---- */
 

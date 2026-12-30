@@ -719,6 +719,52 @@ static void test_own_text(void)
         check(!vulkui_editing(ui, &e), "it is closed when it is not there");
 }
 
+static int under, over;
+static bool popup;
+
+static void draw_popup(VulkUI *u)
+{
+        VulkUIColumn list =
+                vulkui_scroll_begin(u, 700, (VulkUIRect){ 0, 0, 400, 800 }, 0);
+        VulkUIRect r = { 100, 300, 200, 200 }, all = { 0, 0, 400, 800 };
+
+        vulkui_next(&list, 4000);
+        vulkui_scroll_end(u, 700, &list);
+        under += vulkui_clicked(u, 701, all);
+        if (popup && vulkui_popup_begin(u, 702, r)) {
+                over += vulkui_clicked(u, 703, r);
+                vulkui_popup_end(u);
+        }
+        vulkui_scrollbar(u, 704, (VulkUIRect){ 380, 0, 20, 800 }, 700);
+}
+
+static void test_popup(void)
+{
+        program = draw_popup;
+        popup = true;
+        settle();
+        tap(200, 400);
+        check(over == 1 && under == 0, "a popup takes what is over it");
+        tap(200, 700);
+        check(over == 1 && under == 1, "and nothing else");
+        run(&(VulkUITouch){ .x = 200, .y = 400, .scroll = 50, .mouse = true });
+        check(vulkui_scroll_offset(ui, 700, NULL) == 0, "not even the wheel");
+        popup = false;
+        run(NULL);
+        run(NULL);
+        tap(200, 400);
+        check(under == 2, "until it is gone");
+
+        run(&(VulkUITouch){ .x = 390, .y = 10, .down = true, .pressed = true });
+        run(&(VulkUITouch){ .x = 200, .y = 330, .down = true });
+        run(NULL);
+        check(fabsf(vulkui_scroll_offset(ui, 700, NULL) - 1600) < 2,
+              "a bar moves the list");
+        run(&(VulkUITouch){ .x = 200, .y = 900, .released = true });
+        run(NULL);
+        check(vulkui_scroll_offset(ui, 700, NULL) == 3200, "to the end");
+}
+
 static void test_colors(void)
 {
         float h, s, v;
@@ -793,6 +839,7 @@ int main(int argc, char **argv)
         test_drawing();
         test_text();
         test_own_text();
+        test_popup();
         test_colors();
         test_life_cycle(font, config.font_size);
         vulkui_destroy(ui);

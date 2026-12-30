@@ -62,6 +62,11 @@ void vulkui_finger_speed(const VulkUI *ui, float *x, float *y)
 
 /* ---- frames ---- */
 
+bool vulkui_is_inside(VulkUIRect r, float x, float y)
+{
+        return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+}
+
 static void count_click(VulkUI *ui)
 {
         float x = fabsf(ui->real.x - ui->press_x);
@@ -105,6 +110,9 @@ void vulkui_input_begin(VulkUI *ui, const VulkUITouch *t)
         if (ui->real.down || ui->real.released)
                 sample(ui);
         ui->touch = ui->real;
+        /* what started somewhere goes on being of who has it */
+        if (ui->real.pressed || !(ui->real.down || ui->real.released))
+                ui->covered = vulkui_layers_cover(ui, ui->real.x, ui->real.y);
 
         ui->hovered = ui->hover_next;
         ui->hover_next = 0;
@@ -154,23 +162,25 @@ void vulkui_input_end(VulkUI *ui)
                 vulkui_animate(ui);
 }
 
+static int level(const VulkUI *ui)
+{
+        return ui->layer >= 0 ? ui->layers[ui->layer]->level : LEVEL_SCREEN;
+}
+
 void vulkui_input_mute(VulkUI *ui, bool muted)
 {
         ui->muted = muted;
-        ui->touch = muted ? no_touch : ui->real;
+        ui->touch = muted || (ui->covered && level(ui) < LEVEL_POPUP) ?
+                            no_touch :
+                            ui->real;
 }
 
 /* ---- where ---- */
 
-static bool inside(VulkUIRect r, float x, float y)
-{
-        return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-}
-
 bool vulkui_touches(const VulkUI *ui, VulkUIRect r)
 {
-        return inside(r, ui->touch.x, ui->touch.y) &&
-               inside(vulkui_clip(ui), ui->touch.x, ui->touch.y);
+        return vulkui_is_inside(r, ui->touch.x, ui->touch.y) &&
+               vulkui_is_inside(vulkui_clip(ui), ui->touch.x, ui->touch.y);
 }
 
 const VulkUITouch *vulkui_touch(const VulkUI *ui)
@@ -206,11 +216,6 @@ void vulkui_set_pointer(VulkUI *ui, VulkUIPointer p)
 VulkUIPointer vulkui_pointer(const VulkUI *ui)
 {
         return ui->pointer;
-}
-
-static int level(const VulkUI *ui)
-{
-        return ui->layer >= 0 ? ui->layers[ui->layer]->level : LEVEL_SCREEN;
 }
 
 /* The last widget drawn wins, because it is the one on top; but not over what
@@ -301,8 +306,8 @@ static bool steal(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIAxis axis)
 
         if (ui->panning || ui->held_is_slider || ui->held_level > level(ui) ||
             along <= vulkui_dp(ui, SLOP) || along < across ||
-            !inside(area, ui->press_x, ui->press_y) ||
-            !inside(vulkui_clip(ui), ui->press_x, ui->press_y))
+            !vulkui_is_inside(area, ui->press_x, ui->press_y) ||
+            !vulkui_is_inside(vulkui_clip(ui), ui->press_x, ui->press_y))
                 return false;
         ui->held = id;
         ui->panning = true;
@@ -451,8 +456,8 @@ void vulkui_input_scroll(VulkUI *ui, VulkUIMemory *m, VulkUIRect area,
 {
         const VulkUITouch *t = &ui->touch;
         bool vertical = axis == VULKUI_VERTICAL;
-        bool in = inside(area, t->x, t->y) &&
-                  inside(vulkui_clip(ui), t->x, t->y);
+        bool in = vulkui_is_inside(area, t->x, t->y) &&
+                  vulkui_is_inside(vulkui_clip(ui), t->x, t->y);
         float wheel = vertical ? t->scroll : t->scroll_x;
 
         m->limit = limit;
