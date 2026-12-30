@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The thread of the program, and what app.c needs from iOS. */
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #define VK_USE_PLATFORM_METAL_EXT
@@ -86,7 +87,7 @@ bool vulkui_os_is_visible(VulkUIApp *app)
 static bool has_news(const VulkUIIOS *s)
 {
         return s->event_count > 0 || s->resized || s->scaled || s->woken ||
-               s->hidden != s->told_hidden;
+               s->typed || s->keyboard_closed || s->hidden != s->told_hidden;
 }
 
 static void read_events(VulkUIApp *app, VulkUIEvent *events, size_t n)
@@ -99,6 +100,26 @@ static void read_events(VulkUIApp *app, VulkUIEvent *events, size_t n)
                 else
                         vulkui_app_push(app, &events[i]);
         free(events);
+}
+
+/* with the lock */
+static void read_typed(VulkUIIOS *s)
+{
+        VulkUIApp *app = &s->app;
+
+        /* a tap that did not have its frame yet may choose another field, that
+         * this text is not for */
+        if (app->event_first < app->event_count)
+                return;
+        if (s->typed)
+                vulkui_app_push(app,
+                                &(VulkUIEvent){ .kind = EVENT_TEXT,
+                                                .text = s->typed,
+                                                .cursor = s->typed_cursor });
+        s->typed = NULL;
+        if (s->keyboard_closed)
+                vulkui_app_event(app, EVENT_KEYBOARD_CLOSED);
+        s->keyboard_closed = false;
 }
 
 void vulkui_os_poll(VulkUIApp *app, float wait)
@@ -132,6 +153,7 @@ void vulkui_os_poll(VulkUIApp *app, float wait)
         }
         if (s->woken)
                 app->dirty = true;
+        read_typed(s);
         events = s->events;
         n = s->event_count;
         s->events = NULL;
@@ -174,14 +196,29 @@ void vulkui_os_frame(VulkUIApp *app, VulkUIFrame *f)
         f->dark = s->dark;
         f->inset_top = s->inset_top;
         f->inset_bottom = s->inset_bottom;
+        f->inset_keyboard = s->inset_keyboard;
         unlock(&s->lock);
 }
 
-/* TODO: the keyboard of the system does not open yet */
 void vulkui_os_keyboard(VulkUIApp *app, const VulkUIEditing *e)
 {
-        (void)app;
-        (void)e;
+        VulkUIIOS *s = (VulkUIIOS *)app;
+
+        lock(&s->lock);
+        free(s->typed); /* old news */
+        s->typed = NULL;
+        s->keyboard_closed = false;
+        s->want_keyboard = e != NULL;
+        if (e) {
+                strcpy(s->want_text, e->text);
+                s->want_cursor = e->cursor;
+                s->want_max = e->max_length;
+                s->want_input = e->kind;
+                s->want_lines = e->lines;
+                s->want_revision = e->revision;
+        }
+        unlock(&s->lock);
+        vulkui_ios_keyboard_update();
 }
 
 /* there is no such button, nor is it for a program to leave */

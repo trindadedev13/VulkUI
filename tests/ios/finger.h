@@ -6,5 +6,13 @@
  * a minute to get there, so the program says when, and not a clock. */
 void finger_tap(void); /* the button */
 void finger_drag(void); /* the list, up */
+void finger_tap_field(void);
+
+/* What the keyboard does in the view that has it: "Oi" becomes FINGER_TYPED,
+ * with an accent made of two keys and one character at the start. */
+#define FINGER_TYPED \
+        "\xc2\xa1Oi, a\xc3\xa7\xc3\xa3o \xf0\x9f\x98\x80" /* ¡Oi, ação 😀 */
+void finger_type(void);
+void finger_enter(void);
 
 #endif

@@ -59,6 +59,7 @@ bool vulkui_editing(const VulkUI *ui, VulkUIEditing *out)
         out->cursor = e->cursor;
         out->max_length = e->size - 1;
         out->kind = e->kind;
+        out->lines = e->lines;
         out->revision = e->revision;
         return true;
 }

@@ -35,6 +35,10 @@ $sim launch --stdout="$PWD/$log" --stderr="$PWD/$log" booted dev.vulkui.test || 
 see "screen .* top [1-9].* bottom [1-9].* light"
 see "tapped"
 see "scrolled"
+see "keyboard open"
+see "typed all"
+picture keyboard
+see "keyboard closed"
 picture test
 
 $sim ui booted appearance dark

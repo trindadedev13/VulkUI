@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Says what it sees and what is done to it, for run.sh. finger.m touches it. */
 #include <stdio.h>
+#include <string.h>
 
 #include <vulkui/app.h>
 #include <vulkui/md3.h>
 
 #include "finger.h"
 
-enum { ID_BUTTON = 1, ID_LIST };
+enum { ID_BUTTON = 1, ID_LIST, ID_FIELD };
 
 static void describe(const VulkUIFrame *f)
 {
@@ -20,6 +21,44 @@ static void describe(const VulkUIFrame *f)
                        (double)f->height, (double)f->inset_top,
                        (double)f->inset_bottom, f->dark ? "dark" : "light");
         last = *f;
+}
+
+/* opens the keyboard, types and closes it */
+static void type(VulkUI *ui, VulkUIRect r)
+{
+        static char text[64] = "Oi";
+        static enum { CLOSED, OPEN, TYPED, DONE } step;
+        const VulkUIFrame *f = vulkui_current_frame(ui);
+        VulkUIEditing e;
+
+        if (vulkui_text_field(ui, ID_FIELD, r, text, sizeof text,
+                              &(VulkUITextField){ .label = "Name" }))
+                printf("text %s\n", text);
+        if (step == CLOSED && f->inset_keyboard > f->inset_bottom) {
+                printf("keyboard open %g\n", (double)f->inset_keyboard);
+                finger_type();
+                step = OPEN;
+        } else if (step == OPEN && strcmp(text, FINGER_TYPED) == 0 &&
+                   vulkui_editing(ui, &e) && e.cursor == 2) {
+                puts("typed all");
+                step = TYPED;
+                vulkui_animate_after(ui, 4); /* for the picture */
+        } else if (step == TYPED) {
+                static double since;
+
+                if (since == 0)
+                        since = f->time;
+                if (f->time - since > 4) {
+                        finger_enter();
+                        step = DONE;
+                }
+        } else if (step == DONE && f->inset_keyboard == 0) {
+                static bool said;
+
+                if (!said)
+                        puts("keyboard closed");
+                said = true;
+        }
 }
 
 int vulkui_main(VulkUIApp *app)
@@ -57,6 +96,9 @@ int vulkui_main(VulkUIApp *app)
                         finger_drag();
                 }
 
+                type(ui, (VulkUIRect){ f->width / 8, f->height * 0.13f,
+                                       f->width * 3 / 4, vulkui_dp(ui, 56) });
+
                 list = vulkui_scroll_begin(ui, ID_LIST, half, vulkui_dp(ui, 8));
                 top = list.y;
                 for (i = 0; i < 40; ++i)
@@ -68,6 +110,7 @@ int vulkui_main(VulkUIApp *app)
                     top < before) {
                         puts("scrolled");
                         still = false;
+                        finger_tap_field();
                 }
                 before = top;
         }

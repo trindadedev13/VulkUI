@@ -72,9 +72,10 @@ if(VULKUI_APP)
     add_library(vulkui_app STATIC
       src/app/app.c
       src/app/ios/ios.m
+      src/app/ios/keyboard.m
       src/app/ios/loop.c)
-    set_source_files_properties(src/app/ios/ios.m PROPERTIES
-      COMPILE_OPTIONS -fobjc-arc)
+    set_source_files_properties(src/app/ios/ios.m src/app/ios/keyboard.m
+      PROPERTIES COMPILE_OPTIONS -fobjc-arc)
     set_target_properties(vulkui_app PROPERTIES
       OBJC_STANDARD 11 OBJC_VISIBILITY_PRESET hidden)
     vulkui_ios_library(vulkui_app)

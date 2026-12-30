@@ -486,6 +486,7 @@ typedef struct VulkUIEditing {
         size_t cursor; /* bytes before it */
         size_t max_length; /* bytes */
         VulkUIInput kind;
+        bool lines; /* the Enter key starts another one, and does not close it */
         /* changes when text or cursor were changed by something other than the
          * functions below */
         uint32_t revision;

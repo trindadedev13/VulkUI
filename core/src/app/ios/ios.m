@@ -206,6 +206,7 @@ static void push_touch(const VulkUITouch *t)
         self.view.backgroundColor = UIColor.systemBackgroundColor;
         _drawn = [[VulkUIView alloc] initWithFrame:self.view.bounds];
         [self.view addSubview:_drawn];
+        vulkui_ios_keyboard_open(&state, (__bridge void *)_drawn);
 }
 
 - (void)viewDidLayoutSubviews
