@@ -480,11 +480,16 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           # Android explains the full screen over the first one
           adb shell settings put secure immersive_mode_confirmations confirmed
+          # and about its own programs, when they are slow
+          adb shell settings put global hide_error_dialogs 1
           adb install input.apk
           adb shell appops set dev.trindade.vulkui.input SYSTEM_ALERT_WINDOW allow
           adb logcat -c
           adb logcat -v raw -s input > input.txt &
           adb shell am start -W -n dev.trindade.vulkui.input/android.app.NativeActivity
+          # a tap before this is lost, and a phone that was just turned on is slow
+          timeout 60 adb shell 'until dumpsys window |
+            grep -q "mCurrentFocus=.*dev.trindade.vulkui.input"; do sleep 1; done'
           tests/input/drive.sh input.txt tests/input/android.sh ||
             (adb logcat -d | grep -iE 'vulkui|vulkan|input_test|DEBUG' | tail -n 60; exit 1)
           adb uninstall dev.trindade.vulkui.input
