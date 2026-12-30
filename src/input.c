@@ -358,8 +358,7 @@ static void fling(VulkUI *ui, VulkUIMemory *m, float limit)
                 vulkui_animate(ui);
 }
 
-/* moves the list by d; what is beyond its ends stretches it */
-static void drag_list(VulkUI *ui, VulkUIMemory *m, float d, float limit)
+void vulkui_edge_drag(VulkUI *ui, VulkUIMemory *m, float d, float limit)
 {
         float size = fmaxf(m->size, 1), over = m->over + d / size, to;
 
@@ -380,7 +379,7 @@ static void drag_list(VulkUI *ui, VulkUIMemory *m, float d, float limit)
         m->offset = to;
 }
 
-static void release_edge(VulkUI *ui, VulkUIMemory *m)
+void vulkui_edge_release(VulkUI *ui, VulkUIMemory *m)
 {
         float before = m->over;
 
@@ -430,7 +429,7 @@ void vulkui_input_scroll(VulkUI *ui, VulkUIMemory *m, VulkUIRect area,
                         float d = vertical ? ui->last_y - t->y :
                                              ui->last_x - t->x;
 
-                        drag_list(ui, m, d, limit);
+                        vulkui_edge_drag(ui, m, d, limit);
                         m->velocity = ui->dt > 0 ? d / ui->dt : 0;
                 }
         } else if (t->released && ui->held == m->id) {
@@ -451,6 +450,6 @@ void vulkui_input_scroll(VulkUI *ui, VulkUIMemory *m, VulkUIRect area,
                 fling(ui, m, limit);
         if ((m->over != 0 || m->over_speed != 0) &&
             !(t->down && ui->held == m->id))
-                release_edge(ui, m);
+                vulkui_edge_release(ui, m);
         m->offset = vulkui_clamp(m->offset, 0, limit);
 }

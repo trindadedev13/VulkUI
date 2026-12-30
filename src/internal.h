@@ -347,6 +347,11 @@ void vulkui_input_end(VulkUI *);
 void vulkui_input_mute(VulkUI *, bool);
 void vulkui_input_scroll(VulkUI *, VulkUIMemory *, VulkUIRect area, VulkUIAxis,
                          float limit);
+/* The edges of what scrolls: moves it by d, and what is beyond the ends stretches
+ * it. The offset still has to be clamped. */
+void vulkui_edge_drag(VulkUI *, VulkUIMemory *, float d, float limit);
+/* goes back, in each frame without the finger */
+void vulkui_edge_release(VulkUI *, VulkUIMemory *);
 bool vulkui_touches(const VulkUI *, VulkUIRect);
 /* pixels per second */
 void vulkui_finger_speed(const VulkUI *, float *x, float *y);
@@ -355,6 +360,8 @@ void vulkui_finger_speed(const VulkUI *, float *x, float *y);
 
 /* NULL without memory. Valid until the next call. */
 VulkUIMemory *vulkui_remember(VulkUI *, VulkUIID);
+/* stretches what was drawn since the mark; see vulkui_edge_drag() */
+void vulkui_edge_stretch(VulkUI *, const VulkUIMemory *, VulkUIAxis);
 /* scrolls the current list until the rectangle is inside of it */
 void vulkui_reveal(VulkUI *, VulkUIRect);
 

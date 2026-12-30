@@ -391,7 +391,7 @@ static void test_inputs(void)
 
 static void test_pager(void)
 {
-        float x, y;
+        float x, y, x0 = 0, x1;
 
         reveal(PAGE_CONTENT, "Swipe to see the reviews");
         check(vulkui_find_text(ui, "Swipe to see the reviews", &x, &y) &&
@@ -404,6 +404,21 @@ static void test_pager(void)
         check(gallery.tabs == 2, "a fast one goes to the next");
         drag(x, y, -900, 0, 8);
         check(gallery.tabs == 2, "there is nothing after the last one");
+        settle();
+        vulkui_find_text(ui, "This is the last page", &x0, &y);
+        touch(x, y, true, false);
+        touch(x - 60, y, false, false);
+        touch(x - 500, y, false, false);
+        run(NULL);
+        check(vulkui_find_text(ui, "This is the last page", &x1, &y) &&
+                      x1 < x0 - 4,
+              "but it stretches");
+        picture("pager_edge");
+        touch(x - 500, y, false, true);
+        settle();
+        check(vulkui_find_text(ui, "This is the last page", &x1, &y) &&
+                      fabsf(x1 - x0) < 1,
+              "and goes back");
         drag(x, y, 700, 0, 40);
         check(gallery.tabs == 1, "a long one goes back");
         touch(x, y, true, false);

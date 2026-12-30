@@ -158,27 +158,33 @@ static float stretch(float over)
         return 0.016f * over + 0.016f * (1 - expf(-over * 8.237f));
 }
 
+void vulkui_edge_stretch(VulkUI *ui, const VulkUIMemory *m, VulkUIAxis axis)
+{
+        VulkUIChange c = { 0 };
+        float at = m->start + (m->over > 0 ? m->size : 0);
+        float k = 1 + stretch(fabsf(m->over));
+
+        if (m->over == 0)
+                return;
+        if (axis == VULKUI_VERTICAL) {
+                c.y = at;
+                c.sx = 1;
+                c.sy = k;
+        } else {
+                c.x = at;
+                c.sx = k;
+                c.sy = 1;
+        }
+        vulkui_change(ui, m->mark, &c);
+}
+
 static void scroll_end(VulkUI *ui, VulkUIID id, float end, VulkUIAxis axis)
 {
         VulkUIMemory *m = vulkui_remember(ui, id);
 
         if (m) {
-                VulkUIChange c = { 0 };
-                float at = m->start + (m->over > 0 ? m->size : 0);
-                float k = 1 + stretch(fabsf(m->over));
-
                 m->height = end + floorf(m->offset) - m->start;
-                if (axis == VULKUI_VERTICAL) {
-                        c.y = at;
-                        c.sx = 1;
-                        c.sy = k;
-                } else {
-                        c.x = at;
-                        c.sx = k;
-                        c.sy = 1;
-                }
-                if (m->over != 0)
-                        vulkui_change(ui, m->mark, &c);
+                vulkui_edge_stretch(ui, m, axis);
                 ui->scrolling = m->parent;
         }
         vulkui_pop_clip(ui);

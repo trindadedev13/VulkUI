@@ -8,15 +8,14 @@
 #define FAST 400 /* dp per second: goes to the next page, however close it is */
 
 /* the memory of a pager: */
-#define OFFSET f[0] /* pixels, while a finger moves it */
-#define POSITION f[1] /* pages */
+#define POSITION f[0] /* pages */
 #define START i[0] /* the page where the finger went down */
 
 /* The page where it stops. A swipe never goes further than the next one. */
 static int destination(const VulkUI *ui, const VulkUIMemory *m, int n,
                        float speed)
 {
-        float at = m->OFFSET / m->size, fast = vulkui_dp(ui, FAST);
+        float at = m->offset / m->size, fast = vulkui_dp(ui, FAST);
         int page = (int)floorf(at + 0.5f);
 
         if (speed < -fast)
@@ -30,10 +29,13 @@ static int destination(const VulkUI *ui, const VulkUIMemory *m, int n,
         return page < 0 ? 0 : page >= n ? n - 1 : page;
 }
 
-static void drag(VulkUI *ui, VulkUIMemory *m, float offset, int n)
+static void drag(VulkUI *ui, VulkUIMemory *m, float d, int n)
 {
-        m->OFFSET = vulkui_clamp(offset, 0, (float)(n - 1) * m->size);
-        vulkui_spring_put(ui, m->id, PART_DRAG, m->OFFSET, 0);
+        float limit = (float)(n - 1) * m->size;
+
+        vulkui_edge_drag(ui, m, d, limit);
+        m->offset = vulkui_clamp(m->offset, 0, limit);
+        vulkui_spring_put(ui, m->id, PART_DRAG, m->offset, 0);
 }
 
 VulkUIPages vulkui_pager(VulkUI *ui, VulkUIID id, VulkUIRect area, int n,
@@ -50,8 +52,11 @@ VulkUIPages vulkui_pager(VulkUI *ui, VulkUIID id, VulkUIRect area, int n,
         if (*current < 0)
                 *current = 0;
         p.offset = (float)*current * width;
+        vulkui_push_clip(ui, area);
         if (!m || n < 1)
                 return p;
+        m->start = area.x;
+        m->mark = vulkui_mark(ui);
         if (m->size != width) { /* the screen turned */
                 m->size = width;
                 vulkui_spring_put(ui, id, PART_DRAG, p.offset, 0);
@@ -59,17 +64,21 @@ VulkUIPages vulkui_pager(VulkUI *ui, VulkUIID id, VulkUIRect area, int n,
         if (ui->held == id && ui->panning) {
                 if (vulkui_panned(ui, id, area, VULKUI_HORIZONTAL, &delta,
                                   &speed)) {
-                        drag(ui, m, m->OFFSET - delta, n);
-                        p.offset = m->OFFSET;
+                        drag(ui, m, -delta, n);
+                        p.offset = m->offset;
                         m->POSITION = p.offset / width;
                         return p;
                 }
                 if (speed != 0) {
                         *current = destination(ui, m, n, speed);
                         p.offset = (float)*current * width;
-                        vulkui_spring_put(ui, id, PART_DRAG, m->OFFSET, -speed);
+                        /* the edge takes the speed */
+                        vulkui_spring_put(ui, id, PART_DRAG, m->offset,
+                                          m->over != 0 ? 0 : -speed);
                 }
         }
+        if (m->over != 0 || m->over_speed != 0)
+                vulkui_edge_release(ui, m);
         p.offset = vulkui_clamp(vulkui_spring(ui, id, PART_DRAG, p.offset,
                                               VULKUI_SPRING_FLAT_SLOW),
                                 0, (float)(n - 1) * width);
@@ -88,13 +97,16 @@ static void take_finger(VulkUI *ui, const VulkUIPages *p)
                            &speed))
                 return;
         m->START = *p->current;
-        drag(ui, m, p->offset - delta, p->n);
+        m->offset = p->offset;
+        m->over_speed = 0;
+        drag(ui, m, -delta, p->n);
         vulkui_animate(ui); /* the next frame shows it */
 }
 
 bool vulkui_next_page(VulkUI *ui, VulkUIPages *p)
 {
         const VulkUIRect *all = &p->all;
+        const VulkUIMemory *m;
 
         if (p->i >= 0 && p->i < p->n)
                 vulkui_pop_clip(ui);
@@ -111,7 +123,11 @@ bool vulkui_next_page(VulkUI *ui, VulkUIPages *p)
                 vulkui_push_clip(ui, seen);
                 return true;
         }
+        m = vulkui_remember(ui, p->id);
+        if (m && p->n > 0)
+                vulkui_edge_stretch(ui, m, VULKUI_HORIZONTAL);
         take_finger(ui, p);
+        vulkui_pop_clip(ui);
         return false;
 }
 
