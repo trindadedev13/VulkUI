@@ -5,16 +5,23 @@
 #include "../app_internal.h"
 #include "../threads.h"
 
-/* There is only one window. UIKit has the main thread (ios.m), that writes here
- * what happens with the lock held, and the program has another one (loop.c). */
-typedef struct VulkUIIOS {
+/* One for each window: the one of vulkui_main() and the ones of
+ * vulkui_window_open(), that are views over it. Each one has a thread for the
+ * program (loop.c).
+ *
+ * UIKit only works on the main thread (ios.m, keyboard.m), that writes here what
+ * happens, with the lock held. */
+typedef struct VulkUIIOS VulkUIIOS;
+struct VulkUIIOS {
         VulkUIApp app; /* has to be the first */
-        VulkUILock lock;
+        VulkUIIOS *next;
+        VulkUIID id;
+        VulkUIWindow config; /* without .run: it is the one of vulkui_main() */
+        VulkUIThread thread;
         VulkUICondition changed;
-        void *controller; /* UIViewController */
-        void *layer; /* CAMetalLayer */
+        void *layer; /* CAMetalLayer; written before the thread starts */
 
-        /* protected by the lock */
+        /* protected by the lock: from the main thread */
         VulkUIEvent *events;
         size_t event_count, event_cap;
         int width, height; /* pixels */
@@ -23,35 +30,58 @@ typedef struct VulkUIIOS {
         bool dark, still;
         bool hidden; /* iOS lets nobody draw in the background */
         bool stopped; /* and the program already knows, and saved */
-        bool resized, scaled, woken;
+        bool resized, scaled;
+        bool woken, closing; /* or from any other one */
+        /* what the user did in the keyboard */
+        char *typed; /* allocated, or NULL */
+        size_t typed_cursor;
+        bool keyboard_closed;
 
-        /* what the program wants in the keyboard */
+        /* to it: see vulkui_ios_wake_main() */
+        VulkUIRect handle; /* pixels */
+        bool want_move, want_size;
+        float want_x, want_y, want_width, want_height; /* dp */
+        bool finished; /* the thread will not touch this again */
+        /* in the keyboard */
+        bool keyboard_changed; /* the ones below */
         bool want_keyboard, want_lines;
         char want_text[VULKUI_TEXT_MAX];
         size_t want_cursor, want_max; /* bytes */
         VulkUIInput want_input;
         uint32_t want_revision;
-        /* what the user did there */
-        char *typed; /* allocated, or NULL */
-        size_t typed_cursor;
-        bool keyboard_closed;
 
         /* only for the thread of the program */
         bool told_hidden;
-} VulkUIIOS;
+
+        /* main thread only */
+        void *view; /* VulkUIView, retained; NULL until it opens */
+        bool started; /* it has a thread */
+};
+
+extern VulkUILock vulkui_ios_lock; /* of every window, and the list */
 
 /* ios.m */
 /* a file that was linked with the program (see cmake/Ios.cmake), or NULL */
 VulkUIFile vulkui_ios_font(const char *section);
+/* The main thread looks at what the windows want. From any thread, with the lock
+ * or without it. */
+void vulkui_ios_wake_main(void);
+/* on the main thread: the keyboard moved, or is for another window */
+void vulkui_ios_place_all(void);
 
-/* keyboard.m */
-/* behind this UIView, that already is in another one */
-void vulkui_ios_keyboard_open(VulkUIIOS *, void *view);
-/* from any thread, after changing what the program wants */
-void vulkui_ios_keyboard_update(void);
+/* keyboard.m, on the main thread */
+void vulkui_ios_keyboard_open(void *parent); /* UIView */
+/* looks at what the window wants */
+void vulkui_ios_keyboard_update(VulkUIIOS *);
+/* the window that is typing stops */
+void vulkui_ios_keyboard_leave(void);
+/* that window, or NULL */
+VulkUIIOS *vulkui_ios_keyboard_owner(void);
+/* where it starts, in points of the parent; if it is closed, very far below */
+double vulkui_ios_keyboard_top(void);
 
-/* loop.c: the thread. When it ends, so does the program. */
-bool vulkui_ios_start(VulkUIIOS *);
-void vulkui_ios_end(int result); /* ios.m */
+/* loop.c */
+/* of the thread, with vulkui_main() or the function of the window */
+int vulkui_ios_run(VulkUIIOS *);
 
 #endif

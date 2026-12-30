@@ -9,6 +9,9 @@
 #include "finger.h"
 
 enum { ID_BUTTON = 1, ID_LIST, ID_FIELD };
+enum { ID_FLOAT = 1 }; /* of the window */
+
+#define STEP 2 /* seconds for what finger.m does */
 
 static void describe(const VulkUIFrame *f)
 {
@@ -23,8 +26,86 @@ static void describe(const VulkUIFrame *f)
         last = *f;
 }
 
+/* The window that floats. Each step does something to itself, and finger.m says
+ * where it was left. run.sh looks at it. */
+static int run_window(VulkUIApp *app, void *data)
+{
+        VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "window" });
+        char text[64] = "Oi";
+        bool was_dark = false;
+        double since = 0;
+        int step = 0;
+
+        (void)data;
+        while (vulkui_next_frame(app)) {
+                const VulkUIFrame *f = vulkui_current_frame(ui);
+                const float gap = vulkui_dp(ui, 12);
+                VulkUIRect all = { 0, 0, f->width, f->height };
+                VulkUIColumn page = { gap, gap, f->width - 2 * gap, gap };
+
+                vulkui_window_handle(app, all);
+                vulkui_draw_rect(ui, all, vulkui_dp(ui, 28),
+                                 vulkui_theme(ui)->primary_container);
+                vulkui_text_field(ui, ID_FIELD,
+                                  vulkui_next(&page, vulkui_dp(ui, 56)), text,
+                                  sizeof text,
+                                  &(VulkUITextField){ .label = "Note" });
+                if (vulkui_button(ui, ID_BUTTON,
+                                  vulkui_next(&page, vulkui_dp(ui, 48)), "Tap",
+                                  VULKUI_PRIMARY, true))
+                        puts("window tapped");
+
+                if (f->dark)
+                        was_dark = true;
+                else if (was_dark) /* the end of run.sh */
+                        vulkui_quit(app);
+                if (step > 6)
+                        continue;
+                vulkui_animate_after(ui, 0.1f);
+                if (since == 0)
+                        since = f->time;
+                if (f->time - since < STEP)
+                        continue;
+                since = f->time;
+                switch (step++) {
+                case 0:
+                        finger_window_say("open");
+                        finger_window_tap(0.5f, 0.62f);
+                        break;
+                case 1:
+                        finger_window_drag(60, 40);
+                        finger_window_say("dragged");
+                        break;
+                case 2:
+                        vulkui_window_resize(app, 240, 160);
+                        vulkui_window_move(app, 9999, 9999);
+                        finger_window_say("moved");
+                        break;
+                case 3: /* the keyboard would cover it */
+                        finger_window_tap(0.8f, 0.25f);
+                        finger_window_say("lifted");
+                        break;
+                case 4:
+                        finger_type();
+                        break;
+                case 5:
+                        if (strcmp(text, FINGER_TYPED) == 0)
+                                puts("window typed all");
+                        finger_drag(); /* outside of it */
+                        finger_window_say("back");
+                        break;
+                case 6:
+                        if (vulkui_editing(ui, &(VulkUIEditing){ 0 }))
+                                puts("FAIL the window still types");
+                        puts("window done");
+                        break;
+                }
+        }
+        return 0;
+}
+
 /* opens the keyboard, types and closes it */
-static void type(VulkUI *ui, VulkUIRect r)
+static void type(VulkUIApp *app, VulkUI *ui, VulkUIRect r)
 {
         static char text[64] = "Oi";
         static enum { CLOSED, OPEN, TYPED, DONE } step;
@@ -55,8 +136,18 @@ static void type(VulkUI *ui, VulkUIRect r)
         } else if (step == DONE && f->inset_keyboard == 0) {
                 static bool said;
 
-                if (!said)
+                if (!said) {
                         puts("keyboard closed");
+                        vulkui_window_open(app, ID_FLOAT,
+                                           &(VulkUIWindow){ .run = run_window,
+                                                            .x = 40,
+                                                            .y = 300,
+                                                            .width = 160,
+                                                            .height = 150,
+                                                            .transparent = true,
+                                                            .frameless = true,
+                                                            .on_top = true });
+                }
                 said = true;
         }
 }
@@ -65,7 +156,7 @@ int vulkui_main(VulkUIApp *app)
 {
         VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "test" });
         float before = 0;
-        bool still = true, tapped = false;
+        bool still = true, tapped = false, window = false;
         int frames = 0;
 
         setvbuf(stdout, NULL, _IOLBF, 0); /* it goes to a file */
@@ -81,6 +172,10 @@ int vulkui_main(VulkUIApp *app)
                 int i;
 
                 describe(f);
+                if (vulkui_window_is_open(app, ID_FLOAT) != window) {
+                        window = !window;
+                        puts(window ? "window opened" : "window closed");
+                }
                 if (vulkui_is_leaving(app))
                         puts("leaving");
 
@@ -96,8 +191,9 @@ int vulkui_main(VulkUIApp *app)
                         finger_drag();
                 }
 
-                type(ui, (VulkUIRect){ f->width / 8, f->height * 0.13f,
-                                       f->width * 3 / 4, vulkui_dp(ui, 56) });
+                type(app, ui,
+                     (VulkUIRect){ f->width / 8, f->height * 0.13f,
+                                   f->width * 3 / 4, vulkui_dp(ui, 56) });
 
                 list = vulkui_scroll_begin(ui, ID_LIST, half, vulkui_dp(ui, 8));
                 top = list.y;

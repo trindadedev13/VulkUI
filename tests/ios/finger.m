@@ -36,16 +36,14 @@ static void after(double seconds, dispatch_block_t what)
                        dispatch_get_main_queue(), what);
 }
 
-/* from one part of the screen to another, from 0 to 1 */
-static void drag(CGPoint from, CGPoint to, int steps)
+static void drag_points(CGPoint from, CGPoint to, int steps)
 {
-        CGSize size = window().bounds.size;
         Finger *finger = [Finger new];
         NSSet *touches = [NSSet setWithObject:finger];
         UIView *view;
         int i;
 
-        finger.place = CGPointMake(from.x * size.width, from.y * size.height);
+        finger.place = from;
         view = [window() hitTest:finger.place withEvent:nil];
         [view touchesBegan:touches withEvent:nil];
         for (i = 1; i <= steps; ++i)
@@ -53,13 +51,22 @@ static void drag(CGPoint from, CGPoint to, int steps)
                         float t = (float)i / (float)steps;
 
                         finger.place = CGPointMake(
-                                (from.x + (to.x - from.x) * t) * size.width,
-                                (from.y + (to.y - from.y) * t) * size.height);
+                                from.x + (to.x - from.x) * t,
+                                from.y + (to.y - from.y) * t);
                         [view touchesMoved:touches withEvent:nil];
                 });
         after((steps + 1) * 0.02, ^{
                 [view touchesEnded:touches withEvent:nil];
         });
+}
+
+/* from one part of the screen to another, from 0 to 1 */
+static void drag(CGPoint from, CGPoint to, int steps)
+{
+        CGSize size = window().bounds.size;
+
+        drag_points(CGPointMake(from.x * size.width, from.y * size.height),
+                    CGPointMake(to.x * size.width, to.y * size.height), steps);
 }
 
 void finger_tap(void)
@@ -127,5 +134,43 @@ void finger_enter(void)
                             shouldChangeTextInRange:view.selectedRange
                                     replacementText:@"\n"])
                         [view insertText:@"\n"];
+        });
+}
+
+/* ---- the window that floats ---- */
+
+static CGRect floating(void)
+{
+        return window().rootViewController.view.subviews.lastObject.frame;
+}
+
+void finger_window_tap(float x, float y)
+{
+        after(0, ^{
+                CGRect r = floating();
+                CGPoint p = CGPointMake(r.origin.x + x * r.size.width,
+                                        r.origin.y + y * r.size.height);
+
+                drag_points(p, p, 1);
+        });
+}
+
+void finger_window_drag(float x, float y)
+{
+        after(0, ^{
+                CGRect r = floating();
+                CGPoint p = CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r));
+
+                drag_points(p, CGPointMake(p.x + x, p.y + y), 10);
+        });
+}
+
+void finger_window_say(const char *what)
+{
+        after(1, ^{
+                CGRect r = floating();
+
+                printf("window %s %g %g %g %g\n", what, r.origin.x, r.origin.y,
+                       r.size.width, r.size.height);
         });
 }

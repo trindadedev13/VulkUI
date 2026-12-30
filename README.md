@@ -177,8 +177,9 @@ Material 3. It can also be added later: the two work in the same window.
 
 A program can open as many as it wants. On Linux, Windows and macOS they are windows as
 any other; in Android they float over the other apps, as the ones of a floating
-`Service`, next to the one on the whole screen, and in a browser
-[over the page](https://trindadedev13.github.io/VulkUI/floating/):
+`Service`, next to the one on the whole screen; in a browser,
+[over the page](https://trindadedev13.github.io/VulkUI/floating/), and on iOS, which lets no
+program draw over the others, only over the program itself:
 
 ```c
 // The loop of the other window. data is the .data of VulkUIWindow.
@@ -469,7 +470,7 @@ endif()
 
 What is different there:
 
-- There is only one window: `vulkui_window_allowed()` is always false.
+- The other windows float only over the program itself, and leave the screen with it.
 - There is no back button, so whatever opens needs another way to close.
 
 ## Limits

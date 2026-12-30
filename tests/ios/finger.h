@@ -15,4 +15,10 @@ void finger_tap_field(void);
 void finger_type(void);
 void finger_enter(void);
 
+/* the window that floats: a part of it, from 0 to 1 */
+void finger_window_tap(float x, float y);
+void finger_window_drag(float x, float y); /* its center, by these points */
+/* after some time, says WHAT and where it is */
+void finger_window_say(const char *what);
+
 #endif

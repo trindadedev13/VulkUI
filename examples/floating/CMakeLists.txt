@@ -21,6 +21,9 @@ endif()
 if(EMSCRIPTEN) # a page, not only a script
   set_target_properties(floating PROPERTIES SUFFIX .html)
 endif()
+if(IOS)
+  vulkui_ios_app(floating dev.trindade.vulkui.floating)
+endif()
 target_link_libraries(floating PRIVATE vulkui::app vulkui::md3)
 set_target_properties(floating PROPERTIES C_STANDARD 11)
 if(MSVC) # for stdatomic.h

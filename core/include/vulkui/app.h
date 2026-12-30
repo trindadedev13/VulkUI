@@ -86,7 +86,8 @@ void *vulkui_native_handle(VulkUIApp *);
  *
  * On a computer they are windows as any other. In a browser they are over the
  * page, or in its canvas with data-vulkui-window="ID". In Android they float over the
- * other apps, as the ones of a Service. On iOS there is only the first one.
+ * other apps, as the ones of a Service. On iOS no program can do that, and they
+ * float only over the program itself.
  *
  *      // notes is the function of the window; the size is in dp
  *      vulkui_window_open(app, ID_NOTES,
@@ -110,19 +111,19 @@ void *vulkui_native_handle(VulkUIApp *);
 typedef struct VulkUIWindow {
         int (*run)(VulkUIApp *, void *data);
         void *data; /* it may outlive vulkui_main(): no local variables */
-        /* In dp. A width or height of 0 is the one of the screen in Android, and
+        /* In dp. A width or height of 0 is the one of the screen in phones, and
          * the one of VulkUIAppConfig on a computer; there, x and y of 0 let the
          * system choose the place. */
         float x, y, width, height;
         /* What is not drawn shows what is behind; if not, or if the system can
          * not do it (X11), the background of the theme. */
         bool transparent;
-        /* in Android, always */
+        /* in Android and iOS, always */
         bool frameless; /* without title nor borders: see vulkui_window_handle() */
         bool on_top; /* of the other windows, even without the focus */
 } VulkUIWindow;
 
-/* the user may allow it, or not, at any time; on iOS, never */
+/* the user may allow it, or not, at any time */
 bool vulkui_window_allowed(VulkUIApp *);
 /* opens the settings where it is allowed */
 void vulkui_window_ask(VulkUIApp *);
@@ -135,13 +136,13 @@ bool vulkui_window_is_open(VulkUIApp *, VulkUIID);
 /* its vulkui_next_frame() returns false, as in vulkui_quit() */
 void vulkui_window_close(VulkUIApp *, VulkUIID);
 
-/* These are for the window itself. On the whole screen of Android they do
+/* These are for the window itself. On the whole screen of a phone they do
  * nothing, and Wayland lets no program move its windows.
  *
  * From now on, dragging from this part moves the window. A tap there still is for
  * the program, so it can have buttons, or be all of it. */
 void vulkui_window_handle(VulkUIApp *, VulkUIRect);
-/* in dp; in Android it never leaves the screen */
+/* in dp; in Android and iOS it never leaves the screen */
 void vulkui_window_move(VulkUIApp *, float x, float y);
 void vulkui_window_resize(VulkUIApp *, float width, float height);
 
