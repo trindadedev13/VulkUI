@@ -3,7 +3,8 @@
  *
  * iOS gives it to a view that edits text, so there is a UITextView behind the
  * one of Vulkan, where nobody sees it. It takes care of suggestions, corrections
- * and accents, and the program gets the whole text and the cursor. */
+ * and accents, and the program gets the whole text and the cursor. There is one
+ * for all the windows, that belongs to the last one that asked for it. */
 #import <UIKit/UIKit.h>
 
 #include <stdlib.h>
@@ -22,7 +23,10 @@ static size_t bytes(NSString *s)
 }
 
 @implementation VulkUIKeyboard {
-        VulkUIIOS *_state;
+@public
+        VulkUIIOS *_owner; /* or NULL */
+        CGFloat _top; /* in the parent */
+@private
         UITextView *_text;
         /* what the program already knows */
         NSString *_last;
@@ -34,16 +38,16 @@ static size_t bytes(NSString *s)
         bool _setting; /* it is not the user who changes it */
 }
 
-- (instancetype)initWithState:(VulkUIIOS *)state behind:(UIView *)view
+- (instancetype)initIn:(UIView *)parent
 {
         self = [super init];
-        _state = state;
+        _top = CGFLOAT_MAX;
         _last = @"";
         _text = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 200, 40)];
         _text.delegate = self;
         _text.scrollsToTop = NO;
         _text.accessibilityElementsHidden = YES;
-        [view.superview insertSubview:_text belowSubview:view];
+        [parent insertSubview:_text atIndex:0];
         [NSNotificationCenter.defaultCenter
                 addObserver:self
                    selector:@selector(moved:)
@@ -88,31 +92,48 @@ static size_t bytes(NSString *s)
         _last_cursor = MIN(cursor, text.length);
 }
 
-- (void)update
+- (void)update:(VulkUIIOS *)s
 {
         NSString *text, *before;
         VulkUIInput input;
         bool wanted, lines;
+        size_t max;
+        uint32_t revision;
 
-        lock(&_state->lock);
-        wanted = _state->want_keyboard;
-        text = [NSString stringWithUTF8String:_state->want_text];
-        before = [[NSString alloc] initWithBytes:_state->want_text
-                                          length:_state->want_cursor
+        lock(&vulkui_ios_lock);
+        wanted = s->want_keyboard;
+        text = [NSString stringWithUTF8String:s->want_text];
+        before = [[NSString alloc] initWithBytes:s->want_text
+                                          length:s->want_cursor
                                         encoding:NSUTF8StringEncoding];
-        input = _state->want_input;
-        lines = _state->want_lines;
-        _max = _state->want_max;
-        _revision = _state->want_revision;
-        unlock(&_state->lock);
+        input = s->want_input;
+        lines = s->want_lines;
+        max = s->want_max;
+        revision = s->want_revision;
+        unlock(&vulkui_ios_lock);
 
         if (!wanted) {
-                [_text resignFirstResponder];
+                if (_owner == s)
+                        [self leave];
                 return;
         }
+        if (_owner && _owner != s)
+                [self tellClosed];
+        _owner = s;
+        _max = max;
+        _revision = revision;
         [self setInput:input lines:lines];
         [self setText:text ? text : @"" cursor:before.length];
         [_text becomeFirstResponder];
+        vulkui_ios_place_all(); /* it may already be open, for another one */
+}
+
+- (void)leave
+{
+        [self tellClosed];
+        _owner = NULL; /* before the text says that it ended */
+        [_text resignFirstResponder];
+        vulkui_ios_place_all();
 }
 
 /* ---- to the program ---- */
@@ -120,22 +141,30 @@ static size_t bytes(NSString *s)
 /* If it asked for another text, what is here is old. */
 - (void)tell:(NSString *)text cursor:(NSUInteger)cursor close:(bool)close
 {
-        char *typed = text ? strdup(text.UTF8String) : NULL;
+        char *typed;
 
-        lock(&_state->lock);
-        if (_state->want_keyboard && _state->want_revision == _revision) {
+        if (!_owner)
+                return;
+        typed = text ? strdup(text.UTF8String) : NULL;
+        lock(&vulkui_ios_lock);
+        if (_owner->want_keyboard && _owner->want_revision == _revision) {
                 if (typed) {
-                        free(_state->typed);
-                        _state->typed = typed;
-                        _state->typed_cursor =
+                        free(_owner->typed);
+                        _owner->typed = typed;
+                        _owner->typed_cursor =
                                 bytes([text substringToIndex:cursor]);
                         typed = NULL;
                 }
-                _state->keyboard_closed |= close;
-                condition_tell(&_state->changed);
+                _owner->keyboard_closed |= close;
+                condition_tell(&_owner->changed);
         }
-        unlock(&_state->lock);
+        unlock(&vulkui_ios_lock);
         free(typed);
+}
+
+- (void)tellClosed
+{
+        [self tell:nil cursor:0 close:true];
 }
 
 - (void)look
@@ -178,7 +207,7 @@ static size_t bytes(NSString *s)
         NSCharacterSet *breaks = NSCharacterSet.newlineCharacterSet;
 
         if (!_lines && [text isEqualToString:@"\n"]) { /* the key of the end */
-                [self tell:nil cursor:0 close:true];
+                [self tellClosed];
                 return NO;
         }
         if (!_lines && [text rangeOfCharacterFromSet:breaks].length > 0) {
@@ -197,7 +226,7 @@ static size_t bytes(NSString *s)
 /* the iPad has a key that closes it */
 - (void)textViewDidEndEditing:(UITextView *)view
 {
-        [self tell:nil cursor:0 close:true];
+        [self tellClosed];
 }
 
 - (void)moved:(NSNotification *)news
@@ -205,34 +234,43 @@ static size_t bytes(NSString *s)
         CGRect frame = [news.userInfo[UIKeyboardFrameEndUserInfoKey]
                 CGRectValue];
         UIView *view = _text.superview;
-        CGFloat bottom = CGRectGetMaxY(view.bounds), covered;
+        CGFloat bottom = CGRectGetMaxY(view.bounds);
 
         if (!view.window)
                 return;
         frame = [view convertRect:frame
                 fromCoordinateSpace:view.window.screen.coordinateSpace];
-        covered = bottom - CGRectGetMinY(frame);
         /* closed, or the small one of the iPad, that floats */
-        if (covered < 0 || CGRectGetMaxY(frame) < bottom - 1)
-                covered = 0;
-        lock(&_state->lock);
-        _state->inset_keyboard = (float)covered * _state->density;
-        _state->woken = true;
-        condition_tell(&_state->changed);
-        unlock(&_state->lock);
+        if (CGRectGetMinY(frame) >= bottom || CGRectGetMaxY(frame) < bottom - 1)
+                _top = CGFLOAT_MAX;
+        else
+                _top = CGRectGetMinY(frame);
+        vulkui_ios_place_all();
 }
 
 @end
 
-void vulkui_ios_keyboard_open(VulkUIIOS *s, void *view)
+void vulkui_ios_keyboard_open(void *parent)
 {
-        keyboard = [[VulkUIKeyboard alloc] initWithState:s
-                                                  behind:(__bridge UIView *)view];
+        keyboard = [[VulkUIKeyboard alloc] initIn:(__bridge UIView *)parent];
 }
 
-void vulkui_ios_keyboard_update(void)
+void vulkui_ios_keyboard_update(VulkUIIOS *s)
 {
-        dispatch_async(dispatch_get_main_queue(), ^{
-                [keyboard update];
-        });
+        [keyboard update:s];
+}
+
+void vulkui_ios_keyboard_leave(void)
+{
+        [keyboard leave];
+}
+
+VulkUIIOS *vulkui_ios_keyboard_owner(void)
+{
+        return keyboard ? keyboard->_owner : NULL;
+}
+
+double vulkui_ios_keyboard_top(void)
+{
+        return keyboard->_top;
 }

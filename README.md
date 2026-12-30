@@ -7,9 +7,9 @@ browser. The same program runs on Android, iOS, Linux, Windows, macOS and the we
 
 **[Documentation](https://trindadedev13.github.io/VulkUI/)**: a guide, every component
 running next to its code, the reference and the icons. The site is a program made with
-VulkUI: [`examples/docs`](examples/docs).
+VulkUI: [`docs`](docs).
 
-![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/gallery.png)
+![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/web/gallery.png)
 
 - All the components of Material 3 Expressive, with the sizes, colors, shapes and
   animations that they have in Jetpack Compose.
@@ -66,7 +66,7 @@ widget function draws the widget, looks at the touch and returns what happened.
 
 [`examples/gallery`](examples/gallery) uses everything, and also
 [runs in a browser](https://trindadedev13.github.io/VulkUI/gallery/).
-[`examples/docs`](examples/docs) is the [documentation](https://trindadedev13.github.io/VulkUI/),
+[`docs`](docs) is the [documentation](https://trindadedev13.github.io/VulkUI/),
 and as a program for Android or a computer it works without internet.
 
 ## Components
@@ -179,8 +179,9 @@ Material 3. It can also be added later: the two work in the same window.
 
 A program can open as many as it wants. On Linux, Windows and macOS they are windows as
 any other; in Android they float over the other apps, as the ones of a floating
-`Service`, next to the one on the whole screen, and in a browser
-[over the page](https://trindadedev13.github.io/VulkUI/floating/):
+`Service`, next to the one on the whole screen; in a browser,
+[over the page](https://trindadedev13.github.io/VulkUI/floating/), and on iOS, which lets no
+program draw over the others, only over the program itself:
 
 ```c
 // The loop of the other window. data is the .data of VulkUIWindow.
@@ -208,7 +209,7 @@ vulkui_window_open(app, ID_BUBBLE, &(VulkUIWindow){ .run = bubble,
                    .transparent = true, .frameless = true, .on_top = true });
 ```
 
-<img src="docs/floating.png" width="300" alt="The bubble of one program over the gallery, which is another one">
+<img src="docs/web/floating.png" width="300" alt="The bubble of one program over the gallery, which is another one">
 
 Each one has its own loop, in its own thread (not in a browser, that has a single one),
 and stays when the main one is closed.
@@ -497,7 +498,7 @@ cmake -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator \
   -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DVULKUI_EXAMPLES=ON
 cmake --build build-ios
 xcrun simctl install booted build-ios/examples/gallery/gallery.app
-xcrun simctl launch booted dev.vulkui.gallery
+xcrun simctl launch booted dev.trindade.vulkui.gallery
 ```
 
 For an iPhone or an iPad use `iphoneos`, and `-G Xcode`, that signs the program with your
@@ -511,7 +512,7 @@ endif()
 
 What is different there:
 
-- There is only one window: `vulkui_window_allowed()` is always false.
+- The other windows float only over the program itself, and leave the screen with it.
 - There is no back button, so whatever opens needs another way to close.
 
 ## Limits
@@ -536,10 +537,10 @@ cmake -B build -DVULKUI_EXAMPLES=ON
 cmake --build build
 ```
 
-`examples/docs` also needs Python 3.8, that takes its texts out of this file, the headers
+`docs` also needs Python 3.8, that takes its texts out of this file, the headers
 and its `examples.h`. Without it, it is left out.
 
-For Android (this one, `examples/floating` or `examples/docs`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
+For Android (this one, `examples/floating` or `docs`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
 make a key):
 
 ```bash
@@ -565,7 +566,7 @@ The version for the web is tested in Chrome or Chromium, with Node and Playwrigh
 
 ```bash
 npm install playwright-core
-CHROME=/path/to/chrome node tests/web.js build-web/examples
+CHROME=/path/to/chrome node tests/web.js build-web
 ```
 
 The one for iOS is tested in a simulator that is already on. `tests/ios` is a program that
@@ -579,8 +580,9 @@ tests/ios/run.sh build-test screen
 ```
 
 `tests/pictures` takes pictures of all of the gallery: `-DGALLERY_TOUR=ON` builds one that
-goes through its pages by itself, and `take.sh` takes one of each thing that it shows. The
-VulkUI workflow does it in every system, and leaves them in its `Gallery` artifact.
+goes through its pages by itself, and through other windows, and `take.sh` takes one of the
+whole screen for each thing that it shows. The VulkUI workflow does it in every system, and
+leaves them in its `Gallery` artifact.
 
 To test your own program without a screen, link `vulkui_headless` and look for what is on
 the screen with `vulkui_find_text()`.
@@ -605,8 +607,8 @@ the screen with `vulkui_find_text()`.
 | `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
 | `core/src/app/app.c` | the loop, the same for all systems |
 | `core/src/app/android/`, `core/src/app/desktop/`, `core/src/app/ios/`, `core/src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; on iOS, it is for UIKit; in a browser each window is a fiber |
-| `examples/docs/` | the documentation: `content.py` takes what it shows out of this file, the headers and `examples.h` |
-| `docs/` | puts the examples together in the site |
+| `docs/` | the documentation: `content.py` takes what it shows out of this file, the headers and `examples.h` |
+| `docs/web/` | puts it and the examples together in the site |
 | `shaders/` | the same shader in GLSL and WGSL; run `build.sh` after changing one (uses `glslangValidator`) |
 | `icons/` | `build.py` makes the font of icons from the names in `names.txt` |
 

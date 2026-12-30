@@ -73,6 +73,11 @@ void vulkui_desktop_ask(VulkUIDesktop *, VulkUIJob);
 /* events.c, on the main thread */
 void vulkui_desktop_listen(VulkUIDesktop *);
 
+#ifdef __APPLE__
+/* macos.m, after there is a surface: what is not drawn shows what is behind */
+void vulkui_macos_clear_layer(GLFWwindow *);
+#endif
+
 /* loop.c */
 /* of the thread, with vulkui_main() or the function of the window */
 int vulkui_desktop_run(VulkUIDesktop *);

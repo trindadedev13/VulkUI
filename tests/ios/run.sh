@@ -30,7 +30,7 @@ picture() {
 
 $sim ui booted appearance light
 $sim install booted "$build/ios_test.app" || exit 1
-$sim launch --stdout="$PWD/$log" --stderr="$PWD/$log" booted dev.vulkui.test || exit 1
+$sim launch --stdout="$PWD/$log" --stderr="$PWD/$log" booted dev.trindade.vulkui.test || exit 1
 
 see "screen .* top [1-9].* bottom [1-9].* light"
 see "tapped"
@@ -39,6 +39,42 @@ see "keyboard open"
 see "typed all"
 picture keyboard
 see "keyboard closed"
+
+see "window opened"
+see "window open "
+picture window
+see "window lifted"
+picture window-keyboard
+see "window typed all"
+see "window done"
+# where it was each time: x, y, width and height
+awk '
+        $1 == "window" && NF == 6 { for (i = 3; i < 7; ++i) at[$2, i - 2] = $i }
+        function check(what, ok) {
+                print (ok ? "ok" : "FAIL"), what
+                bad += !ok
+        }
+        function is(what, x, y, w, h) {
+                return at[what, 1] == x && at[what, 2] == y && at[what, 3] == w &&
+                       at[what, 4] == h
+        }
+        END {
+                check("the window opens in its place", is("open", 40, 300, 160, 150))
+                check("a finger moves the window", is("dragged", 100, 340, 160, 150))
+                check("it changes its size, and stays on the screen",
+                      at["moved", 3] == 240 && at["moved", 4] == 160 &&
+                      at["moved", 1] > 100 && at["moved", 1] < 300 &&
+                      at["moved", 2] > 340 && at["moved", 2] < 900)
+                check("the keyboard does not cover it",
+                      at["lifted", 2] < at["moved", 2] - 100)
+                check("and it comes back", at["back", 2] == at["moved", 2] &&
+                      at["back", 1] == at["moved", 1])
+                exit bad > 0
+        }' "$log" || bad=1
+if [ "$(grep -c "window tapped" "$log")" != 1 ]; then
+        echo "FAIL the window was not tapped once"
+        bad=1
+fi
 picture test
 
 $sim ui booted appearance dark
@@ -51,19 +87,20 @@ $sim launch booted com.apple.Preferences > /dev/null
 see "leaving"
 sleep 1
 $sim ui booted appearance light
-$sim launch booted dev.vulkui.test
+$sim launch booted dev.trindade.vulkui.test
 see "screen .* light" 2
+see "window closed"
 sleep 1
 picture back
 # with the screen on, nothing may have gone wrong
-if grep -iE "failed|error" "$log"; then
+if grep -iE "failed|error|FAIL" "$log"; then
         echo "FAIL errors in the log"
         bad=1
 fi
 
 if [ -d "$build/gallery.app" ]; then
         $sim install booted "$build/gallery.app"
-        $sim launch booted dev.vulkui.gallery
+        $sim launch booted dev.trindade.vulkui.gallery
         sleep 4
         picture gallery
 fi

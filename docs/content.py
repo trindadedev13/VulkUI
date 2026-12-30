@@ -137,7 +137,7 @@ def add_components():
         " struct."
     )
     i, line = 0, ""
-    for m in source.EXAMPLE.finditer(source.read("examples", "docs", "examples.h")):
+    for m in source.EXAMPLE.finditer(source.read("docs", "examples.h")):
         if m["group"]:
             body += h2(m["group"])
             line = ""
@@ -302,7 +302,7 @@ def main():
     with write("content.h") as f:
         write_content(f, icons)
     with write("examples_list.h") as f:
-        for m in source.EXAMPLE.finditer(source.read("examples", "docs", "examples.h")):
+        for m in source.EXAMPLE.finditer(source.read("docs", "examples.h")):
             if m["name"]:
                 print(f"EXAMPLE_ROW({m['name']})", file=f)
     with write("data.h") as f, open(font, "rb") as font:

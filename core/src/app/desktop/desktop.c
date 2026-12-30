@@ -179,6 +179,16 @@ static void do_paste(VulkUIDesktop *d)
         d->pasted = text ? copy_of(text) : NULL;
 }
 
+static void open_surface(VulkUIDesktop *d)
+{
+        d->surface_result = glfwCreateWindowSurface(d->instance, d->window,
+                                                    NULL, &d->surface);
+#ifdef __APPLE__
+        if (d->surface_result == VK_SUCCESS && d->surface_transparent)
+                vulkui_macos_clear_layer(d->window);
+#endif
+}
+
 static void do_job(VulkUIDesktop *d)
 {
         VulkUIJob job;
@@ -190,8 +200,7 @@ static void do_job(VulkUIDesktop *d)
         if (job == JOB_OPEN)
                 open_window(d);
         else if (job == JOB_SURFACE)
-                d->surface_result = glfwCreateWindowSurface(
-                        d->instance, d->window, NULL, &d->surface);
+                open_surface(d);
         else if (job == JOB_PASTE)
                 do_paste(d);
         else

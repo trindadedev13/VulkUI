@@ -2,13 +2,15 @@ name: VulkUI
 
 on:
   push:
-    paths: # what is compiled or tested; not docs/, the README nor the licenses
+    paths: # what is compiled or tested; not docs/web/, the README nor the licenses
       - core/**
       - md3/**
       - shaders/**
       - icons/**
       - third_party/**
       - examples/**
+      - docs/**
+      - "!docs/web/**"
       - tests/**
       - cmake/**
       - CMakeLists.txt
@@ -51,7 +53,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends libglfw3-dev \
             libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers fonts-roboto-unhinted \
-            xvfb imagemagick
+            xvfb imagemagick x11-utils dbus-x11 xfwm4 xfdesktop4 xfce4-panel xfce4-settings \
+            elementary-xfce-icon-theme greybird-gtk-theme librsvg2-common
           font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
           echo "TEST_FONT=$font" >> "$GITHUB_ENV"
 
@@ -116,23 +119,24 @@ jobs:
       - name: Take pictures of the gallery (Linux)
         if: runner.os == 'Linux'
         run: |
-          xvfb-run -a -s "-screen 0 420x800x24" bash -c '
+          tests/pictures/desktop.sh bash -c '
             build-tour/gallery > tour.txt 2>&1 &
             tests/pictures/take.sh tour.txt pictures import -window root'
 
       - name: Take pictures of the gallery (macOS)
         if: runner.os == 'macOS'
         run: |
-          swiftc -o window tests/pictures/window.swift
           export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
           build-tour/gallery > tour.txt 2>&1 &
-          for _ in $(seq 100); do
-            id=$(./window)
-            [ -n "$id" ] && break
-            sleep 0.2
-          done
-          tests/pictures/take.sh tour.txt pictures screencapture -x -o -l "$id" || (cat tour.txt; exit 1)
+          tests/pictures/take.sh tour.txt pictures screencapture -x || (cat tour.txt; exit 1)
           kill %1
+
+      - name: Make the screen big enough, and empty (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1280 -Height 1024 -Force
+          (New-Object -ComObject Shell.Application).MinimizeAll() # the terminal of the runner
 
       - name: Take pictures of the gallery (Windows)
         if: runner.os == 'Windows'
@@ -214,11 +218,11 @@ jobs:
         id: ios-pictures
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
-          xcrun simctl terminate booted dev.vulkui.gallery || true
+          xcrun simctl terminate booted dev.trindade.vulkui.gallery || true
           xcrun simctl install booted build-ios/tour/gallery.app
           touch tour-ios.txt
           xcrun simctl launch --stdout="$PWD/tour-ios.txt" --stderr="$PWD/tour-ios.txt" \
-            booted dev.vulkui.gallery
+            booted dev.trindade.vulkui.gallery
           tests/pictures/take.sh tour-ios.txt pictures-ios xcrun simctl io booted screenshot
 
       - uses: actions/upload-artifact@v7
@@ -255,7 +259,7 @@ jobs:
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/web" playwright-core@1.56.1
           NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
-            node tests/web.js build/examples
+            node tests/web.js build
 
       - name: Make the package, and build the gallery with it
         run: |
@@ -273,13 +277,18 @@ jobs:
 
       - name: Take pictures of the gallery
         run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends xvfb imagemagick x11-utils dbus-x11 \
+            xfwm4 xfdesktop4 xfce4-panel xfce4-settings elementary-xfce-icon-theme \
+            greybird-gtk-theme librsvg2-common
           . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           emcmake cmake -S "$GALLERY" -B build-tour -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON \
             -DGALLERY_FIND_VULKUI=ON -Dvulkui_DIR="$PWD/package/lib/cmake/vulkui" \
             -DCMAKE_C_FLAGS=-DHOLD=12 # the driver of Chrome is slow
           cmake --build build-tour
           NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
-            node tests/pictures/web.js build-tour pictures
+            tests/pictures/desktop.sh \
+            node tests/pictures/web.js build-tour pictures import -window root
 
       - uses: actions/upload-artifact@v7
         with:
@@ -336,8 +345,9 @@ jobs:
       - name: Build the examples
         run: |
           mkdir apks
-          for name in gallery floating docs; do
-            cd "$GITHUB_WORKSPACE/examples/$name"
+          for folder in examples/gallery examples/floating docs; do
+            name=$(basename $folder)
+            cd "$GITHUB_WORKSPACE/$folder"
             # only an example: a new key each time, so uninstall the old one first
             keytool -genkeypair -keystore $name.keystore -alias $name \
               -storepass android -dname CN=$name -keyalg RSA -validity 9999
@@ -362,6 +372,9 @@ jobs:
         working-directory: examples/gallery
         run: | # for the processor of the emulator
           sed -i 's/arm64-v8a/x86_64/g' project.yml
+          # it also opens other windows
+          sed -i '0,/<application/s//<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" \/>\n&/' \
+            AndroidManifest.xml
           cmake -S . -B .build/x86_64 -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-26 \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON
@@ -390,9 +403,10 @@ jobs:
           # Android explains the full screen over the first one
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb install tour.apk
+          adb shell appops set dev.trindade.vulkui.gallery SYSTEM_ALERT_WINDOW allow
           adb logcat -c
           adb logcat -v raw -s tour > tour.txt &
-          adb shell am start -W -n dev.vulkui.gallery/android.app.NativeActivity
+          adb shell am start -W -n dev.trindade.vulkui.gallery/android.app.NativeActivity
           tests/pictures/take.sh tour.txt pictures bash -c 'adb exec-out screencap -p > "$1"' - ||
             (adb logcat -d | grep -iE 'vulkui|vulkan|gallery|DEBUG' | tail -n 60; tail emulator.txt; exit 1)
 
