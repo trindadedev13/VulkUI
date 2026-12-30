@@ -216,11 +216,11 @@ jobs:
         id: ios-pictures
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
-          xcrun simctl terminate booted dev.vulkui.gallery || true
+          xcrun simctl terminate booted dev.trindade.vulkui.gallery || true
           xcrun simctl install booted build-ios/tour/gallery.app
           touch tour-ios.txt
           xcrun simctl launch --stdout="$PWD/tour-ios.txt" --stderr="$PWD/tour-ios.txt" \
-            booted dev.vulkui.gallery
+            booted dev.trindade.vulkui.gallery
           tests/pictures/take.sh tour-ios.txt pictures-ios xcrun simctl io booted screenshot
 
       - uses: actions/upload-artifact@v7
@@ -395,7 +395,7 @@ jobs:
           adb install tour.apk
           adb logcat -c
           adb logcat -v raw -s tour > tour.txt &
-          adb shell am start -W -n dev.vulkui.gallery/android.app.NativeActivity
+          adb shell am start -W -n dev.trindade.vulkui.gallery/android.app.NativeActivity
           tests/pictures/take.sh tour.txt pictures bash -c 'adb exec-out screencap -p > "$1"' - ||
             (adb logcat -d | grep -iE 'vulkui|vulkan|gallery|DEBUG' | tail -n 60; tail emulator.txt; exit 1)
 

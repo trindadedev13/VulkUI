@@ -30,7 +30,7 @@ if(EMSCRIPTEN) # a page, not only a script
   set_target_properties(gallery PROPERTIES SUFFIX .html)
 endif()
 if(IOS)
-  vulkui_ios_app(gallery dev.vulkui.gallery)
+  vulkui_ios_app(gallery dev.trindade.vulkui.gallery)
 endif()
 target_link_libraries(gallery PRIVATE vulkui::app vulkui::md3)
 set_target_properties(gallery PROPERTIES C_STANDARD 11)

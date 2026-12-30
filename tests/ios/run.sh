@@ -30,7 +30,7 @@ picture() {
 
 $sim ui booted appearance light
 $sim install booted "$build/ios_test.app" || exit 1
-$sim launch --stdout="$PWD/$log" --stderr="$PWD/$log" booted dev.vulkui.test || exit 1
+$sim launch --stdout="$PWD/$log" --stderr="$PWD/$log" booted dev.trindade.vulkui.test || exit 1
 
 see "screen .* top [1-9].* bottom [1-9].* light"
 see "tapped"
@@ -51,7 +51,7 @@ $sim launch booted com.apple.Preferences > /dev/null
 see "leaving"
 sleep 1
 $sim ui booted appearance light
-$sim launch booted dev.vulkui.test
+$sim launch booted dev.trindade.vulkui.test
 see "screen .* light" 2
 sleep 1
 picture back
@@ -63,7 +63,7 @@ fi
 
 if [ -d "$build/gallery.app" ]; then
         $sim install booted "$build/gallery.app"
-        $sim launch booted dev.vulkui.gallery
+        $sim launch booted dev.trindade.vulkui.gallery
         sleep 4
         picture gallery
 fi

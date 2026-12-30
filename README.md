@@ -455,7 +455,7 @@ cmake -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator \
   -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DVULKUI_EXAMPLES=ON
 cmake --build build-ios
 xcrun simctl install booted build-ios/examples/gallery/gallery.app
-xcrun simctl launch booted dev.vulkui.gallery
+xcrun simctl launch booted dev.trindade.vulkui.gallery
 ```
 
 For an iPhone or an iPad use `iphoneos`, and `-G Xcode`, that signs the program with your
