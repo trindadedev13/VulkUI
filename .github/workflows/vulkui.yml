@@ -5,6 +5,7 @@ on:
     paths: # what is compiled or tested; not docs/web/, the README nor the licenses
       - core/**
       - md3/**
+      - glass/**
       - shaders/**
       - icons/**
       - third_party/**
@@ -97,10 +98,10 @@ jobs:
             -DGALLERY_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
           cmake --build build-gallery --config Release
 
-      - name: Build it without Material 3
+      - name: Build it without any widget
         shell: bash
         run: |
-          cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release -DVULKUI_MD3=OFF
+          cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release -DVULKUI_MD3=OFF -DVULKUI_GLASS=OFF
           cmake --build build-core --config Release --parallel
 
       - uses: actions/upload-artifact@v7
@@ -415,7 +416,7 @@ jobs:
       - name: Build the examples
         run: |
           mkdir apks
-          for folder in examples/gallery examples/floating docs; do
+          for folder in examples/gallery examples/glass examples/floating docs; do
             name=$(basename $folder)
             cd "$GITHUB_WORKSPACE/$folder"
             # only an example: a new key each time, so uninstall the old one first
