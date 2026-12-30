@@ -10,10 +10,10 @@
 #include "../app_internal.h"
 
 /* What is in the EditText. In C strings, cursor counts bytes. */
-typedef struct VulkUITyped {
+typedef struct VulkUIFieldText {
         char text[VULKUI_TEXT_MAX];
         size_t cursor;
-} VulkUITyped;
+} VulkUIFieldText;
 
 /* Android calls activity.c on the main thread. It only records what was asked,
  * with the lock held; the thread of the program (loop.c) does the work. The
@@ -34,19 +34,20 @@ typedef struct VulkUIAndroid {
         bool quit, config_changed, resized, stopped;
         /* for the main thread: see keyboard.c */
         bool want_back, want_keyboard;
-        VulkUITyped want;
+        VulkUIFieldText want;
         VulkUIInput want_input;
         size_t want_max;
         uint32_t want_revision;
         /* from it */
         bool typed_changed, keyboard_closed;
-        VulkUITyped typed;
+        VulkUIFieldText typed;
         float keyboard_height;
 
         /* program thread only */
         bool dark, told_stop;
         float inset_bottom;
-        int32_t finger; /* the one that counts */
+        int32_t finger; /* the one that counts; -1: none */
+        float fingers_x, fingers_y, fingers_apart; /* 0: there are not two */
 
         /* main thread only */
         int timer; /* wakes up keyboard.c */
@@ -54,7 +55,7 @@ typedef struct VulkUIAndroid {
         bool typing, was_visible, keyboard_asked;
         VulkUIInput input;
         uint32_t revision;
-        VulkUITyped last;
+        VulkUIFieldText last;
         int waited;
 } VulkUIAndroid;
 

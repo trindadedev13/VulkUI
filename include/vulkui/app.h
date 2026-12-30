@@ -36,7 +36,7 @@ typedef struct VulkUIAppConfig {
         /* contents of a .ttf file; NULL: a font of the system */
         const void *font;
         size_t font_size;
-        VulkUIFile medium, bold, icons; /* see VulkUIConfig */
+        VulkUIFile medium, bold, icons, mono, mono_italic; /* VulkUIConfig */
         float text_sizes[VULKUI_FONT_COUNT]; /* the same */
 } VulkUIAppConfig;
 
@@ -61,7 +61,17 @@ bool vulkui_is_leaving(const VulkUIApp *);
 /* true in one frame when the language or something like that changed */
 bool vulkui_settings_changed(const VulkUIApp *);
 
+/* A file or a folder that was dropped on the window, only in the frame when it
+ * happened; or NULL. */
+const char *vulkui_dropped(const VulkUIApp *);
+
 /* ---- */
+
+/* What came after the name of the program in the command line; UTF-8. None in
+ * Android. */
+const char *const *vulkui_arguments(VulkUIApp *, int *count);
+/* of the window; Android does not show it */
+void vulkui_set_title(VulkUIApp *, const char *);
 
 /* the next vulkui_next_frame() returns false, or true once more to save */
 void vulkui_quit(VulkUIApp *);

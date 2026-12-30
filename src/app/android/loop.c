@@ -157,6 +157,19 @@ void vulkui_os_back(VulkUIApp *app)
         pthread_mutex_unlock(&a->lock);
 }
 
+void vulkui_set_title(VulkUIApp *app, const char *title)
+{
+        (void)app;
+        (void)title;
+}
+
+const char *const *vulkui_arguments(VulkUIApp *app, int *count)
+{
+        (void)app;
+        *count = 0;
+        return NULL;
+}
+
 void vulkui_quit(VulkUIApp *app)
 {
         app->quit = true;

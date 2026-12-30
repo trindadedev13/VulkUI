@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(vulkui VERSION 0.3.0 LANGUAGES C)
+project(vulkui VERSION 0.4.0 LANGUAGES C)
 
 # With add_subdirectory(), link one of these:
 #   vulkui::app     the library, and what opens a window in each system
@@ -86,6 +86,7 @@ add_library(vulkui STATIC
   src/state.c
   src/text.c
   src/theme.c
+  src/typing.c
   src/widgets.c)
 add_library(vulkui::vulkui ALIAS vulkui)
 vulkui_library(vulkui)
@@ -104,8 +105,10 @@ if(VULKUI_APP)
     add_library(vulkui_app STATIC
       src/app/app.c
       src/app/android/activity.c
+      src/app/android/clipboard.c
       src/app/android/events.c
       src/app/android/font.c
+      src/app/android/jni.c
       src/app/android/keyboard.c
       src/app/android/loop.c)
     target_link_libraries(vulkui_app PUBLIC android log)
@@ -118,6 +121,9 @@ if(VULKUI_APP)
       src/app/desktop/desktop.c
       src/app/desktop/font.c)
     target_link_libraries(vulkui_app PUBLIC glfw)
+    if(WIN32)
+      target_link_libraries(vulkui_app PUBLIC shell32)
+    endif()
   endif()
   add_library(vulkui::app ALIAS vulkui_app)
   vulkui_library(vulkui_app)

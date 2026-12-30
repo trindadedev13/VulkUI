@@ -595,6 +595,130 @@ static void test_text(void)
               "and one that is");
 }
 
+/* ---- a widget with its own text ---- */
+
+#define ID_NOTE 900
+
+static char note[256] = "one\ntwo";
+static size_t note_at = 7;
+static VulkUITyped note_typed;
+static bool note_used, note_save;
+static float note_zoom = 1;
+
+static void draw_note(VulkUI *u)
+{
+        VulkUIRect r = { 100, 400, 800, 400 };
+
+        note_used = false;
+        note_save = vulkui_shortcut(u, 'S', VULKUI_CTRL);
+        note_zoom *= vulkui_zoomed(u, r);
+        vulkui_mono_text(u, r.x, r.y, 40 * note_zoom, vulkui_rgb(0xFFFFFF),
+                         note, strlen(note), VULKUI_MONO_ITALIC);
+        if (vulkui_clicked(u, ID_NOTE, r))
+                vulkui_focus(u, ID_NOTE);
+        if (!vulkui_typing(u, ID_NOTE, VULKUI_INPUT_SOURCE))
+                return;
+        if (vulkui_typed(u, ID_NOTE, &note_typed)) {
+                const VulkUITyped *t = &note_typed;
+                char rest[256];
+
+                note_used = true;
+                strcpy(rest, note + note_at + t->after);
+                note_at -= t->before;
+                snprintf(note + note_at, sizeof note - note_at, "%s%s", t->text,
+                         rest);
+                note_at += strlen(t->text);
+                note_at = (size_t)((int)note_at + t->move);
+        }
+        vulkui_typing_near(u, ID_NOTE, note, strlen(note), note_at);
+}
+
+static uint32_t note_revision(void)
+{
+        VulkUIEditing e = { 0 };
+
+        run(NULL);
+        return vulkui_editing(ui, &e) && e.own_text ? e.revision : 0;
+}
+
+static void test_own_text(void)
+{
+        VulkUIEditing e;
+        uint32_t before;
+
+        program = draw_note;
+        settle();
+        vulkui_edit_insert(ui, "x");
+        run(NULL);
+        check(!note_used, "nobody is typing");
+        tap(200, 500);
+        run(NULL);
+        check(vulkui_editing(ui, &e) && e.cursor == 7 &&
+                      strcmp(e.text, note) == 0 &&
+                      e.kind == VULKUI_INPUT_SOURCE,
+              "the keyboard sees what is near the cursor");
+        before = note_revision();
+        vulkui_edit_set(ui, "one\ntwo!", 8);
+        run(NULL);
+        check(note_used && strcmp(note, "one\ntwo!") == 0 && note_at == 8,
+              "what the keyboard adds");
+        vulkui_edit_set(ui, "onetwo!", 3);
+        run(NULL);
+        check(strcmp(note, "onetwo!") == 0 && note_at == 3,
+              "what it takes away");
+        vulkui_edit_set(ui, "onetwo!", 5);
+        run(NULL);
+        check(note_used && note_typed.move == 2 && note_at == 5,
+              "it moves the cursor");
+        vulkui_edit_set(ui, "on\xc3\xa9two!", 4);
+        run(NULL);
+        check(strcmp(note, "on\xc3\xa9two!") == 0 && note_at == 4,
+              "a letter becomes another");
+        vulkui_edit_set(ui, "on\xc3\xa8two!", 4);
+        run(NULL);
+        check(note_typed.before == 2 &&
+                      strcmp(note_typed.text, "\xc3\xa8") == 0,
+              "characters are not cut");
+        check(note_revision() == before, "and it is not disturbed");
+        strcpy(note, "new");
+        note_at = 1;
+        check(note_revision() != before, "until the program changes the text");
+
+        vulkui_key(ui, VULKUI_KEY_TAB, VULKUI_SHIFT);
+        run(NULL);
+        check(note_used && note_typed.key == VULKUI_KEY_TAB &&
+                      note_typed.mods == VULKUI_SHIFT,
+              "keys");
+        vulkui_key(ui, 'S', VULKUI_CTRL);
+        run(NULL);
+        check(note_save && !note_used, "a shortcut is used only once");
+        vulkui_key(ui, 'S', VULKUI_CTRL | VULKUI_SHIFT);
+        run(NULL);
+        check(!note_save && note_used, "another one is not the same");
+
+        vulkui_copy(ui, "\xc3\xa7 copied");
+        check(strcmp(vulkui_paste(ui), "\xc3\xa7 copied") == 0, "copies");
+        run(&(VulkUITouch){ .x = 200, .y = 500, .zoom = 1.5f });
+        run(&(VulkUITouch){ .x = 5, .y = 500, .zoom = 1.5f });
+        run(NULL);
+        check(note_zoom == 1.5f, "zoom, only where the fingers are");
+        check(vulkui_mono_cell(ui, 100) > vulkui_mono_cell(ui, 50) &&
+                      vulkui_mono_cell(ui, 33.3f) ==
+                              floorf(vulkui_mono_cell(ui, 33.3f)),
+              "cells of whole pixels");
+        tap(200, 500);
+        tap(200, 500);
+        check(vulkui_clicks(ui) >= 2, "two taps");
+        frame.time += 1;
+        tap(200, 500);
+        check(vulkui_clicks(ui) == 1, "one tap, much later");
+        tap(500, 1500);
+        check(vulkui_editing(ui, &e), "a tap outside does not close it");
+        program = draw_gallery;
+        run(NULL);
+        check(!vulkui_editing(ui, &e), "it is closed when it is not there");
+}
+
 static void test_colors(void)
 {
         float h, s, v;
@@ -668,6 +792,7 @@ int main(int argc, char **argv)
         test_around();
         test_drawing();
         test_text();
+        test_own_text();
         test_colors();
         test_life_cycle(font, config.font_size);
         vulkui_destroy(ui);

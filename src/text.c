@@ -47,6 +47,8 @@ enum {
         FACE_BOLD,
         FACE_ICONS,
         FACE_MORE_ICONS, /* of the program */
+        FACE_MONO,
+        FACE_MONO_ITALIC, /* 7 at most: see get_glyph() */
         FACE_COUNT
 };
 
@@ -109,6 +111,10 @@ bool vulkui_text_create(VulkUI *ui, const VulkUIConfig *config)
                 vulkui_face_open(vulkui_icons_ttf, sizeof vulkui_icons_ttf);
         t->faces[FACE_MORE_ICONS] =
                 vulkui_face_open(config->icons.data, config->icons.size);
+        t->faces[FACE_MONO] =
+                vulkui_face_open(config->mono.data, config->mono.size);
+        t->faces[FACE_MONO_ITALIC] = vulkui_face_open(config->mono_italic.data,
+                                                      config->mono_italic.size);
         vulkui_face_metrics(t->faces[FACE_REGULAR], &t->ascent, &t->descent);
         t->unknown = vulkui_face_glyph(t->faces[FACE_REGULAR], '?');
 
@@ -570,6 +576,69 @@ void vulkui_text_n(VulkUI *ui, VulkUIFont f, float x, float y,
         }
         remember(ui, s, n, vertex, glyphs);
 }
+
+/* ---- text in a grid ---- */
+
+static int mono_face(const VulkUITextState *t, unsigned style)
+{
+        if ((style & VULKUI_MONO_ITALIC) && t->faces[FACE_MONO_ITALIC])
+                return FACE_MONO_ITALIC;
+        return t->faces[FACE_MONO] ? FACE_MONO : FACE_REGULAR;
+}
+
+float vulkui_mono_cell(const VulkUI *ui, float size)
+{
+        const VulkUIFace *f = ui->text->faces[mono_face(ui->text, 0)];
+        float w = vulkui_face_advance(f, vulkui_face_glyph(f, '0'), 0) * size;
+
+        return fmaxf(floorf(w + 0.5f), 1);
+}
+
+void vulkui_mono_metrics(const VulkUI *ui, float size, float *ascent,
+                         float *descent)
+{
+        vulkui_face_metrics(ui->text->faces[mono_face(ui->text, 0)], ascent,
+                            descent);
+        *ascent *= size;
+        *descent *= size;
+}
+
+void vulkui_mono_text(VulkUI *ui, float x, float y, float size,
+                      VulkUIColor color, const char *s, size_t n,
+                      unsigned style)
+{
+        VulkUITextState *t = ui->text;
+        const Pen mono = { .face = mono_face(t, style),
+                           .bold = style & VULKUI_MONO_BOLD ? FAKE_BOLD : 0,
+                           .size = size };
+        const float cell = vulkui_mono_cell(ui, size);
+        const char *at = s, *end = s + n;
+        size_t vertex = ui->out->vertex_count, glyphs = 0;
+
+        if (color >> 24 == 0)
+                return;
+        x = floorf(x + 0.5f);
+        y = floorf(y + 0.5f);
+        for (; at < end; x += cell) {
+                uint32_t c = next_char(&at);
+                Pen pen = mono;
+                float space = 0;
+                int g;
+
+                if (c == ' ')
+                        continue;
+                if (c >= 32 && !vulkui_face_glyph(t->faces[pen.face], c) &&
+                    vulkui_face_glyph(t->faces[FACE_REGULAR], c))
+                        pen.face = FACE_REGULAR;
+                g = glyph_of(t, &pen, c);
+                if (pen.face == FACE_REGULAR) /* in the middle of the cell */
+                        space = cell - advance_of(t, &pen, g) * size;
+                glyphs += draw_glyph(ui, &pen, g, x + space / 2, y, color);
+        }
+        remember(ui, s, n, vertex, glyphs);
+}
+
+/* ---- */
 
 float vulkui_text_size(const VulkUI *ui, VulkUIFont f)
 {

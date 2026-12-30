@@ -246,7 +246,7 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 - No screen reader support.
 - On computers the theme starts light: GLFW does not tell which one the system uses.
 - No iOS.
-- Version 0.3: the API may still change.
+- Version 0.4: the API may still change.
 
 ## Building the example
 

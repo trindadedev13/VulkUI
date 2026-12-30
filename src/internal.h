@@ -154,6 +154,10 @@ typedef struct VulkUIEdit {
         bool seen, taken; /* in this frame */
         bool reveal; /* has to be scrolled into sight */
         bool lines; /* Enter starts another line */
+        bool own_text; /* text is only what is near the cursor of a widget */
+        bool typed; /* there is something for vulkui_typed() */
+        VulkUITyped news;
+        char *news_text; /* allocated */
         int up; /* lines that the cursor still has to go up; or down */
         uint32_t revision;
 } VulkUIEdit;
@@ -251,6 +255,7 @@ struct VulkUI {
         VulkUIRect pressed_rect;
         VulkUIID under; /* the list that scrolls where the finger went down */
         double press_time;
+        int clicks;
         float held_time; /* seconds */
         float press_x, press_y, last_x, last_y;
         struct {
@@ -268,6 +273,12 @@ struct VulkUI {
         VulkUIMotion *motions;
         size_t motion_count, motion_cap, motion_hint;
         bool still; /* no animations */
+
+        int key; /* pressed for this frame, or -1 */
+        unsigned key_mods;
+        VulkUIPointer pointer;
+        VulkUIClipboard clipboard;
+        char *copied; /* or pasted */
 
         VulkUIEdit edit;
         VulkUITextState *text;
@@ -347,7 +358,6 @@ void vulkui_input_end(VulkUI *);
 void vulkui_input_mute(VulkUI *, bool);
 void vulkui_input_scroll(VulkUI *, VulkUIMemory *, VulkUIRect area, VulkUIAxis,
                          float limit);
-bool vulkui_touches(const VulkUI *, VulkUIRect);
 /* pixels per second */
 void vulkui_finger_speed(const VulkUI *, float *x, float *y);
 
@@ -417,6 +427,12 @@ typedef struct VulkUIEditor {
  * top, if it has many lines. */
 bool vulkui_editor(VulkUI *, VulkUIID, VulkUIRect, char *text, size_t size,
                    const VulkUIEditor *);
+
+/* ---- typing.c ---- */
+
+/* vulkui_edit_set() and vulkui_edit_insert() when the text is not ours */
+void vulkui_typing_set(VulkUI *, const char *text, size_t cursor);
+void vulkui_typing_insert(VulkUI *, const char *text);
 
 /* ---- text.c ---- */
 

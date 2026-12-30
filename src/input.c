@@ -11,6 +11,7 @@
  * be a finger that scrolls. */
 #define TAP_DELAY 0.1f
 #define SPEED_TIME 0.1 /* seconds; the speed is the one of the last ones */
+#define CLICKS_TIME 0.4 /* seconds between the ones that count together */
 
 /* never inside of anything */
 static const VulkUITouch no_touch = { .x = -1e9f, .y = -1e9f };
@@ -61,13 +62,26 @@ void vulkui_finger_speed(const VulkUI *ui, float *x, float *y)
 
 /* ---- frames ---- */
 
+static void count_click(VulkUI *ui)
+{
+        float x = fabsf(ui->real.x - ui->press_x);
+        float y = fabsf(ui->real.y - ui->press_y);
+
+        if (ui->clicks > 0 && x + y < vulkui_dp(ui, SLOP) &&
+            ui->frame.time - ui->press_time < CLICKS_TIME)
+                ++ui->clicks;
+        else
+                ui->clicks = 1;
+}
+
 void vulkui_input_begin(VulkUI *ui, const VulkUITouch *t)
 {
         /* nothing new: the finger, or the mouse, is where it was */
         ui->real = t ? *t : ui->touch;
         if (!t) {
                 ui->real.pressed = ui->real.released = false;
-                ui->real.scroll = ui->real.scroll_x = 0;
+                ui->real.scroll = ui->real.scroll_x = ui->real.zoom = 0;
+                ui->real.right = false;
         }
         if (ui->real.cancelled) {
                 ui->held = 0;
@@ -79,6 +93,7 @@ void vulkui_input_begin(VulkUI *ui, const VulkUITouch *t)
                 ui->held_is_slider = ui->panning = false;
                 ui->in_list = ui->waiting = false;
                 ui->held_time = 0;
+                count_click(ui);
                 ui->press_time = ui->frame.time;
                 ui->under = 0;
                 ui->press_x = ui->last_x = ui->real.x;
@@ -132,6 +147,8 @@ void vulkui_input_end(VulkUI *ui)
                 ui->last_y = ui->real.y;
         }
         ui->touch = ui->real.down || ui->real.hover ? ui->real : no_touch;
+        ui->touch.zoom = 0;
+        ui->touch.right = false;
         /* another frame shows what is under the mouse */
         if (ui->hover_next != ui->hovered)
                 vulkui_animate(ui);
@@ -154,6 +171,41 @@ bool vulkui_touches(const VulkUI *ui, VulkUIRect r)
 {
         return inside(r, ui->touch.x, ui->touch.y) &&
                inside(vulkui_clip(ui), ui->touch.x, ui->touch.y);
+}
+
+const VulkUITouch *vulkui_touch(const VulkUI *ui)
+{
+        return &ui->touch;
+}
+
+int vulkui_clicks(const VulkUI *ui)
+{
+        return ui->clicks;
+}
+
+bool vulkui_right_clicked(VulkUI *ui, VulkUIRect r)
+{
+        if (!ui->touch.right || !vulkui_touches(ui, r))
+                return false;
+        ui->touch.right = false; /* what is behind does not get it */
+        return true;
+}
+
+float vulkui_zoomed(VulkUI *ui, VulkUIRect r)
+{
+        float zoom = ui->touch.zoom;
+
+        return zoom > 0 && vulkui_touches(ui, r) ? zoom : 1;
+}
+
+void vulkui_set_pointer(VulkUI *ui, VulkUIPointer p)
+{
+        ui->pointer = p;
+}
+
+VulkUIPointer vulkui_pointer(const VulkUI *ui)
+{
+        return ui->pointer;
 }
 
 static int level(const VulkUI *ui)

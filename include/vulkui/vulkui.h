@@ -36,7 +36,7 @@ extern "C" {
 #endif
 
 #define VULKUI_VERSION_MAJOR 0
-#define VULKUI_VERSION_MINOR 3
+#define VULKUI_VERSION_MINOR 4
 
 typedef struct VulkUI VulkUI;
 
@@ -102,6 +102,9 @@ typedef struct VulkUIConfig {
         /* Optional: a font with other icons. Its code points can be used
          * wherever there is a VulkUIIcon. */
         VulkUIFile icons;
+        /* Optional: a font with all the letters of the same width, for
+         * vulkui_mono_text(), and the slanted one. */
+        VulkUIFile mono, mono_italic;
 } VulkUIConfig;
 
 /* NULL if the font is not usable or there is no memory. */
@@ -125,6 +128,12 @@ typedef struct VulkUITouch {
         float scroll; /* pixels, from a mouse wheel; the finger is up */
         float scroll_x; /* the same, sideways */
         bool hover; /* a mouse is over x and y, without pressing */
+        bool mouse; /* it is not a finger */
+        bool right; /* the other button of the mouse was pressed */
+        /* How many times larger two fingers, or the wheel with Ctrl, ask for;
+         * 0 is the same as 1. The finger is up. */
+        float zoom;
+        unsigned mods; /* the keys held: VulkUIMods */
 } VulkUITouch;
 
 typedef struct VulkUIFrame {
@@ -425,7 +434,8 @@ bool vulkui_color_picker(VulkUI *, VulkUIID first, VulkUIRect,
 /* which keyboard to ask for */
 typedef enum VulkUIInput {
         VULKUI_INPUT_TEXT,
-        VULKUI_INPUT_CODE /* no suggestions nor corrections */
+        VULKUI_INPUT_CODE, /* no suggestions nor corrections */
+        VULKUI_INPUT_SOURCE /* the same, with lines and small letters */
 } VulkUIInput;
 
 /* All of it is optional. */
@@ -590,7 +600,39 @@ void vulkui_draw_circle_part(VulkUI *, float x, float y, float radius,
 void vulkui_draw_shades(VulkUI *, VulkUIRect, float radius, float hue);
 void vulkui_draw_hues(VulkUI *, VulkUIRect, float radius);
 
+/* ---- text in a grid ---- */
+
+/* For code: all the letters take the same space, a cell, and the size may be any
+ * number of pixels, to follow a zoom. */
+typedef enum VulkUIMono {
+        VULKUI_MONO_NORMAL = 0,
+        VULKUI_MONO_ITALIC = 1,
+        VULKUI_MONO_BOLD = 2
+} VulkUIMono;
+
+/* the width of a cell, in whole pixels */
+float vulkui_mono_cell(const VulkUI *, float size);
+/* how far the letters go over and under the baseline */
+void vulkui_mono_metrics(const VulkUI *, float size, float *ascent,
+                         float *descent);
+/* y is the baseline; n in bytes; style is made of VulkUIMono */
+void vulkui_mono_text(VulkUI *, float x, float y, float size, VulkUIColor,
+                      const char *, size_t n, unsigned style);
+
 /* ---- to make new widgets ---- */
+
+/* What the finger or the mouse is doing, for the widgets being drawn now. Far
+ * away from everything if there is nothing for them. */
+const VulkUITouch *vulkui_touch(const VulkUI *);
+/* it is over this rectangle, in a part of it that can be seen */
+bool vulkui_touches(const VulkUI *, VulkUIRect);
+/* 1, 2, 3...: how many times in a row the same place was pressed */
+int vulkui_clicks(const VulkUI *);
+/* the right button of a mouse was pressed over it */
+bool vulkui_right_clicked(VulkUI *, VulkUIRect);
+/* How many times larger the contents of the rectangle should be from now on: 1
+ * if nobody asked. The point that should not move is the one of the touch. */
+float vulkui_zoomed(VulkUI *, VulkUIRect);
 
 /* true when the finger is lifted over the widget it pressed */
 bool vulkui_clicked(VulkUI *, VulkUIID, VulkUIRect);
@@ -620,8 +662,89 @@ bool vulkui_panned(VulkUI *, VulkUIID, VulkUIRect, VulkUIAxis, float *delta,
 void vulkui_draw_state(VulkUI *, VulkUIID, VulkUIRect, float radius,
                        VulkUIColor);
 
+/* The shape of the mouse, for this frame. */
+typedef enum VulkUIPointer {
+        VULKUI_POINTER_ARROW,
+        VULKUI_POINTER_TEXT,
+        VULKUI_POINTER_HAND,
+        VULKUI_POINTER_SIDES /* something can be moved to the sides */
+} VulkUIPointer;
+
+void vulkui_set_pointer(VulkUI *, VulkUIPointer);
+
 /* An id for a part of a widget, made from the one of the widget. */
 VulkUIID vulkui_sub_id(VulkUIID, uint32_t part);
+
+/* ---- keys ---- */
+
+/* The ones with a letter, a digit or a sign are that character, in upper case:
+ * 'S', '1', '/'. */
+typedef enum VulkUIKey {
+        VULKUI_KEY_BACKSPACE,
+        VULKUI_KEY_DELETE,
+        VULKUI_KEY_LEFT,
+        VULKUI_KEY_RIGHT,
+        VULKUI_KEY_HOME,
+        VULKUI_KEY_END,
+        VULKUI_KEY_ENTER,
+        VULKUI_KEY_UP,
+        VULKUI_KEY_DOWN,
+        VULKUI_KEY_TAB,
+        VULKUI_KEY_ESCAPE,
+        VULKUI_KEY_PAGE_UP,
+        VULKUI_KEY_PAGE_DOWN,
+        VULKUI_KEY_F1 = 128 /* and so on, up to 12 */
+} VulkUIKey;
+
+typedef enum VulkUIMods {
+        VULKUI_SHIFT = 1,
+        VULKUI_CTRL = 2, /* the command key, in macOS */
+        VULKUI_ALT = 4
+} VulkUIMods;
+
+/* True if this key was pressed with exactly these mods, and nobody used it yet:
+ * from now on it is used. So a widget drawn later does not get it. */
+bool vulkui_shortcut(VulkUI *, int key, unsigned mods);
+
+/* The clipboard of the system. What vulkui_paste() returns is valid until the
+ * next call, and is never NULL. */
+const char *vulkui_paste(VulkUI *);
+void vulkui_copy(VulkUI *, const char *text);
+
+/* ---- to make a widget where one types ---- */
+
+/* For what keeps its own text, as an editor of code. In each frame: ask if it
+ * has the focus, do what vulkui_typed() says, and tell what is around the
+ * cursor.
+ *
+ *      if (vulkui_clicked(ui, ID_CODE, rect))
+ *              vulkui_focus(ui, ID_CODE);
+ *      if (vulkui_typing(ui, ID_CODE, VULKUI_INPUT_SOURCE)) {
+ *              if (vulkui_typed(ui, ID_CODE, &t))
+ *                      ...
+ *              vulkui_typing_near(ui, ID_CODE, line, length, cursor);
+ *      }
+ *
+ * Only vulkui_focus() and other fields take the focus from it, so buttons can be
+ * used while typing. */
+bool vulkui_typing(VulkUI *, VulkUIID, VulkUIInput);
+
+typedef struct VulkUITyped {
+        /* First remove these bytes from both sides of the cursor, then put the
+         * text there, and then move the cursor by this many characters. */
+        size_t before, after;
+        const char *text; /* never NULL */
+        int move;
+        int key; /* a VulkUIKey, or -1: one of these things at a time */
+        unsigned mods; /* held with the key */
+} VulkUITyped;
+
+/* true if something was typed since the last frame; only once */
+bool vulkui_typed(VulkUI *, VulkUIID, VulkUITyped *);
+/* What the keyboard of a phone can see and change: the text around the cursor,
+ * that is after some of its bytes. */
+void vulkui_typing_near(VulkUI *, VulkUIID, const char *text, size_t n,
+                        size_t cursor);
 
 /* ---- to connect a keyboard (app.h already does it) ---- */
 
@@ -634,27 +757,32 @@ typedef struct VulkUIEditing {
         /* changes when text or cursor were changed by something other than the
          * functions below */
         uint32_t revision;
+        bool own_text; /* a widget made with vulkui_typing() */
 } VulkUIEditing;
 
 /* After vulkui_end(): false if the keyboard should not be on the screen. */
 bool vulkui_editing(const VulkUI *, VulkUIEditing *);
 
-typedef enum VulkUIKey {
-        VULKUI_KEY_BACKSPACE,
-        VULKUI_KEY_DELETE,
-        VULKUI_KEY_LEFT,
-        VULKUI_KEY_RIGHT,
-        VULKUI_KEY_HOME,
-        VULKUI_KEY_END,
-        VULKUI_KEY_ENTER,
-        VULKUI_KEY_UP,
-        VULKUI_KEY_DOWN
-} VulkUIKey;
-
 /* What was typed. Call before vulkui_begin(), and run a frame after each one. */
 void vulkui_edit_set(VulkUI *, const char *text, size_t cursor); /* all of it */
 void vulkui_edit_insert(VulkUI *, const char *text); /* at the cursor */
 void vulkui_edit_key(VulkUI *, VulkUIKey);
+/* Any key, also the ones for vulkui_shortcut(). Not for the ones that write
+ * something, unless Ctrl or Alt are held: those are vulkui_edit_insert(). */
+void vulkui_key(VulkUI *, int key, unsigned mods);
+
+/* Without this, vulkui_copy() only works inside of the program. get returns a
+ * text to be freed with free(), or NULL. */
+typedef struct VulkUIClipboard {
+        char *(*get)(void *arg);
+        void (*set)(void *arg, const char *text);
+        void *arg;
+} VulkUIClipboard;
+
+void vulkui_connect_clipboard(VulkUI *, const VulkUIClipboard *);
+
+/* after vulkui_end(): the shape that the mouse should have */
+VulkUIPointer vulkui_pointer(const VulkUI *);
 
 /* After vulkui_end(): the back button was pressed and there was nothing to
  * close. */
