@@ -80,6 +80,7 @@ add_library(vulkui STATIC
   src/m3/toolbar.c
   src/m3/tooltip.c
   src/modal.c
+  src/pager.c
   src/path.c
   src/shapes.c
   src/spring.c

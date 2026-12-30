@@ -67,7 +67,7 @@ m3_checkbox(ui, ID_WIFI, r, &only_wifi, NULL);
 | Selection | checkboxes, radio buttons, switches, chips, sliders (with steps, centered, vertical, for a range) |
 | Text | filled and outlined fields, with icons, prefix, counter, password, many lines; a select, a search bar |
 | Date and time | calendar, range of dates, clock, typing either of them |
-| Containers | cards, lists, carousels, dialogs, sheets, menus, tooltips, snackbars |
+| Containers | cards, lists, carousels, pages that a finger changes, dialogs, sheets, menus, tooltips, snackbars |
 | Navigation | app bars that shrink or hide with the list, bottom bars, navigation bar, rail and drawer, tabs |
 | Progress | lines and circles, wavy or not, the loading shape, pull to refresh |
 | Others | badges, dividers, swipe to dismiss, the 35 shapes and how one becomes another |
@@ -287,7 +287,7 @@ the screen with `vulkui_find_text()`.
 | `src/draw.c`, `path.c`, `shapes.c`, `layer.c` | rectangles, lines, the shapes of Material and what goes over the rest |
 | `src/font.c`, `text.c`, `image.c` | glyphs, text and images |
 | `src/color.c`, `hct.c`, `theme.c` | colors and themes |
-| `src/input.c`, `layout.c`, `modal.c`, `edit.c` | touch, scrolling, cards, sheets, dialogs and typing |
+| `src/input.c`, `layout.c`, `pager.c`, `modal.c`, `edit.c` | touch, scrolling, cards, sheets, dialogs and typing |
 | `src/m3/` | the components of Material 3 |
 | `src/widgets.c`, `color_picker.c` | the simple widgets |
 | `src/spring.c` | animations |

@@ -389,6 +389,41 @@ static void test_inputs(void)
               "a new time");
 }
 
+static void test_pager(void)
+{
+        float x, y;
+
+        reveal(PAGE_CONTENT, "Swipe to see the reviews");
+        check(vulkui_find_text(ui, "Swipe to see the reviews", &x, &y) &&
+                      !vulkui_find_text(ui, "This is the last page", &x, &y),
+              "a tab changes the page, and only that one is drawn");
+        vulkui_find_text(ui, "Swipe to see the reviews", &x, &y);
+        drag(x, y, -300, 0, 40);
+        check(gallery.tabs == 1, "a short and slow swipe stays in the page");
+        drag(x, y, -200, 0, 4);
+        check(gallery.tabs == 2, "a fast one goes to the next");
+        drag(x, y, -900, 0, 8);
+        check(gallery.tabs == 2, "there is nothing after the last one");
+        drag(x, y, 700, 0, 40);
+        check(gallery.tabs == 1, "a long one goes back");
+        touch(x, y, true, false);
+        touch(x - 60, y, false, false);
+        touch(x - 540, y, false, false);
+        picture("pager");
+        check(vulkui_find_text(ui, "This is the last page", &x, &y),
+              "two pages are seen while a finger moves them");
+        touch(x, y, false, true);
+        settle();
+        gallery.tabs = 0;
+        check(shows("Swipe to see the details"), "the program changes it too");
+        gallery.tabs = 1;
+        settle();
+        reveal(PAGE_CONTENT, "Swipe to see the reviews");
+        vulkui_find_text(ui, "Swipe to see the reviews", &x, &y);
+        drag(x, y, 0, -400, 8);
+        check(gallery.tabs == 1, "up and down it is the list that moves");
+}
+
 static void test_content(void)
 {
         float x, y;
@@ -397,6 +432,7 @@ static void test_content(void)
         picture("content");
         tap_text("Trips");
         check(gallery.tabs == 1, "tabs");
+        test_pager();
         reveal(PAGE_CONTENT, "Swipe me");
         check(vulkui_find_text(ui, "Swipe me", &x, &y), "item of a list");
         drag(x, y, 60, 0, 40);

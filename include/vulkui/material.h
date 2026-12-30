@@ -408,6 +408,8 @@ typedef struct M3Tabs {
         bool secondary; /* the line is as wide as the tab */
         bool scrolls; /* each one as wide as it needs */
         bool sideways; /* the icons next to the labels */
+        const float *position; /* the line is here, between two tabs: the one of
+                                * vulkui_pager_position() */
 } M3Tabs;
 
 /* returns the one that was clicked, or -1 */

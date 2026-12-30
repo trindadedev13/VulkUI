@@ -298,6 +298,36 @@ VulkUIRow vulkui_scroll_row_begin(VulkUI *, VulkUIID, VulkUIRect area,
                                   float gap);
 void vulkui_scroll_row_end(VulkUI *, VulkUIID, const VulkUIRow *);
 
+typedef struct VulkUIPages {
+        int i; /* which one to draw */
+        VulkUIRect area; /* here */
+
+        /* of the library: */
+        VulkUIID id;
+        VulkUIRect all;
+        int n, *current;
+        float offset;
+} VulkUIPages;
+
+/* Pages as wide as the area, side by side. A finger goes from one to the next,
+ * and changes *current when it is lifted; if the program changes it, the pages
+ * move there. Only the ones that are seen have to be drawn. Never leave the loop
+ * before its end:
+ *
+ *      VulkUIPages p = vulkui_pager(ui, ID_PAGES, area, 3, &page);
+ *
+ *      while (vulkui_next_page(ui, &p))
+ *              draw_page(ui, p.i, p.area);
+ *
+ * Each page may have a list. What a finger moves sideways in a page, such as a
+ * slider, does not move the pages. */
+VulkUIPages vulkui_pager(VulkUI *, VulkUIID, VulkUIRect area, int n,
+                         int *current);
+bool vulkui_next_page(VulkUI *, VulkUIPages *);
+/* Where it is, from 0 to n - 1: 0.5 is between the first two. For tabs, see
+ * M3Tabs. */
+float vulkui_pager_position(VulkUI *, VulkUIID);
+
 /* Until the matching pop, nothing is drawn or touched outside of the rectangle
  * (nor outside of the ones already pushed). */
 void vulkui_push_clip(VulkUI *, VulkUIRect);

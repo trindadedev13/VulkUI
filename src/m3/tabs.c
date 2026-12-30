@@ -95,6 +95,19 @@ static void follow(VulkUI *ui, VulkUIID id, VulkUIID list, int selected,
                 m->i[1] = 0;
 }
 
+/* the line of a tab */
+static VulkUIRect line_of(const VulkUI *ui, VulkUIRect tab, float content,
+                          const M3Tabs *o)
+{
+        VulkUIRect bar = tab;
+
+        if (!o->secondary) {
+                bar.w = fmaxf(content, vulkui_dp(ui, 24));
+                bar.x = tab.x + (tab.w - bar.w) / 2;
+        }
+        return bar;
+}
+
 int m3_tabs(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3Item *items, int n,
             int selected, const M3Tabs *o)
 {
@@ -102,8 +115,8 @@ int m3_tabs(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3Item *items, int n,
         VulkUIID list = vulkui_sub_id(id, 1);
         VulkUIColor active, line = t->outline_variant;
         VulkUIRow row = { 0 };
-        VulkUIRect bar = { 0 }, divider;
-        float thick, each, start = 0, radius = 0;
+        VulkUIRect bar = { 0 }, from = { 0 }, to = { 0 }, divider;
+        float thick, each, start = 0, radius = 0, position = 0;
         int i, clicked = -1;
 
         o = o ? o : &plain;
@@ -121,6 +134,8 @@ int m3_tabs(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3Item *items, int n,
                 row.used = vulkui_dp(ui, 52);
         }
         each = floorf(r.w / (float)(n > 0 ? n : 1));
+        if (o->position)
+                position = vulkui_clamp(*o->position, 0, (float)(n - 1));
         for (i = 0; i < n; ++i) {
                 VulkUIID item = m3_item(id, i);
                 float w = content_width(ui, &items[i], o), on;
@@ -159,17 +174,24 @@ int m3_tabs(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3Item *items, int n,
                                 at.x = x + w / 2 - size + vulkui_dp(ui, 6);
                         m3_badge(ui, at, items[i].badge);
                 }
-                if (i == selected) {
-                        bar = part;
-                        if (!o->secondary) {
-                                bar.w = fmaxf(w, vulkui_dp(ui, 24));
-                                bar.x = part.x + (part.w - bar.w) / 2;
-                        }
-                }
+                if (i == selected)
+                        bar = line_of(ui, part, w, o);
+                if (i == (int)position)
+                        from = to = line_of(ui, part, w, o);
+                else if (i == (int)position + 1)
+                        to = line_of(ui, part, w, o);
         }
         if (selected >= 0 && selected < n) {
                 /* relative to the start, not to move while it scrolls */
                 thick = vulkui_dp(ui, 3);
+                if (o->position) {
+                        float part = position - floorf(position);
+
+                        bar.x = vulkui_lerp(from.x, to.x, part);
+                        bar.w = vulkui_lerp(from.w, to.w, part);
+                        vulkui_spring_put(ui, id, PART_DRAG, bar.x - start, 0);
+                        vulkui_spring_put(ui, id, PART_W, bar.w, 0);
+                }
                 bar.x = vulkui_spring(ui, id, PART_DRAG, bar.x - start,
                                       VULKUI_SPRING);
                 bar.w = m3_size(ui, id, PART_W, bar.w, VULKUI_SPRING);
