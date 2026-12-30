@@ -267,6 +267,35 @@ void vulkui_draw_corners(VulkUI *ui, VulkUIRect r, const float radii[4],
         shape(ui, r, radii, color, MODE_SHAPE, NULL, 0);
 }
 
+void vulkui_draw_smooth(VulkUI *ui, VulkUIRect r, const float radii[4],
+                        VulkUIColor top, VulkUIColor bottom)
+{
+        /* measured in an iPhone: 1.2 radii long. With less space than that it
+         * goes back to a circle, the one of a round end. */
+        float more = 0.2f, sides[4][2] = { { radii[0] + radii[1], r.w },
+                                           { radii[2] + radii[3], r.w },
+                                           { radii[0] + radii[3], r.h },
+                                           { radii[1] + radii[2], r.h } };
+        VulkUIVertex v = {
+                .hw = r.w / 2, .hh = r.h / 2, .color = top, .mode = MODE_SHAPE
+        };
+        float uv[4] = { -v.hw - 1, -v.hh - 1, v.hw + 1, v.hh + 1 };
+        size_t first = ui->out->vertex_count;
+        int i;
+
+        if (r.w <= 0 || r.h <= 0)
+                return;
+        for (i = 0; i < 4; ++i)
+                if (sides[i][0] > 0)
+                        more = fminf(more, sides[i][1] / sides[i][0] - 1);
+        for (i = 0; i < 4; ++i)
+                v.radii[i] = fminf(radii[i] * (1 + more), fminf(r.w, r.h));
+        v.params[1] = more > 0 ? 2 + 2 * more : 0; /* the exponent */
+        quad(ui, vulkui_inset(r, -1), uv, v);
+        for (i = 2; first + (size_t)i < ui->out->vertex_count && i < 4; ++i)
+                ui->out->vertices[first + (size_t)i].color = bottom;
+}
+
 void vulkui_draw_outline(VulkUI *ui, VulkUIRect r, float radius, float border,
                          VulkUIColor color)
 {

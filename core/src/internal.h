@@ -9,7 +9,8 @@
 
 /* must match shaders/ui.frag and ui.wgsl */
 typedef enum VulkUIMode {
-        MODE_SHAPE, /* params: border, or 0 to fill it */
+        MODE_SHAPE, /* params: border, or 0 to fill it; the exponent of
+                       * smooth corners, or 0 */
         MODE_TEXT,
         MODE_SHADES,
         MODE_HUES,

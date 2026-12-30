@@ -44,6 +44,18 @@ float box(vec2 p, vec2 b, vec4 r)
         return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - k;
 }
 
+// the same with the corners of iOS, that are not circles
+float smooth_box(vec2 p, vec2 b, vec4 r, float n)
+{
+        vec2 side = p.x > 0.0 ? r.yz : r.xw;
+        float k = p.y > 0.0 ? side.y : side.x;
+        vec2 q = abs(p) - b + k;
+
+        if (min(q.x, q.y) <= 0.0)
+                return max(q.x, q.y) - k;
+        return pow(pow(q.x, n) + pow(q.y, n), 1.0 / n) - k;
+}
+
 // distance to the line of an arc with round ends
 float arc(vec2 p, float r, float start, float sweep)
 {
@@ -183,7 +195,8 @@ void main()
                 float t = clamp((box(uv, size, radii) + params.y) / (params.x + params.y), 0.0, 1.0);
                 a = max(exp(-4.0 * t * t) - 0.018, 0.0);
         } else {
-                float d = box(uv, size, radii);
+                float d = mode == SHAPE && params.y > 0.0 ?
+                                  smooth_box(uv, size, radii, params.y) : box(uv, size, radii);
 
                 a = clamp(0.5 - d, 0.0, 1.0);
                 if (mode == RIPPLE) {

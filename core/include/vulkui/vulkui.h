@@ -460,6 +460,10 @@ void vulkui_draw_rect(VulkUI *, VulkUIRect, float radius, VulkUIColor);
 /* a radius for each corner, from the top left one, clockwise */
 void vulkui_draw_corners(VulkUI *, VulkUIRect, const float radii[4],
                          VulkUIColor);
+/* With the corners of iOS: the curve begins before, and joins the sides without
+ * being noticed. The color goes from top to bottom. */
+void vulkui_draw_smooth(VulkUI *, VulkUIRect, const float radii[4],
+                        VulkUIColor top, VulkUIColor bottom);
 /* the shadow of something that is above the rest; elevation in pixels */
 void vulkui_draw_shadow(VulkUI *, VulkUIRect, float radius, float elevation);
 /* part of a circle, with round ends; angles in radians, clockwise, 0 to the

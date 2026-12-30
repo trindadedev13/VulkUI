@@ -8,9 +8,26 @@
 #define SIDE 16
 #define ICON 30
 
-static float radius_of(const VulkUI *ui, VulkUIRect group)
+/* a card, or a part of one that has other rows over or under it */
+static void draw_card(VulkUI *ui, VulkUIRect r, bool first, bool last,
+                      VulkUIColor c)
 {
-        return fminf(vulkui_dp(ui, RADIUS), group.h / 2);
+        float radius = vulkui_dp(ui, RADIUS);
+        float top = first ? radius : 0, bottom = last ? radius : 0;
+        float radii[4] = { top, top, bottom, bottom };
+
+        vulkui_draw_smooth(ui, r, radii, c, c);
+}
+
+/* the light also comes from above here */
+static void draw_square(VulkUI *ui, VulkUIRect r, VulkUIColor c)
+{
+        float radius = vulkui_dp(ui, 8);
+        float radii[4] = { radius, radius, radius, radius };
+
+        vulkui_draw_smooth(ui, r, radii,
+                           vulkui_blend(c, vulkui_rgb(0xFFFFFF), 0.07f),
+                           vulkui_blend(c, vulkui_rgb(0x000000), 0.05f));
 }
 
 VulkUIRect glass_group(VulkUI *ui, VulkUIColumn *c, const char *header,
@@ -28,7 +45,7 @@ VulkUIRect glass_group(VulkUI *ui, VulkUIColumn *c, const char *header,
                 c->y -= vulkui_dp(ui, 6);
         }
         r = vulkui_next(c, vulkui_dp(ui, ROW) * (float)rows);
-        vulkui_draw_rect(ui, r, radius_of(ui, r), t->group);
+        draw_card(ui, r, true, true, t->group);
         return r;
 }
 
@@ -43,17 +60,14 @@ bool glass_row(VulkUI *ui, VulkUIID id, VulkUIRect group, int i, int rows,
 
         held = vulkui_spring(ui, id, PART_PRESS, vulkui_is_held(ui, id) ? 1 : 0,
                              VULKUI_SPRING_FLAT);
-        if (held > 0.01f && !o->end) {
-                vulkui_push_round_clip(ui, group, radius_of(ui, group));
-                vulkui_draw_rect(ui, r, 0, vulkui_faded(t->fill, held));
-                vulkui_pop_clip(ui);
-        }
+        if (held > 0.01f && !o->end)
+                draw_card(ui, r, i == 0, i + 1 == rows,
+                          vulkui_faded(t->fill, held));
         in = (VulkUIRect){ r.x + side, r.y, r.w - 2 * side, r.h };
         if (o->icon) {
                 at = (VulkUIRect){ in.x, r.y + (h - icon) / 2, icon, icon };
                 if (o->icon_back)
-                        vulkui_draw_rect(ui, at, vulkui_dp(ui, 8),
-                                         o->icon_back);
+                        draw_square(ui, at, o->icon_back);
                 vulkui_icon_at(ui, o->icon | VULKUI_ICON_FILLED,
                                at.x + icon / 2, at.y + icon / 2,
                                vulkui_dp(ui, o->icon_back ? 20 : 24), 0,

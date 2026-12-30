@@ -70,6 +70,18 @@ fn box(p: vec2f, b: vec2f, r: vec4f) -> f32 {
         return min(max(q.x, q.y), 0.0) + length(max(q, vec2f(0.0))) - k;
 }
 
+// the same with the corners of iOS, that are not circles
+fn smooth_box(p: vec2f, b: vec2f, r: vec4f, n: f32) -> f32 {
+        let side = select(r.xw, r.yz, p.x > 0.0);
+        let k = select(side.x, side.y, p.y > 0.0);
+        let q = abs(p) - b + k;
+
+        if (min(q.x, q.y) <= 0.0) {
+                return max(q.x, q.y) - k;
+        }
+        return pow(pow(q.x, n) + pow(q.y, n), 1.0 / n) - k;
+}
+
 // distance to the line of an arc with round ends
 fn arc(p: vec2f, r: f32, start: f32, sweep: f32) -> f32 {
         let h = sweep * 0.5;
@@ -223,7 +235,10 @@ fn draw_glass(p: vec2f, tint: vec4f) -> vec4f {
                 let t = clamp((box(uv, size, radii) + params.y) / (params.x + params.y), 0.0, 1.0);
                 a = max(exp(-4.0 * t * t) - 0.018, 0.0);
         } else {
-                let d = box(uv, size, radii);
+                var d = box(uv, size, radii);
+                if (in.mode == SHAPE && params.y > 0.0) {
+                        d = smooth_box(uv, size, radii, params.y);
+                }
 
                 a = clamp(0.5 - d, 0.0, 1.0);
                 if (in.mode == RIPPLE) {
