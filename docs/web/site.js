@@ -17,6 +17,17 @@
     pre.tabIndex = 0; // it scrolls
   }
 
+  // the programs in the page of the web
+  for (const button of document.querySelectorAll(".run"))
+    button.onclick = () => {
+      const frame = document.createElement("iframe");
+      const stage = button.parentElement;
+      frame.src = stage.dataset.src;
+      frame.title = stage.dataset.title;
+      stage.replaceChildren(frame);
+      frame.focus();
+    };
+
   // on a phone the list of what is in the page starts closed
   const side = document.querySelector(".side");
   if (side && matchMedia("(max-width:860px)").matches) side.open = false;
