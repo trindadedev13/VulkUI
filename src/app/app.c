@@ -132,6 +132,10 @@ static VulkUI *create(VulkUIConfig *c)
 
         if (!c->font) {
                 c->font = font = vulkui_os_font(&c->font_size, path);
+                if (!c->font) { /* better than nothing */
+                        c->font = c->mono.data;
+                        c->font_size = c->mono.size;
+                }
                 if (!c->font)
                         return NULL;
                 if (!c->medium.data)
