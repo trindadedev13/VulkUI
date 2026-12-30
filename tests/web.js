@@ -129,20 +129,24 @@ async function docs() {
 
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await until("draws the docs", async () => (await look(page)).colors > 50);
-  await page.mouse.click(353, 710); // the last tab: Search
+  const at = () => page.evaluate(() => location.hash);
+  await page.mouse.click(300, 32); // the search, at the top
   await until("types in the search", () => page.evaluate(() => document.activeElement.value === ""));
   await page.keyboard.type("VULKUI_ICON_ALARM");
-  await until("copies what was found", async () => {
-    await page.mouse.click(200, 110);
+  await until("goes to what was found", async () => {
+    await page.mouse.click(200, 100);
+    return (await at()) === "#VULKUI_ICON_ALARM";
+  });
+  await until("copies the name of an icon", async () => {
+    await page.mouse.click(100, 470);
     return (await copied()) === "VULKUI_ICON_ALARM";
   });
-  const at = () => page.evaluate(() => location.hash);
-  await until("has an address", async () => (await at()) === "#search");
-  await page.evaluate(() => (location.hash = "m3_button"));
-  await until("that can be a name", async () => (await at()) === "#reference/material/buttons");
+  await page.evaluate(() => (location.hash = "examples/menu"));
+  await until("finds the closest address", async () => (await at()) === "#components/menu");
+  await page.mouse.click(40, 82); // Guide
+  await until("has an address", async () => (await at()) === "#guide");
   await page.goBack();
-  await page.goBack();
-  await until("and goes back", async () => (await at()) === "#search");
+  await until("and goes back", async () => (await at()) === "#components/menu");
   await browser.close();
   assert.deepStrictEqual(problems, []);
 }

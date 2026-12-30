@@ -17,10 +17,10 @@ EM_JS(char *, js_address, (void), {
         }
         return stringToNewUTF8(decodeURIComponent(location.hash.slice(1)));
 })
-EM_JS(void, js_show_address, (const char *address, bool first), {
+EM_JS(void, js_show_address, (const char *address, bool replace), {
         const to = "#" + UTF8ToString(address);
 
-        if (first)
+        if (replace)
                 history.replaceState(null, "", to);
         else
                 history.pushState(null, "", to);
@@ -40,9 +40,9 @@ void address_read(char *out, size_t size)
         free(s);
 }
 
-void address_show(const char *address, bool first)
+void address_show(const char *address, bool replace)
 {
-        js_show_address(address, first);
+        js_show_address(address, replace);
 }
 
 bool address_open(const char *url)
@@ -57,10 +57,10 @@ void address_read(char *out, size_t size)
         out[0] = '\0';
 }
 
-void address_show(const char *address, bool first)
+void address_show(const char *address, bool replace)
 {
         (void)address;
-        (void)first;
+        (void)replace;
 }
 
 bool address_open(const char *url)

@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 REPO = "https://github.com/trindadedev13/VulkUI"
 HEADERS = ["vulkui", "material", "app", "vulkan", "webgpu", "surface"]
 # parts of the README that are not for who only uses the library
-NOT_IN_GUIDE = {"Components", "Code"}
+NOT_IN_GUIDE = {"Components", "Code", "In a browser"}
 
 esc = html.escape
 names = {}  # each name of the library, and where it is explained

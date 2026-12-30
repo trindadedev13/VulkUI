@@ -76,7 +76,7 @@ static VulkUIFont font_of(VulkUIFont f, Look look)
 
 static bool is_bold(Look look)
 {
-        return look.mark == BOLD || look.mark == KEYWORD;
+        return look.mark == BOLD;
 }
 
 static float width_of(const VulkUI *ui, VulkUIFont f, const Piece *p)
@@ -95,29 +95,21 @@ static void draw_piece(VulkUI *ui, VulkUIID id, VulkUIFont f, VulkUIRect r,
         if (p->look.mark == COMMENT)
                 color = t->on_surface_variant;
         else if (p->look.mark == STRING)
+                color = t->secondary;
+        else if (p->look.mark == KEYWORD)
                 color = t->tertiary;
-        else if (p->look.mark == KEYWORD || p->look.link)
+        else if (p->look.link)
                 color = t->primary;
-        if (p->look.mark == CODE && p->text[0] == ' ')
-                vulkui_draw_rect(ui,
-                                 (VulkUIRect){ r.x, r.y + vulkui_dp(ui, 1), r.w,
-                                               r.h - vulkui_dp(ui, 2) },
-                                 0, t->surface_container_high);
-        else if (p->look.mark == CODE)
-                vulkui_draw_rect(ui,
-                                 (VulkUIRect){ r.x - vulkui_dp(ui, 2),
-                                               r.y + vulkui_dp(ui, 1),
-                                               r.w + vulkui_dp(ui, 4),
-                                               r.h - vulkui_dp(ui, 2) },
-                                 vulkui_dp(ui, 4), t->surface_container_high);
         vulkui_text(ui, font_of(f, p->look), r.x, baseline, color, p->text,
                     is_bold(p->look));
         if (!p->look.link)
                 return;
         if (vulkui_clicked(ui, id, r))
                 *link = p->look.link;
-        if (vulkui_is_hovered(ui, id) || vulkui_is_held(ui, id)) {
-                r.y = baseline + vulkui_dp(ui, 2);
+        /* the names in the code would be too many lines */
+        if ((f != VULKUI_CODE && p->look.mark != CODE) ||
+            vulkui_is_hovered(ui, id) || vulkui_is_held(ui, id)) {
+                r.y = baseline + vulkui_dp(ui, 3);
                 r.h = vulkui_dp(ui, 1);
                 vulkui_draw_rect(ui, r, 0, color);
         }
@@ -195,20 +187,33 @@ float rich_text(VulkUI *ui, VulkUIID id, VulkUIFont f, float x, float y,
         }
 }
 
+float rich_width(const VulkUI *ui, VulkUIFont f, const char *s)
+{
+        Look look = { PLAIN, 0 };
+        float w = 0;
+        Piece p;
+
+        for (;;) {
+                s = next_piece(s, &look, true, &p);
+                if (p.n == 0)
+                        return w;
+                w += width_of(ui, f, &p);
+        }
+}
+
 /* ---- code ----
  *
  * All the letters are as wide, so it is measured in columns. If there is room it
  * goes sideways; in a phone, the long lines continue under themselves. */
 
-#define PADDING 16 /* dp */
-#define BUTTON 40 /* dp */
+#define PADDING 18 /* dp */
+#define BUTTON 36 /* dp */
 
 typedef struct Code {
         VulkUIRect r; /* without the padding, and as if it was not moved */
         VulkUIID id; /* of the next link */
         float letter, line;
         int columns; /* 0: no limit */
-        int corner; /* the columns that the button covers, in the first lines */
         int row, column;
         int widest;
 } Code;
@@ -236,14 +241,9 @@ static Code code_start(const VulkUI *ui, VulkUIRect r)
         c.r = (VulkUIRect){ r.x + pad, r.y + pad, r.w - 2 * pad, 0 };
         if (r.w < vulkui_dp(ui, 480)) {
                 c.columns = (int)(c.r.w / c.letter);
-                c.corner = (int)(vulkui_dp(ui, BUTTON - 8) / c.letter) + 1;
+                c.r.y += vulkui_dp(ui, BUTTON); /* the button is over it */
         }
         return c;
-}
-
-static int columns_here(const Code *c)
-{
-        return c->columns - (c->row < 2 ? c->corner : 0);
 }
 
 /* until the next space */
@@ -305,14 +305,14 @@ static const char *code_line(VulkUI *ui, Code *c, const char *s, Look *look,
                 if (!*s || *s == '\n')
                         return s;
                 if (c->columns && new_word && *s != ' ' &&
-                    c->column + word_letters(s, *look) > columns_here(c))
+                    c->column + word_letters(s, *look) > c->columns)
                         code_continue(c, indent);
                 s = next_piece(s, look, !c->columns, &p);
                 new_word = p.text[0] == ' ';
                 /* a word that is too long is cut anywhere */
                 while (c->columns && !new_word &&
-                       c->column + letters(p.text) > columns_here(c)) {
-                        int fit = columns_here(c) - c->column;
+                       c->column + letters(p.text) > c->columns) {
+                        int fit = c->columns - c->column;
                         Piece first = p;
 
                         if (fit > 0) {
@@ -343,19 +343,23 @@ float rich_code_height(VulkUI *ui, float width, const char *s)
         int link;
 
         code_all(ui, &c, s, false, &link);
-        return (float)(c.row + 1) * c.line + 2 * vulkui_dp(ui, PADDING);
+        return c.r.y + (float)(c.row + 1) * c.line + vulkui_dp(ui, PADDING);
 }
 
 bool rich_code(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *s, int *link)
 {
         const VulkUITheme *t = vulkui_theme(ui);
-        float button = vulkui_dp(ui, BUTTON), radius = vulkui_dp(ui, 12);
+        float radius = vulkui_dp(ui, 16), space = vulkui_dp(ui, 8);
+        VulkUIID button = vulkui_sub_id(id, 0);
         Code c = code_start(ui, r);
-        bool copy;
+        VulkUIID all = vulkui_sub_id(id, 1);
+        bool copy = false, seen = c.columns > 0;
 
-        vulkui_draw_rect(ui, r, radius, t->surface_container);
+        vulkui_draw_rect(ui, r, radius, t->surface_container_low);
         vulkui_push_round_clip(ui, r, radius);
-        c.id = vulkui_sub_id(id, 1);
+        vulkui_clicked(ui, all, r); /* only to know where the mouse is */
+        seen |= vulkui_is_hovered(ui, all) || vulkui_is_hovered(ui, button);
+        c.id = id + 1;
         if (c.columns) {
                 code_all(ui, &c, s, true, link);
         } else {
@@ -368,13 +372,20 @@ bool rich_code(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *s, int *link)
                 vulkui_next_in_row(&row, all > r.w ? all : r.w);
                 vulkui_scroll_row_end(ui, id, &row);
         }
-        r.x += r.w - button - vulkui_dp(ui, 4);
-        r.y += vulkui_dp(ui, 4);
-        r.w = r.h = button;
-        /* the code may go under it */
-        vulkui_draw_rect(ui, r, button / 2, t->surface_container);
-        copy = m3_icon_button(ui, vulkui_sub_id(id, 0), r,
-                              VULKUI_ICON_CONTENT_COPY, NULL);
+        /* with a mouse, only while it is over the code */
+        if (seen) {
+                float w = vulkui_text_width(ui, FONT_SIDE, "Copy") +
+                          2 * vulkui_dp(ui, 14);
+
+                r = (VulkUIRect){ r.x + r.w - w - space, r.y + space, w,
+                                  vulkui_dp(ui, BUTTON) };
+                vulkui_draw_rect(ui, r, r.h / 2, t->secondary_container);
+                vulkui_draw_state(ui, button, r, r.h / 2,
+                                  t->on_secondary_container);
+                vulkui_text_center(ui, FONT_SIDE, r, t->on_secondary_container,
+                                   "Copy", false);
+                copy = vulkui_clicked(ui, button, r);
+        }
         vulkui_pop_clip(ui);
         return copy;
 }
