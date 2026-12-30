@@ -6,7 +6,8 @@ browser. The same program runs on Android, Linux, Windows, macOS and the web.
 **[Try the gallery in your browser](https://trindadedev13.github.io/VulkUI/gallery/)**
 
 **[Documentation](https://trindadedev13.github.io/VulkUI/)**: a guide, every component
-running next to its code, the reference and the icons.
+running next to its code, the reference and the icons. The site is a program made with
+VulkUI: [`examples/docs`](examples/docs).
 
 ![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/gallery.png)
 
@@ -61,9 +62,8 @@ widget function draws the widget, looks at the touch and returns what happened.
 
 [`examples/gallery`](examples/gallery) uses everything, and also
 [runs in a browser](https://trindadedev13.github.io/VulkUI/gallery/).
-[`examples/docs`](examples/docs) is this documentation in a program, with the components
-next to their code, the reference and a search: it works without internet, and
-[in a browser](https://trindadedev13.github.io/VulkUI/app/) too.
+[`examples/docs`](examples/docs) is the [documentation](https://trindadedev13.github.io/VulkUI/),
+and as a program for Android or a computer it works without internet.
 
 ## Components
 
@@ -77,7 +77,7 @@ if (m3_button(ui, ID_SAVE, r, "Save",
         save();
 
 // Nothing is different. It changes only_wifi when it is tapped.
-m3_checkbox(ui, ID_WIFI, r, &only_wifi, nullptr);
+m3_checkbox(ui, ID_WIFI, r, &only_wifi, NULL);
 ```
 
 | | |
@@ -108,15 +108,9 @@ else()
   add_executable(my_app WIN32 main.c)
 endif()
 target_link_libraries(my_app PRIVATE vulkui::app)
-
-# only for a program written as the examples of this guide
-set_target_properties(my_app PROPERTIES C_STANDARD 23)
 ```
 
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
-
-The only thing of C23 in the examples of the documentation is `nullptr`, that GCC 13 and
-Clang 16 have. In an older compiler write `NULL`, and everything else is the same.
 
 It can also be used already built. The VulkUI workflow on GitHub makes packages for
 Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon),
@@ -154,7 +148,7 @@ any other; in Android they float over the other apps, as the ones of a floating
 // The loop of the other window. data is the .data of VulkUIWindow.
 static int bubble(VulkUIApp *app, void *data)
 {
-        VulkUI *ui = vulkui_open(app, nullptr);
+        VulkUI *ui = vulkui_open(app, NULL);
 
         while (vulkui_next_frame(app)) {
                 const VulkUIFrame *f = vulkui_current_frame(ui);
@@ -339,8 +333,8 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 
 The same program, with the same loop, becomes a page. It is drawn with WebGPU, in a
 canvas. [The gallery](https://trindadedev13.github.io/VulkUI/gallery/) and
-[more windows](https://trindadedev13.github.io/VulkUI/floating/) run in the site, and so
-does each example of [the components](https://trindadedev13.github.io/VulkUI/components.html).
+[more windows](https://trindadedev13.github.io/VulkUI/floating/) run in the site, that is
+[one more program](https://trindadedev13.github.io/VulkUI/).
 
 ### Building it
 
@@ -366,7 +360,7 @@ endif()
 ### Publishing it
 
 It is three files, `.html`, `.js` and `.wasm`, for any place that serves files, such as
-GitHub Pages: [`docs.yml`](.github/workflows/docs.yml) does it with the gallery. A
+GitHub Pages: [`docs.yml`](.github/workflows/docs.yml) does it with the documentation. A
 browser only gives WebGPU to pages in `https://` or in `localhost`, so opening the
 `.html` from the disk does not work.
 
@@ -436,7 +430,7 @@ cmake --build build
 ```
 
 `examples/docs` also needs Python 3.8, that takes its texts out of this file, the headers
-and `docs/examples.h`, and a compiler with `nullptr`. Without them it is left out.
+and its `examples.h`. Without it, it is left out.
 
 For Android (this one, `examples/floating` or `examples/docs`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
 make a key):
@@ -486,18 +480,18 @@ the screen with `vulkui_find_text()`.
 | `src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
 | `src/app/app.c` | the loop, the same for all systems |
 | `src/app/android/`, `src/app/desktop/`, `src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; in a browser each window is a fiber |
-| `docs/` | the site: `build.py` makes it from this file, the headers and `examples.h`, which also draws the pictures and runs in the page |
+| `examples/docs/` | the documentation: `content.py` takes what it shows out of this file, the headers and `examples.h` |
+| `docs/` | puts the examples together in the site |
 | `shaders/` | the same shader in GLSL and WGSL; run `build.sh` after changing one (uses `glslangValidator`) |
 | `icons/` | `build.py` makes the font of icons from the names in `names.txt` |
 
-To make the site, with what the tests need and Python, and see it in `build/docs/site`:
+To make the site, with Emscripten and Python, and see it in <http://localhost:8000>:
 
 ```bash
-cmake -B build -DVULKUI_DOCS=ON -DVULKUI_DOCS_FONTS=/folder/with/Roboto-Regular.ttf
-cmake --build build --target docs
+emcmake cmake -B build-web -DVULKUI_DOCS=ON
+cmake --build build-web
+python3 -m http.server -d build-web/site
 ```
-
-`docs/CMakeLists.txt` says how to have the examples running in it.
 
 The only class that is not from Android, 768 bytes that hear the touches of a window that
 floats, is written by `src/app/android/listener.py`, without Java.

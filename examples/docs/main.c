@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The documentation of VulkUI, in a program made with it. What it says comes
- * from the README, the headers and docs/examples.h: see content.py. */
+ * from the README, the headers and examples.h: see content.py. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +56,9 @@ typedef struct App {
         int to_block;
         float to_offset;
 
+        char address[128]; /* the last one that was shown */
+        int find_row; /* frames in which the list goes to the chosen page */
+
         float *heights; /* of the blocks, for this width; < 0: not known */
         float width;
 
@@ -95,6 +98,7 @@ static void open_page(App *a, int page, int block)
         a->tab = docs_pages[page].tab;
         a->page[a->tab] = page;
         a->reading = true;
+        a->find_row = 2;
         a->wait = 2; /* the list has no size before its first frame */
         a->to_block = block;
         a->to_offset = 0;
@@ -106,6 +110,8 @@ static void follow(App *a, int link)
 {
         const Link *l = &docs_links[link];
 
+        if (l->url && address_open(l->url))
+                return;
         if (l->url) {
                 vulkui_copy(a->app, l->url);
                 say(a, l->url, " was copied");
@@ -383,6 +389,7 @@ static void draw_list(App *a, VulkUIRect area)
         const VulkUIFrame *f = vulkui_current_frame(ui);
         const char *group = "";
         VulkUIID id = ID_LIST + (VulkUIID)a->tab;
+        float offset = vulkui_scroll_offset(ui, id, NULL);
         M3AppBar bar = { .list = id };
         VulkUIRect page = m3_app_bar_page(ui, area, &bar);
         VulkUIColumn list;
@@ -411,9 +418,19 @@ static void draw_list(App *a, VulkUIRect area)
                     row(ui, ID_ROW + (VulkUIID)i, r, p->title,
                         a->wide && i == a->page[a->tab]))
                         chosen = i;
+                /* a link may go to one that is not seen */
+                if (i == a->page[a->tab] && a->find_row > 0 &&
+                    (r.y < area.y + vulkui_dp(ui, 64) ||
+                     r.y + r.h > area.y + area.h))
+                        offset += r.y - area.y - area.h / 2;
         }
         list.y += vulkui_dp(ui, 16);
         vulkui_scroll_end(ui, id, &list);
+        if (a->find_row > 0) {
+                vulkui_scroll_to(ui, id, offset > 0 ? offset : 0);
+                --a->find_row;
+                vulkui_animate(ui);
+        }
         m3_app_bar(ui, ID_LIST_BAR, area, tabs[a->tab].label, &bar);
         if (chosen >= 0) {
                 a->from_search = false;
@@ -601,6 +618,67 @@ static void draw_search(App *a, VulkUIRect area)
         }
 }
 
+/* ---- the address ---- */
+
+static const char *const tab_names[TAB_COUNT] = { "guide", "examples",
+                                                  "reference", "icons",
+                                                  "search" };
+
+/* of a page, of a tab, or a name of the library */
+static void go_to(App *a, const char *address)
+{
+        const char *name = strrchr(address, '/');
+        int i;
+
+        a->history_count = 0;
+        a->from_search = false;
+        for (i = 0; i < docs_page_count; ++i)
+                if (strcmp(docs_pages[i].address, address) == 0) {
+                        open_page(a, i, 0);
+                        return;
+                }
+        for (i = 0; i < TAB_COUNT; ++i)
+                if (strcmp(tab_names[i], address) == 0) {
+                        a->tab = (Tab)i;
+                        a->reading = false;
+                        a->fresh = 2;
+                        return;
+                }
+        name = name ? name + 1 : address;
+        for (i = 0; i < docs_entry_count; ++i)
+                if (docs_entries[i].page >= 0 &&
+                    strcmp(docs_entries[i].name, name) == 0) {
+                        open_page(a, docs_entries[i].page,
+                                  docs_entries[i].block);
+                        return;
+                }
+}
+
+/* follows the browser, before a frame */
+static void read_address(App *a)
+{
+        char now[sizeof a->address];
+
+        address_read(now, sizeof now);
+        if (strcmp(now, a->address) == 0)
+                return;
+        strcpy(a->address, now);
+        go_to(a, now[0] ? now : tab_names[TAB_GUIDE]);
+}
+
+/* and the browser follows this, after it */
+static void show_address(App *a)
+{
+        const char *now = tab_names[a->tab];
+
+        if (a->tab < TAB_ICONS && (a->reading || a->wide))
+                now = docs_pages[a->page[a->tab]].address;
+        if (strcmp(now, a->address) == 0)
+                return;
+        address_show(now, !a->address[0]);
+        snprintf(a->address, sizeof a->address, "%s", now);
+}
+
 /* ---- all of it ---- */
 
 static void draw(App *a)
@@ -671,7 +749,7 @@ int vulkui_main(VulkUIApp *app)
 
         a.ui = vulkui_open(
                 app, &(VulkUIAppConfig){
-                             .title = "VulkUI Docs",
+                             .title = "VulkUI",
                              .width = 1100,
                              .height = 760,
                              .mono = { docs_mono, docs_mono_size } });
@@ -682,8 +760,11 @@ int vulkui_main(VulkUIApp *app)
         }
         for (i = docs_page_count; i-- > 0;) /* the first one of each */
                 a.page[docs_pages[i].tab] = i;
-        while (vulkui_next_frame(app))
+        while (vulkui_next_frame(app)) {
+                read_address(&a);
                 draw(&a);
+                show_address(&a);
+        }
         free(a.heights);
         return 0;
 }

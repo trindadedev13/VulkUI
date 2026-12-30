@@ -8,7 +8,7 @@
 
 typedef enum Tab {
         TAB_GUIDE,
-        TAB_COMPONENTS,
+        TAB_EXAMPLES,
         TAB_REFERENCE,
         TAB_ICONS,
         TAB_SEARCH,
@@ -37,6 +37,7 @@ typedef struct Page {
         const char *group; /* "" if there is none */
         const char *title;
         int first, n; /* of the blocks */
+        const char *address; /* see address.c */
 } Page;
 
 typedef struct Link {
@@ -65,7 +66,15 @@ extern const int docs_icon_count;
 extern const unsigned char docs_mono[];
 extern const size_t docs_mono_size;
 
-/* ---- examples.c: the ones of docs/examples.h ---- */
+/* ---- address.c ---- */
+
+/* the one of the browser; "" in the other systems */
+void address_read(char *out, size_t size);
+void address_show(const char *, bool first);
+/* false if this system can not open one */
+bool address_open(const char *url);
+
+/* ---- examples.c: the ones of examples.h ---- */
 
 float example_height(const VulkUI *, int example);
 void example_draw(VulkUI *, VulkUIRect, int example);

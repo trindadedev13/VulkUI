@@ -2,23 +2,21 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """content.py OUT FONT: writes in the folder OUT what the app shows, as C.
 
-It is what docs/build.py makes for the site, from the README, the headers and
-docs/examples.h, taken apart into blocks. FONT is the one for the code."""
+It is what source.py reads from the README, the headers and examples.h, taken
+apart into blocks. FONT is the one for the code."""
 import html.parser
 import os
 import re
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "docs"))
 sys.dont_write_bytecode = True
-import build  # noqa: E402
+import source  # noqa: E402
 
 # before a part of a text with another look: must match text.c
 PLAIN, CODE, BOLD, LINK, END, COMMENT, STRING, KEYWORD = map(chr, range(1, 9))
 LOOKS = {"code": CODE, "strong": BOLD, "b": KEYWORD, "comment": COMMENT, "string": STRING}
 
-pages = []  # (tab, group, title, blocks)
+pages = []  # (tab, group, title, blocks, address)
 places = {}  # "file.html#id" or "file.html": (page, block)
 links = [None]  # the addresses; 0 is none
 
@@ -79,7 +77,9 @@ def add_page(tab, group, title, file, text, at=""):
     blocks = Blocks(file)
     out = blocks.read(text)
     number = len(pages)
-    pages.append((f"TAB_{tab}", group, title, out))
+    # what goes after the # in a browser; the one of a part of a header has its name
+    address = [tab.lower()] + ([file[:-5]] if tab == "REFERENCE" else []) + [at or "about"]
+    pages.append((f"TAB_{tab}", group, title, out, "/".join(address)))
     places.setdefault(f"{file}#{at}" if at else file, (number, 0))
     for name, block in blocks.anchors:
         places[f"{file}#{name}"] = (number, block)
@@ -87,48 +87,45 @@ def add_page(tab, group, title, file, text, at=""):
 
 
 def add_guide():
-    readme = build.readme()
-    for part in re.split(r"^## ", readme, flags=re.M)[1:]:
+    about, *parts = re.split(r"^## ", source.read("README.md"), flags=re.M)
+    # without the title, nor the link to here
+    about = re.sub(r"^# .*\n|^\*\*\[Documentation\](?:.+\n)+", "", about, flags=re.M)
+    add_page("GUIDE", "", "What it is", "guide.html", source.markdown(about), "what-it-is")
+    for part in parts:
         title, text = part.split("\n", 1)
-        web = title == "In a browser"
-        if title in build.NOT_IN_GUIDE and not web:
-            continue
-        file = "web.html" if web else "guide.html"
-        add_page("GUIDE", "", title, file, build.markdown(text), "" if web else build.slug(title))
-        if web:
-            places["guide.html#in-a-browser"] = places[file]
-    places["guide.html"] = places["index.html"] = (0, 0)
+        if title not in source.NOT_IN_GUIDE:
+            add_page("GUIDE", "", title, "guide.html", source.markdown(text), source.slug(title))
 
 
 def add_components():
     group, i = "", 0
-    for m in build.EXAMPLE.finditer(build.read("docs", "examples.h")):
+    for m in source.EXAMPLE.finditer(source.read("examples", "docs", "examples.h")):
         if m["group"]:
             group = m["group"]
             continue
         text = " ".join(x.strip(" *") for x in m["text"].split("\n"))
         code = "\n".join(x[8:] for x in m["code"].split("\n"))
-        body = f"<p>{build.markdown_words(text)}</p>"
-        number = add_page("COMPONENTS", group, m["title"], "components.html", body, m["name"])
+        body = f"<p>{source.markdown_words(text)}</p>"
+        number = add_page("EXAMPLES", group, m["title"], "examples.html", body, m["name"])
         # one that covers the whole window waits for a click
         waits = "asking = true" in code
         pages[number][3].append(("BLOCK_EXAMPLE", "Run it" if waits else "", i))
-        pages[number][3].extend(Blocks("components.html").read(build.code_block(code)))
-        places.setdefault("components.html", (number, 0))
+        pages[number][3].extend(Blocks("examples.html").read(source.code_block(code)))
+        places.setdefault("examples.html", (number, 0))
         i += 1
 
 
 def add_reference(parsed):
-    for name, _, _ in build.HEADERS:
+    for name in source.HEADERS:
         file, group = f"{name}.html", f"vulkui/{name}.h"
         about, sections = parsed[name]
-        add_page("REFERENCE", group, f"About {name}.h", file, build.comment_html(about))
+        add_page("REFERENCE", group, f"About {name}.h", file, source.comment_html(about))
         for heading, text, blocks in sections:
-            body = build.comment_html(text)
+            body = source.comment_html(text)
             for about_it, code, defined in blocks:
-                body += "".join(f'<i id="{n}"></i>' for n, _ in defined if build.names.get(n) == f"{file}#{n}")
-                body += build.comment_html(about_it) + build.code_block(code)
-            add_page("REFERENCE", group, heading, file, body, build.slug(heading))
+                body += "".join(f'<i id="{n}"></i>' for n in defined if source.names.get(n) == f"{file}#{n}")
+                body += source.comment_html(about_it) + source.code_block(code)
+            add_page("REFERENCE", group, heading, file, body, source.slug(heading))
 
 
 # ---- C ----
@@ -155,14 +152,14 @@ def write_content(f):
     print("/* written by content.py */", file=f)
     first = 0
     print("const Block docs_blocks[] = {", file=f)
-    for _, _, _, blocks in pages:
+    for _, _, _, blocks, _ in pages:
         for kind, text, more in blocks:
             n = more if kind == "BLOCK_EXAMPLE" else 0
             more = c_string(more) if kind == "BLOCK_ROW" else "NULL"
             print(f"{{ {kind}, {c_string(text)}, {more}, {n} }},", file=f)
     print("};\nconst Page docs_pages[] = {", file=f)
-    for tab, group, title, blocks in pages:
-        print(f"{{ {tab}, {c_string(group)}, {c_string(title)}, {first}, {len(blocks)} }},", file=f)
+    for tab, group, title, blocks, address in pages:
+        print(f"{{ {tab}, {c_string(group)}, {c_string(title)}, {first}, {len(blocks)}, {c_string(address)} }},", file=f)
         first += len(blocks)
     print("};\nconst Link docs_links[] = {", file=f)
     for url in links:
@@ -174,15 +171,15 @@ def write_content(f):
         print(f"{{ {c_string(url) if outside else 'NULL'}, {page}, {block} }},", file=f)
 
     print("};\nconst Entry docs_entries[] = {", file=f)
-    for i, (tab, group, title, _) in enumerate(pages):
+    for i, (tab, group, title, _, _) in enumerate(pages):
         where = group or tab[4:].capitalize()
         print(entry(title, title, where, i, 0), file=f)
-    for name, url in build.names.items():
+    for name, url in source.names.items():
         if url.startswith("icons.html"):
             continue
         page, block = places[url]
         print(entry(re.sub(r"(?i)^(vulkui|m3)_?", "", name), name, f"{pages[page][1]}, {pages[page][2]}", page, block), file=f)
-    icons = re.findall(r"#define VULKUI_ICON_(\w+) 0x", build.read("include", "vulkui", "icons.h"))
+    icons = re.findall(r"#define VULKUI_ICON_(\w+) 0x", source.read("include", "vulkui", "icons.h"))
     for icon in icons:
         if icon != "FILLED":
             print(entry(icon, f"VULKUI_ICON_{icon}", "Icons", -1, 0), file=f)
@@ -202,14 +199,14 @@ def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     out, font = sys.argv[1:]
-    parsed = build.make_reference()
+    parsed = source.make_reference()
     add_guide()
     add_components()
     add_reference(parsed)
     with open(os.path.join(out, "content.h"), "w", encoding="ascii", newline="\n") as f:
         write_content(f)
     with open(os.path.join(out, "examples_list.h"), "w", newline="\n") as f:
-        for m in build.EXAMPLE.finditer(build.read("docs", "examples.h")):
+        for m in source.EXAMPLE.finditer(source.read("examples", "docs", "examples.h")):
             if m["name"]:
                 print(f"EXAMPLE_ROW({m['name']})", file=f)
     with open(font, "rb") as f:
