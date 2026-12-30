@@ -459,8 +459,6 @@ size_t vulkui_next_line(const VulkUI *, VulkUIFont, float width, const char **s,
                         bool bold);
 /* the thickness of a border: Compose never leaves a part of a pixel in it */
 float vulkui_border(const VulkUI *, float dp);
-/* where the baseline of a line is, when it is in the middle of a space */
-float vulkui_baseline(const VulkUI *, VulkUIFont, float y, float height);
 /* at most this many lines; 0: all of them */
 float vulkui_lines(VulkUI *, VulkUIFont, VulkUIRect, VulkUIAlign, VulkUIColor,
                    const char *, bool bold, int max);

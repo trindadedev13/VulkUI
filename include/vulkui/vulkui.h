@@ -487,6 +487,9 @@ float vulkui_text_width(const VulkUI *, VulkUIFont, const char *);
 float vulkui_bold_width(const VulkUI *, VulkUIFont, const char *);
 float vulkui_line_height(const VulkUI *, VulkUIFont);
 
+/* where the baseline of a line is, when it is in the middle of a space */
+float vulkui_baseline(const VulkUI *, VulkUIFont, float y, float height);
+
 /* y is the baseline */
 void vulkui_text(VulkUI *, VulkUIFont, float x, float y, VulkUIColor,
                  const char *, bool bold);
