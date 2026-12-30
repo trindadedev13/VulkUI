@@ -21,14 +21,14 @@ EXAMPLE(buttons, 112)
         // A row puts things side by side, and starts
         // another line when the next one does not fit in
         // page.w.
-        auto h = m3_button_height(ui, M3_SMALL);
+        float h = m3_button_height(ui, M3_SMALL);
         VulkUIRow row = { page.x, page.y, h, vulkui_dp(ui, 8), page.w };
 
         // One button of each style. Each one needs an id
         // of its own: 1 to 5.
         for (int i = 0; i < 5; ++i) {
                 M3Button look = { .style = (M3ButtonStyle)i };
-                auto w = m3_button_width(ui, names[i], &look);
+                float w = m3_button_width(ui, names[i], &look);
 
                 m3_button(ui, 1 + i, vulkui_next_in_row(&row, w), names[i],
                           &look);
@@ -37,7 +37,7 @@ EXAMPLE(buttons, 112)
         // With an icon, and what to do when it is
         // clicked.
         M3Button save = { .icon = VULKUI_ICON_SAVE, .square = true };
-        auto w = m3_button_width(ui, "Save", &save);
+        float w = m3_button_width(ui, "Save", &save);
 
         if (m3_button(ui, 6, vulkui_next_in_row(&row, w), "Save", &save))
                 puts("saved");
@@ -83,7 +83,7 @@ EXAMPLE(button_groups, 128)
                                  .on = 1u << selected,
                                  .style = M3_TONAL,
                                  .connected = true };
-        auto hit = m3_button_group(ui, 2, vulkui_next(&page, vulkui_dp(ui, 40)),
+        int hit = m3_button_group(ui, 2, vulkui_next(&page, vulkui_dp(ui, 40)),
                                    &choice);
 
         // It returns the button that was clicked, or -1.
@@ -103,7 +103,7 @@ EXAMPLE(split_button, 188)
         M3Button look = { .icon = VULKUI_ICON_SEND };
 
         // As wide as its text, and not as the page.
-        auto r = vulkui_next(&page, vulkui_dp(ui, 40));
+        VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
         r.w = m3_split_button_width(ui, "Send", &look);
 
         // The first part returns true; the arrow changes
@@ -160,7 +160,7 @@ EXAMPLE(toolbar, 104)
         // only this one is on.
         tools[tool].on = true;
 
-        auto hit = m3_floating_toolbar(ui, 1, area, tools, 4,
+        int hit = m3_floating_toolbar(ui, 1, area, tools, 4,
                                        &(M3Toolbar){ .vibrant = true });
         if (hit >= 0)
                 tool = hit;
@@ -175,12 +175,12 @@ EXAMPLE(selection, 200)
 {
         static bool wifi = true, notify = true;
         static int often = 0;
-        auto ink = vulkui_theme(ui)->on_surface;
-        auto side = vulkui_dp(ui, 48);
+        VulkUIColor ink = vulkui_theme(ui)->on_surface;
+        float side = vulkui_dp(ui, 48);
 
         // A checkbox at the start of the line, and its
         // text after it.
-        auto row = vulkui_next(&page, side);
+        VulkUIRect row = vulkui_next(&page, side);
         VulkUIRect box = { row.x, row.y, side, side };
         VulkUIRect text = { row.x + side, row.y, row.w - side, side };
 
@@ -224,7 +224,7 @@ EXAMPLE(chips, 64)
                 // It changes little by little when the
                 // chip turns on or off: that is why it
                 // needs the id.
-                auto w = m3_chip_width(ui, 1 + i, names[i], &look);
+                float w = m3_chip_width(ui, 1 + i, names[i], &look);
 
                 if (m3_chip(ui, 1 + i, vulkui_next_in_row(&row, w), names[i],
                             &look))
@@ -238,7 +238,7 @@ EXAMPLE(chips, 64)
 EXAMPLE(sliders, 196)
 {
         static float volume = 0.6f, balance = 0.7f, from = 0.2f, to = 0.8f;
-        auto h = m3_slider_height(ui, nullptr);
+        float h = m3_slider_height(ui, nullptr);
 
         // With 4 stops between the ends.
         m3_slider(ui, 1, vulkui_next(&page, h), &volume,
@@ -264,7 +264,7 @@ EXAMPLE(text_fields, 196)
         static char name[64] = "Ada", mail[64] = "ada@";
 
         M3TextField plain = { .label = "Name", .icon = VULKUI_ICON_PERSON };
-        auto h = m3_text_field_height(ui, page.w, &plain);
+        float h = m3_text_field_height(ui, page.w, &plain);
 
         m3_text_field(ui, 1, vulkui_next(&page, h), name, sizeof name, &plain);
 
@@ -289,7 +289,7 @@ EXAMPLE(select, 100)
         // It looks like a text field, and is as high as
         // one.
         M3TextField look = { .label = "City", .outlined = true };
-        auto h = m3_text_field_height(ui, page.w, &look);
+        float h = m3_text_field_height(ui, page.w, &look);
 
         // It changes `city`, and returns true when it
         // does.
@@ -342,6 +342,11 @@ EXAMPLE(time_dialog, 600)
         static M3Time alarm = { 10, 20 };
         static bool asking = true;
 
+        VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
+        r.w = m3_button_width(ui, "Alarm", nullptr);
+        if (m3_button(ui, 2, r, "Alarm", nullptr))
+                asking = true;
+
         // Any answer closes it: the program just stops
         // drawing it.
         if (asking && m3_time_dialog(ui, 1, &alarm, nullptr) != M3_WAITING)
@@ -356,12 +361,12 @@ EXAMPLE(time_dialog, 600)
 EXAMPLE(cards, 128)
 {
         const char *names[] = { "Filled", "Elevated", "Outlined" };
-        auto line = vulkui_next(&page, vulkui_dp(ui, 96));
+        VulkUIRect line = vulkui_next(&page, vulkui_dp(ui, 96));
 
         for (int i = 0; i < 3; ++i) {
                 // Part i of 3 of the line, with 8 dp
                 // between them.
-                auto r = vulkui_split(line, i, 3, vulkui_dp(ui, 8));
+                VulkUIRect r = vulkui_split(line, i, 3, vulkui_dp(ui, 8));
 
                 m3_card(ui, 1 + i, r, &(M3Card){ .style = (M3CardStyle)i });
                 vulkui_label(ui, VULKUI_TITLE_SMALL, r, VULKUI_CENTER,
@@ -394,7 +399,8 @@ EXAMPLE(lists, 180)
 
                 // The height depends on how many lines
                 // the texts need.
-                auto h = m3_list_item_height(ui, page.w, mails[i].title, &look);
+                float h = m3_list_item_height(ui, page.w, mails[i].title,
+                                              &look);
 
                 if (m3_list_item(ui, 1 + i, vulkui_next(&page, h),
                                  mails[i].title, &look))
@@ -407,15 +413,15 @@ EXAMPLE(lists, 180)
  * drawn; never leave the loop before its end. */
 EXAMPLE(carousel, 192)
 {
-        auto t = vulkui_theme(ui);
+        const VulkUITheme *t = vulkui_theme(ui);
         const VulkUIIcon icons[] = { VULKUI_ICON_FLIGHT, VULKUI_ICON_EXPLORE,
                                      VULKUI_ICON_WORK };
         const VulkUIColor colors[] = { t->primary_container,
                                        t->secondary_container,
                                        t->tertiary_container };
-        auto size = vulkui_dp(ui, 24);
-        auto s = m3_carousel(ui, 1, vulkui_next(&page, vulkui_dp(ui, 160)), 9,
-                             nullptr);
+        float size = vulkui_dp(ui, 24);
+        VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 160));
+        M3Slides s = m3_carousel(ui, 1, r, 9, nullptr);
 
         // s.i is the item. s.whole is all of it, for a
         // picture that does not shrink, and s.seen the
@@ -441,7 +447,7 @@ EXAMPLE(menu, 236)
 
         // The button that opens it is also where it
         // goes.
-        auto r = vulkui_next(&page, vulkui_dp(ui, 40));
+        VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
         r.w = r.h;
         if (m3_icon_button(ui, 1, r, VULKUI_ICON_MORE_VERT, nullptr))
                 open = true;
@@ -460,13 +466,18 @@ EXAMPLE(alert, 340)
 {
         static bool asking = true;
 
+        VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
+        r.w = m3_button_width(ui, "Delete", nullptr);
+        if (m3_button(ui, 2, r, "Delete", nullptr))
+                asking = true;
+
         if (asking) {
                 M3Alert look = { .icon = VULKUI_ICON_DELETE,
                                  .title = "Delete the album?",
                                  .text = "The photos stay in the library.",
                                  .confirm = "Delete",
                                  .dismiss = "Cancel" };
-                auto answer = m3_alert(ui, 1, &look);
+                M3Answer answer = m3_alert(ui, 1, &look);
 
                 if (answer == M3_CONFIRMED)
                         puts("deleted");
@@ -509,7 +520,7 @@ EXAMPLE(navigation_bar, 88)
 
         // It shows where the program is, and returns
         // where to go, or -1.
-        auto hit = m3_navigation_bar(ui, 1, area, places, 3, place, nullptr);
+        int hit = m3_navigation_bar(ui, 1, area, places, 3, place, nullptr);
         if (hit >= 0)
                 place = hit;
 }
@@ -526,20 +537,20 @@ EXAMPLE(tabs, 184)
         // Where the pages are, as 0.5 between the first
         // two. The tabs need it to follow the finger. 2
         // is the id of the pager.
-        auto position = vulkui_pager_position(ui, 2);
+        float position = vulkui_pager_position(ui, 2);
         M3Tabs look = { .position = &position };
 
         // A tap on a tab changes the page...
-        auto h = m3_tabs_height(ui, names, 3, &look);
-        auto hit =
+        float h = m3_tabs_height(ui, names, 3, &look);
+        int hit =
                 m3_tabs(ui, 1, vulkui_next(&page, h), names, 3, current, &look);
         if (hit >= 0)
                 current = hit;
 
         // ... and so does a finger on the pages. Only
         // the ones that are seen come out of the loop.
-        auto pages = vulkui_pager(ui, 2, vulkui_next(&page, vulkui_dp(ui, 88)),
-                                  3, &current);
+        VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 88));
+        VulkUIPages pages = vulkui_pager(ui, 2, r, 3, &current);
 
         while (vulkui_next_page(ui, &pages))
                 vulkui_label(ui, VULKUI_BODY_LARGE, pages.area, VULKUI_CENTER,
@@ -560,7 +571,7 @@ EXAMPLE(progress, 120)
 
         // Two that know how much is done, and two that
         // only turn.
-        auto line = vulkui_next(&page, vulkui_dp(ui, 48));
+        VulkUIRect line = vulkui_next(&page, vulkui_dp(ui, 48));
 
         for (int i = 0; i < 4; ++i)
                 m3_circular_progress(ui, 2 + i, vulkui_split(line, i, 4, 0),
@@ -572,7 +583,7 @@ EXAMPLE(progress, 120)
  * For short waits: a shape that becomes another. */
 EXAMPLE(loading, 80)
 {
-        auto line = vulkui_next(&page, vulkui_dp(ui, 48));
+        VulkUIRect line = vulkui_next(&page, vulkui_dp(ui, 48));
 
         // The last parameter puts it in a circle, to be
         // over other things.
@@ -582,9 +593,14 @@ EXAMPLE(loading, 80)
 
 /* Snackbar
  * A message at the bottom that leaves by itself. */
-EXAMPLE(snackbar, 96)
+EXAMPLE(snackbar, 136)
 {
         static bool archived = true;
+
+        VulkUIRect r = vulkui_next(&page, vulkui_dp(ui, 40));
+        r.w = m3_button_width(ui, "Archive", nullptr);
+        if (m3_button(ui, 2, r, "Archive", nullptr))
+                archived = true;
 
         // M3_WAITING while it is there. Then,
         // M3_CONFIRMED if "Undo" was clicked, or
@@ -602,11 +618,13 @@ EXAMPLE(badges, 64)
         const VulkUIIcon icons[] = { VULKUI_ICON_MAIL, VULKUI_ICON_CHAT,
                                      VULKUI_ICON_NOTIFICATIONS };
         const char *texts[] = { "", "3", "99+" };
-        auto line = vulkui_next(&page, vulkui_dp(ui, 32));
-        auto size = vulkui_dp(ui, 24);
+        VulkUIRect line = vulkui_next(&page, vulkui_dp(ui, 32));
+        float size = vulkui_dp(ui, 24);
 
         for (int i = 0; i < 3; ++i) {
-                auto r = vulkui_middle(vulkui_split(line, i, 3, 0), size, size);
+                VulkUIRect r = vulkui_split(line, i, 3, 0);
+
+                r = vulkui_middle(r, size, size);
 
                 vulkui_icon(ui, icons[i], r,
                             vulkui_theme(ui)->on_surface_variant);
@@ -624,12 +642,12 @@ EXAMPLE(badges, 64)
  * other. */
 EXAMPLE(shapes, 292)
 {
-        auto t = vulkui_theme(ui);
+        const VulkUITheme *t = vulkui_theme(ui);
         const VulkUIColor colors[] = { t->primary, t->secondary, t->tertiary };
 
         // The side that makes 7 of them fill the width.
-        auto gap = vulkui_dp(ui, 8);
-        auto side = (page.w - 6 * gap) / 7;
+        float gap = vulkui_dp(ui, 8);
+        float side = (page.w - 6 * gap) / 7;
         VulkUIRow row = { page.x, page.y, side, gap };
 
         for (int i = 0; i < VULKUI_SHAPE_COUNT; ++i) {
@@ -642,7 +660,7 @@ EXAMPLE(shapes, 292)
                 // From one shape to the same one, so
                 // nothing changes. After them, t and the
                 // angle.
-                auto shape = (VulkUIShape)i;
+                VulkUIShape shape = (VulkUIShape)i;
 
                 vulkui_draw_shape(ui, vulkui_next_in_row(&row, side), shape,
                                   shape, 0, 0, colors[i % 3]);
@@ -666,7 +684,7 @@ EXAMPLE(type_scale, 300)
         for (int i = 0; i < 6; ++i) {
                 // Each line is as high as its font asks
                 // for.
-                auto h = vulkui_line_height(ui, styles[i].font);
+                float h = vulkui_line_height(ui, styles[i].font);
 
                 vulkui_label(ui, styles[i].font, vulkui_next(&page, h),
                              VULKUI_LEFT, vulkui_theme(ui)->on_surface,
@@ -687,14 +705,15 @@ EXAMPLE(colors, 168)
                 // As light or dark as the theme in use.
                 // To use this one, call
                 // vulkui_set_theme().
-                auto t = vulkui_theme_from_color(vulkui_theme(ui)->dark,
-                                                 seeds[i], VULKUI_TONAL_SPOT);
+                VulkUITheme t = vulkui_theme_from_color(vulkui_theme(ui)->dark,
+                                                        seeds[i],
+                                                        VULKUI_TONAL_SPOT);
                 const VulkUIColor roles[] = {
                         t.primary,   t.primary_container,
                         t.secondary, t.secondary_container,
                         t.tertiary,  t.tertiary_container
                 };
-                auto line = vulkui_next(&page, vulkui_dp(ui, 40));
+                VulkUIRect line = vulkui_next(&page, vulkui_dp(ui, 40));
 
                 for (int j = 0; j < 6; ++j)
                         vulkui_draw_rect(ui, vulkui_split(line, j, 6, page.gap),

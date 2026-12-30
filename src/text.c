@@ -39,6 +39,7 @@ static const VulkUITextStyle default_styles[VULKUI_STYLE_COUNT] = {
         [VULKUI_LABEL_LARGE] = { 14, 20, 0.1f, 500, 700 },
         [VULKUI_LABEL_MEDIUM] = { 12, 16, 0.5f, 500, 700 },
         [VULKUI_LABEL_SMALL] = { 11, 16, 0.5f, 500, 700 },
+        [VULKUI_CODE] = { 13, 20, 0, 400, 700 },
 };
 
 enum {
@@ -47,6 +48,7 @@ enum {
         FACE_BOLD,
         FACE_ICONS,
         FACE_MORE_ICONS, /* of the program */
+        FACE_MONO,
         FACE_COUNT
 };
 
@@ -109,6 +111,8 @@ bool vulkui_text_create(VulkUI *ui, const VulkUIConfig *config)
                 vulkui_face_open(vulkui_icons_ttf, sizeof vulkui_icons_ttf);
         t->faces[FACE_MORE_ICONS] =
                 vulkui_face_open(config->icons.data, config->icons.size);
+        t->faces[FACE_MONO] =
+                vulkui_face_open(config->mono.data, config->mono.size);
         vulkui_face_metrics(t->faces[FACE_REGULAR], &t->ascent, &t->descent);
         t->unknown = vulkui_face_glyph(t->faces[FACE_REGULAR], '?');
 
@@ -381,6 +385,14 @@ static Pen choose_pen(const VulkUI *ui, VulkUIFont f, bool bold)
 
         pen.size = vulkui_dp_exact(ui, s->size);
         pen.spacing = vulkui_dp_exact(ui, s->spacing);
+        if (f == VULKUI_CODE && t->faces[FACE_MONO]) {
+                pen.face = FACE_MONO;
+                if (vulkui_face_is_variable(t->faces[FACE_MONO]))
+                        pen.weight = weight;
+                else if (weight >= 500)
+                        pen.bold = FAKE_BOLD * (float)(weight - 400) / 200;
+                return pen;
+        }
         if (weight >= 600 && t->faces[FACE_BOLD])
                 pen.face = FACE_BOLD;
         else if (weight >= 500 && t->faces[FACE_MEDIUM])
@@ -437,8 +449,9 @@ static float advance_of(VulkUITextState *t, const Pen *pen, int glyph)
         float **known = &t->advances[pen->weight / 100];
         int i, n = vulkui_face_glyph_count(f);
 
-        if (pen->weight == 0)
-                return vulkui_face_advance(f, glyph, 0);
+        /* those tables are of the regular one */
+        if (pen->weight == 0 || pen->face == FACE_MONO)
+                return vulkui_face_advance(f, glyph, pen->weight);
         if (!*known) {
                 *known = malloc((size_t)n * sizeof **known);
                 for (i = 0; *known && i < n; ++i)
@@ -457,7 +470,7 @@ static float kern_of(VulkUITextState *t, const Pen *pen, int a, int b)
                         (uint32_t)b;
         size_t i = (size_t)hash(pair) % KERN_CACHE;
 
-        if (a == 0)
+        if (a == 0 || pen->face == FACE_MONO)
                 return 0;
         if (t->kerns[i].pair != pair) {
                 t->kerns[i].pair = pair;

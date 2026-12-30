@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  *
- * VulkUI: a small immediate-mode UI library in C, drawn with Vulkan.
+ * VulkUI: a small immediate-mode UI library in C, drawn with Vulkan or WebGPU.
  *
  * This is the core: frames, layout, text, shapes, animations and the simplest
  * widgets. The components of Material 3 are in material.h.
@@ -22,7 +22,8 @@
  * - Texts are UTF-8. Characters that are not in the font are drawn as "?".
  *
  * This header needs neither Vulkan nor any system. app.h runs a program on
- * Android, Windows, Linux and macOS; vulkan.h is for who already has a window.
+ * Android, Windows, Linux, macOS and in a browser; vulkan.h and webgpu.h are for
+ * who already has a window.
  */
 #ifndef VULKUI_H
 #define VULKUI_H
@@ -78,6 +79,8 @@ typedef enum VulkUIFont {
         VULKUI_LABEL_LARGE,
         VULKUI_LABEL_MEDIUM,
         VULKUI_LABEL_SMALL,
+
+        VULKUI_CODE, /* with VulkUIConfig.mono, if there is one */
         VULKUI_STYLE_COUNT
 } VulkUIFont;
 
@@ -102,6 +105,8 @@ typedef struct VulkUIConfig {
         /* Optional: a font with other icons. Its code points can be used
          * wherever there is a VulkUIIcon. */
         VulkUIFile icons;
+        /* Optional: a font with letters of the same width, for VULKUI_CODE. */
+        VulkUIFile mono;
 } VulkUIConfig;
 
 /* NULL if the font is not usable or there is no memory. */
@@ -282,7 +287,7 @@ void vulkui_card_end(VulkUI *, VulkUIID, VulkUIColumn *parent,
 
 /* A list that scrolls inside area. The next frames remember its position.
  *
- *      auto list = vulkui_scroll_begin(ui, ID_LIST, area, gap);
+ *      VulkUIColumn list = vulkui_scroll_begin(ui, ID_LIST, area, gap);
  *      ... vulkui_next(&list, height) ...
  *      vulkui_scroll_end(ui, ID_LIST, &list);
  */
@@ -314,7 +319,7 @@ typedef struct VulkUIPages {
  * move there. Only the ones that are seen have to be drawn. Never leave the loop
  * before its end:
  *
- *      auto p = vulkui_pager(ui, ID_PAGES, area, 3, &page);
+ *      VulkUIPages p = vulkui_pager(ui, ID_PAGES, area, 3, &page);
  *
  *      // only the ones that are seen: one, or two while they move
  *      while (vulkui_next_page(ui, &p))

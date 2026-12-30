@@ -122,6 +122,24 @@ async function floating() {
   assert.deepStrictEqual(problems, []);
 }
 
+async function docs() {
+  const problems = [];
+  const { browser, page } = await open("docs/vulkui_docs.html", GPU, problems);
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await until("draws the docs", async () => (await look(page)).colors > 50);
+  await page.mouse.click(353, 710); // the last tab: Search
+  await until("types in the search", () => page.evaluate(() => document.activeElement.value === ""));
+  await page.keyboard.type("VULKUI_ICON_ALARM");
+  await until("copies what was found", async () => {
+    await page.mouse.click(200, 110);
+    return (await copied()) === "VULKUI_ICON_ALARM";
+  });
+  await browser.close();
+  assert.deepStrictEqual(problems, []);
+}
+
 async function without() {
   const { browser, page } = await open("gallery/gallery.html", ["--disable-features=WebGPU", "--disable-gpu"], []);
 
@@ -133,7 +151,7 @@ async function without() {
 
 server.listen(0, async () => {
   try {
-    await Promise.all([gallery(), floating(), without()]);
+    await Promise.all([gallery(), floating(), docs(), without()]);
   } catch (e) {
     console.error(e);
     process.exitCode = 1;

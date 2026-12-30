@@ -33,14 +33,14 @@ enum { ID_BUTTON = 1 };
 // The library has the main() of each system, and it calls this one.
 int vulkui_main(VulkUIApp *app)
 {
-        auto ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Counter" });
+        VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Counter" });
         int clicks = 0;
 
         // Once for each frame, until the window is closed.
         while (vulkui_next_frame(app)) {
                 // x, y, width and gap: places from top to bottom.
                 VulkUIColumn page = { 40, 200, 600, 20 };
-                auto place = vulkui_next(&page, vulkui_dp(ui, 52));
+                VulkUIRect place = vulkui_next(&page, vulkui_dp(ui, 52));
 
                 char label[32];
                 snprintf(label, sizeof label, "Clicked %d times", clicks);
@@ -61,6 +61,9 @@ widget function draws the widget, looks at the touch and returns what happened.
 
 [`examples/gallery`](examples/gallery) uses everything, and also
 [runs in a browser](https://trindadedev13.github.io/VulkUI/gallery/).
+[`examples/docs`](examples/docs) is this documentation in a program, with the components
+next to their code, the reference and a search: it works without internet, and
+[in a browser](https://trindadedev13.github.io/VulkUI/app/) too.
 
 ## Components
 
@@ -112,9 +115,8 @@ set_target_properties(my_app PROPERTIES C_STANDARD 23)
 
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
 
-The examples of the documentation are in C23, that is shorter: `auto` takes the type from
-the value, and `nullptr` is `NULL`. They need GCC 13, Clang 18 or newer. In a compiler
-without `auto`, write the type that the function returns, and everything else is the same.
+The only thing of C23 in the examples of the documentation is `nullptr`, that GCC 13 and
+Clang 16 have. In an older compiler write `NULL`, and everything else is the same.
 
 It can also be used already built. The VulkUI workflow on GitHub makes packages for
 Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon),
@@ -152,10 +154,10 @@ any other; in Android they float over the other apps, as the ones of a floating
 // The loop of the other window. data is the .data of VulkUIWindow.
 static int bubble(VulkUIApp *app, void *data)
 {
-        auto ui = vulkui_open(app, nullptr);
+        VulkUI *ui = vulkui_open(app, nullptr);
 
         while (vulkui_next_frame(app)) {
-                auto f = vulkui_current_frame(ui);
+                const VulkUIFrame *f = vulkui_current_frame(ui);
                 VulkUIRect all = { 0, 0, f->width, f->height };
 
                 // Dragging any part of it moves the window...
@@ -224,9 +226,9 @@ and `vulkui_split()` puts things side by side:
 
 ```c
 // A list that scrolls, with a card in it, with a line in the card.
-auto list = vulkui_scroll_begin(ui, ID_LIST, area, vulkui_dp(ui, 12));
-auto card = vulkui_card_begin(ui, ID_CARD, &list, vulkui_dp(ui, 10));
-auto row = vulkui_next(&card, vulkui_dp(ui, VULKUI_BUTTON_HEIGHT));
+VulkUIColumn list = vulkui_scroll_begin(ui, ID_LIST, area, vulkui_dp(ui, 12));
+VulkUIColumn card = vulkui_card_begin(ui, ID_CARD, &list, vulkui_dp(ui, 10));
+VulkUIRect row = vulkui_next(&card, vulkui_dp(ui, VULKUI_BUTTON_HEIGHT));
 
 // Two buttons in that line: parts 0 and 1, of 2.
 vulkui_button(ui, ID_NO, vulkui_split(row, 0, 2, gap), "No", VULKUI_NORMAL, true);
@@ -283,7 +285,7 @@ does, the system takes care of it.
 
 ```c
 // Light or dark, the color as 0xRRGGBB, and the style.
-auto theme = vulkui_theme_from_color(dark, 0x7C5CFF, VULKUI_TONAL_SPOT);
+VulkUITheme theme = vulkui_theme_from_color(dark, 0x7C5CFF, VULKUI_TONAL_SPOT);
 
 // The theme is copied, and used from now on.
 vulkui_set_theme(ui, &theme);
@@ -306,7 +308,7 @@ font has to be Roboto.
 
 ```c
 // 24, and little by little 32 after liked changes. 0 is the first value of ID_HEART.
-auto size = vulkui_spring(ui, ID_HEART, 0, liked ? 32 : 24, VULKUI_SPRING_FAST);
+float size = vulkui_spring(ui, ID_HEART, 0, liked ? 32 : 24, VULKUI_SPRING_FAST);
 ```
 
 They are off if the user removed the animations in the settings of Android, or asked a
@@ -321,7 +323,7 @@ The ones in the library only use the shapes, the springs, `vulkui_clicked()`,
 bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 {
         // Larger while a finger is on it.
-        auto grow = vulkui_spring(ui, id, 0, vulkui_is_held(ui, id) ? 1.2f : 1,
+        float grow = vulkui_spring(ui, id, 0, vulkui_is_held(ui, id) ? 1.2f : 1,
                                   VULKUI_SPRING_FAST);
 
         // In the middle of its rectangle, with a color of the theme.
@@ -433,7 +435,10 @@ cmake -B build -DVULKUI_EXAMPLES=ON
 cmake --build build
 ```
 
-For Android (this one or `examples/floating`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
+`examples/docs` also needs Python 3.8, that takes its texts out of this file, the headers
+and `docs/examples.h`, and a compiler with `nullptr`. Without them it is left out.
+
+For Android (this one, `examples/floating` or `examples/docs`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
 make a key):
 
 ```bash

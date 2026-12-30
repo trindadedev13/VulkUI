@@ -153,11 +153,12 @@ VulkUI *vulkui_open(VulkUIApp *app, const VulkUIAppConfig *config)
         c.medium = app->config.medium;
         c.bold = app->config.bold;
         c.icons = app->config.icons;
+        c.mono = app->config.mono;
         memcpy(c.text_sizes, app->config.text_sizes, sizeof c.text_sizes);
         app->ui = create(&c);
         app->config.font = NULL; /* they were copied */
         app->config.medium.data = app->config.bold.data = NULL;
-        app->config.icons.data = NULL;
+        app->config.icons.data = app->config.mono.data = NULL;
         if (!app->ui) {
                 vulkui_os_log(app, "No usable font");
                 return NULL;

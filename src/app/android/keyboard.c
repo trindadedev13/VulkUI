@@ -368,3 +368,42 @@ void vulkui_keyboard_close(VulkUIAndroid *a)
         if (a->edit)
                 (*env)->DeleteGlobalRef(env, a->edit);
 }
+
+/* ---- copying ---- */
+
+void vulkui_copy(VulkUIApp *app, const char *text)
+{
+        VulkUIAndroid *a = (VulkUIAndroid *)app;
+        JNIEnv *env = vulkui_android_env(a);
+        jchar *units = malloc((strlen(text) + 1) * sizeof *units);
+        jobject manager, clip;
+        jstring name, s;
+        size_t length;
+        jclass c;
+
+        if (!units)
+                return;
+        if ((*env)->PushLocalFrame(env, 16) != 0) {
+                free(units);
+                return;
+        }
+        length = to_utf16(text, units);
+        s = (*env)->NewString(env, units, (jsize)length);
+        free(units);
+        name = (*env)->NewStringUTF(env, "clipboard");
+        manager = CALL(Object, a->context, "getSystemService",
+                       "(Ljava/lang/String;)Ljava/lang/Object;", name);
+        c = (*env)->FindClass(env, "android/content/ClipData");
+        clip = (*env)->CallStaticObjectMethod(
+                env, c,
+                (*env)->GetStaticMethodID(
+                        env, c, "newPlainText",
+                        "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)"
+                        "Landroid/content/ClipData;"),
+                s, s);
+        if (!vulkui_jni_failed(env) && manager)
+                CALL(Void, manager, "setPrimaryClip",
+                     "(Landroid/content/ClipData;)V", clip);
+        vulkui_jni_failed(env);
+        (*env)->PopLocalFrame(env, NULL);
+}

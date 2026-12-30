@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The examples of examples.h, one after the other, for pictures.c and live.c. */
+/* The examples of examples.h, one after the other: for pictures.c, live.c and the
+ * app in examples/docs. */
 #ifndef DOCS_TABLE_H
 #define DOCS_TABLE_H
 
@@ -29,14 +30,14 @@ static const Example examples[] = {
 #include "examples_list.h" /* written by CMake */
 };
 
-static void draw_example(VulkUI *ui, const VulkUIFrame *f, const Example *e)
+static void draw_example(VulkUI *ui, VulkUIRect area, const Example *e)
 {
         float gap = vulkui_dp(ui, 16);
-        VulkUITheme theme = vulkui_theme_from_color(f->dark, SEED, STYLE);
 
-        vulkui_set_theme(ui, &theme);
-        e->draw(ui, (VulkUIColumn){ gap, gap, f->width - 2 * gap, gap },
-                (VulkUIRect){ 0, 0, f->width, f->height });
+        e->draw(ui,
+                (VulkUIColumn){ area.x + gap, area.y + gap, area.w - 2 * gap,
+                                gap },
+                area);
 }
 
 #endif

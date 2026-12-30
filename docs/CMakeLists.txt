@@ -20,10 +20,14 @@ if(EMSCRIPTEN)
   target_link_libraries(vulkui_live PRIVATE vulkui::app)
   set_target_properties(vulkui_live PROPERTIES C_STANDARD 23
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/web/live)
-  foreach(name gallery floating)
-    if(NOT TARGET ${name})
+  if(NOT VULKUI_EXAMPLES)
+    foreach(name gallery floating docs)
       add_subdirectory(../examples/${name} ${name})
-    endif()
+    endforeach()
+  endif()
+  set_target_properties(vulkui_docs PROPERTIES OUTPUT_NAME index
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/web/app)
+  foreach(name gallery floating)
     set_target_properties(${name} PROPERTIES OUTPUT_NAME index
       RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/web/${name})
   endforeach()
