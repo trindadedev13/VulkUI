@@ -5,10 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* every GPU with Vulkan accepts at least this */
-#define MAX_SIZE 4096
-#define MAX_LEVELS 13
-
 static bool create_image(VulkUIGPU *vk, VulkUITexture *t, VkFormat format,
                          uint32_t levels)
 {
@@ -159,39 +155,6 @@ bool vulkui_gpu_update_atlas(VulkUIGPU *vk, VkCommandBuffer cmd, VulkUIAtlas *a)
 
 /* ---- images ---- */
 
-static uint32_t half(uint32_t size)
-{
-        return size > 1 ? size / 2 : 1;
-}
-
-/* Half of the size. The pixels that are not seen do not count for the color. */
-static void shrink(const uint8_t *from, uint32_t w, uint32_t h, uint8_t *to)
-{
-        uint32_t x, y, c, k;
-
-        for (y = 0; y < half(h); ++y)
-                for (x = 0; x < half(w); ++x, to += 4) {
-                        uint32_t sum[4] = { 0 };
-
-                        for (k = 0; k < 4; ++k) {
-                                uint32_t px = x * 2 + (k & 1 && w > 1);
-                                uint32_t py = y * 2 + (k & 2 && h > 1);
-                                const uint8_t *p =
-                                        from + ((size_t)py * w + px) * 4;
-
-                                for (c = 0; c < 3; ++c)
-                                        sum[c] += (uint32_t)p[c] * p[3];
-                                sum[3] += p[3];
-                        }
-                        for (c = 0; c < 3; ++c)
-                                to[c] = (uint8_t)(sum[3] ? (sum[c] +
-                                                            sum[3] / 2) /
-                                                                   sum[3] :
-                                                           0);
-                        to[3] = (uint8_t)((sum[3] + 2) / 4);
-                }
-}
-
 /* smaller versions of the image, for when it is drawn small */
 static bool create_picture(VulkUIGPU *vk, VulkUITexture *t,
                            const VulkUIPicture *p)
@@ -212,7 +175,7 @@ static bool create_picture(VulkUIGPU *vk, VulkUITexture *t,
         for (;;) {
                 size_t bytes = (size_t)w * h * 4;
 
-                if (w <= MAX_SIZE && h <= MAX_SIZE) {
+                if (w <= MAX_TEXTURE_SIZE && h <= MAX_TEXTURE_SIZE) {
                         if (levels == 0) {
                                 t->width = w;
                                 t->height = h;
@@ -229,11 +192,11 @@ static bool create_picture(VulkUIGPU *vk, VulkUITexture *t,
                 }
                 if ((w == 1 && h == 1) || levels == MAX_LEVELS)
                         break;
-                shrink(level, w, h, level + bytes);
+                vulkui_shrink(level, w, h, level + bytes);
                 level += bytes;
                 at += bytes;
-                w = half(w);
-                h = half(h);
+                w = vulkui_half(w);
+                h = vulkui_half(h);
         }
         size = at + (size_t)w * h * 4;
         ok = create_image(vk, t, VK_FORMAT_R8G8B8A8_UNORM, levels) &&

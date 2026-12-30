@@ -4,7 +4,8 @@
 
     python3 build.py PICTURES OUTPUT
 
-PICTURES is what vulkui_pictures wrote. Nothing is written twice: the guide is
+PICTURES is what vulkui_pictures wrote, and WEB what docs/CMakeLists.txt makes with
+Emscripten, for examples that run in the page. Nothing is written twice: the guide is
 the README, the reference is the comments of the headers, and the components are
 examples.h, which is also what draws their pictures. Needs only Python."""
 import html
@@ -24,6 +25,8 @@ HEADERS = [
     ("material", "Material", "the components of Material 3"),
     ("app", "App", "the windows and the loop, in every system"),
     ("vulkan", "Vulkan", "for who already has a Vulkan surface and a loop"),
+    ("webgpu", "WebGPU", "the same, with a WebGPU surface"),
+    ("surface", "Surface", "what is the same with both"),
 ]
 # parts of the README that are not for who only uses the library, or that have a
 # page of their own
@@ -390,14 +393,17 @@ def write_components():
         ' It is C23, but the library does not ask for it: <a href="guide.html#adding-it-to-a-project">see the guide</a>.'
         " In that code <code>page</code> is a "
         + f"<code>{link('VulkUIColumn')}</code>, <code>area</code> is the whole picture, and the variables are"
-        " static so that each example is complete: in a program, they go in your own struct.</p></div>"
+        " static so that each example is complete: in a program, they go in your own struct.</p>"
+        "<p id=live-note hidden>This browser has WebGPU, so they are not only pictures: that same code is running here.</p></div>"
     ]
     side = []
+    count = 0
     for m in EXAMPLE.finditer(read("docs", "examples.h")):
         if m["group"]:
             side.append(f'<a href="#group-{slug(m["group"])}">{m["group"]}</a>')
             body.append(f'<h2 id="group-{slug(m["group"])}">{m["group"]}</h2>')
             continue
+        count += 1
         name, title = m["name"], m["title"]
         text = " ".join(x.strip(" *") for x in m["text"].split("\n"))
         code = "\n".join(x[8:] for x in m["code"].split("\n"))
@@ -410,11 +416,13 @@ def write_components():
         found.append((title, "component", f"components.html#{name}"))
         body.append(
             f'<section class="example"><div><h3 id="{name}">{esc(title)}</h3><p>{markdown_words(text)}</p>{see}'
-            f'<picture><source srcset="img/{name}_dark.png" media="(prefers-color-scheme:dark)">'
+            f'<div class="live"><picture><source srcset="img/{name}_dark.png" media="(prefers-color-scheme:dark)">'
             f'<img src="img/{name}.png" width="{w // 2}" height="{h // 2}" alt="{esc(title)}, drawn by the code" loading="lazy"></picture>'
+            f'<canvas data-vulkui-window="{count}" data-vulkui-scroll="page" aria-label="{esc(title)}" hidden></canvas></div>'
             f"</div>{code_block(code)}</section>"
         )
-    page("components.html", "Components", "".join(body), "All the components of VulkUI, with their code.", "".join(side))
+    page("components.html", "Components", "".join(body), "All the components of VulkUI, with their code.", "".join(side),
+         '<script src="live.js"></script>' if WEB else "")
 
 
 def web_font(font):
@@ -505,18 +513,19 @@ def write_index():
     readme = read("README.md")
     program = re.search(r"## A whole program\n\n```c\n(.*?)\n```\n\n(.*?)\n\n\[", readme, re.S)
     features = re.search(r"^((?:- .*\n(?:  .*\n)*)+)", readme, re.M).group(1)
-    systems = re.search(r"(\| System .*?)\n\n", readme, re.S).group(1)
+    demo = '<a class="button quiet" href="gallery/index.html">Try it here</a>' if WEB else ""
+    systems = re.search(r"(\| System .*?)\n\n", readme, re.S).group(1).replace("](#", "](guide.html#")
     page(
         "index.html",
         "VulkUI",
-        f"""<div class="hero"><div><h1>Material 3 interfaces in&nbsp;C, drawn with Vulkan</h1>
-<p>A small immediate-mode library. The same program runs on Android, Linux, Windows and macOS.</p>
-<p class="actions"><a class="button" href="guide.html">Read the guide</a><a class="button quiet" href="components.html">See the components</a></p></div>
+        f"""<div class="hero"><div><h1>Material 3 interfaces in&nbsp;C, drawn with Vulkan or WebGPU</h1>
+<p>A small immediate-mode library. The same program runs on Android, Linux, Windows, macOS and in a browser.</p>
+<p class="actions"><a class="button" href="guide.html">Read the guide</a><a class="button quiet" href="components.html">See the components</a>{demo}</p></div>
 <div class="phones">{phones}</div></div>
 <section class="band split"><div><h2>A whole program</h2>{markdown(program.group(2))}</div>{code_block(program.group(1))}</section>
 <section class="band tint"><h2>What it has</h2><div class="features">{markdown(features)}</div></section>
 <section class="band"><h2>Where it runs</h2>{markdown(systems)}</section>""",
-        "A small immediate-mode UI library in C, drawn with Vulkan, with the components of Material 3.",
+        "A small immediate-mode UI library in C, drawn with Vulkan or WebGPU, with the components of Material 3.",
     )
 
 
@@ -529,10 +538,13 @@ def main():
     write_components()
     write_icons()
     write_index()
-    for file in "style.css", "site.js", "icons.js", "icon.svg":
+    for file in "style.css", "site.js", "live.js", "icons.js", "icon.svg":
         shutil.copy(os.path.join(HERE, "web", file), OUT)
     shutil.copy(f"{PICTURES}/theme.css", OUT)
     shutil.copy(os.path.join(HERE, "floating.png"), f"{OUT}/img")
+    if WEB:
+        shutil.copytree(os.path.join(WEB, "live"), f"{OUT}/live", dirs_exist_ok=True)
+        shutil.copytree(os.path.join(WEB, "gallery"), f"{OUT}/gallery", dirs_exist_ok=True)
     with open(f"{OUT}/search.js", "w", encoding="utf-8") as f:
         f.write("const FOUND = " + json.dumps(found, separators=(",", ":")) + ";\n")
     check()
@@ -557,8 +569,9 @@ def check():
     print(f"{len(pages)} pages, {len(links)} links, {len(names)} names")
 
 
-if len(sys.argv) != 3:
+if len(sys.argv) not in (3, 4):
     sys.exit(__doc__)
 PICTURES, OUT = sys.argv[1], sys.argv[2]
+WEB = sys.argv[3] if len(sys.argv) > 3 else ""
 VERSION = ".".join(re.findall(r"VERSION_M\w+ (\d+)", read("include", "vulkui", "vulkui.h")))
 main()

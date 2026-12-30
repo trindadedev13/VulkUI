@@ -98,6 +98,49 @@ jobs:
           path: package
           if-no-files-found: error
 
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EMSDK_VERSION: 7.0.5 # the same as in docs.yml
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Emscripten
+        run: |
+          git clone -q --depth 1 -b "$EMSDK_VERSION" \
+            https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Build
+        run: |
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON
+          cmake --build build --parallel
+
+      - name: Test in Chrome, with a GPU made of software
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/web" playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
+            node tests/web.js build/examples
+
+      - name: Make the package, and build the gallery with it
+        run: |
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          cmake --install build --prefix package
+          emcmake cmake -S "$GALLERY" -B build-gallery -DCMAKE_BUILD_TYPE=Release \
+            -DGALLERY_FIND_VULKUI=ON -Dvulkui_DIR="$PWD/package/lib/cmake/vulkui"
+          cmake --build build-gallery
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vulkui-web
+          path: package
+          if-no-files-found: error
+
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

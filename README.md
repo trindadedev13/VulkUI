@@ -1,7 +1,8 @@
 # VulkUI
 
-A small immediate-mode UI library in C, drawn with Vulkan. The same program runs on
-Android, Linux, Windows and macOS.
+A small immediate-mode UI library in C, drawn with Vulkan, or with WebGPU in a
+browser. The same program runs on Android, Linux, Windows, macOS and the web:
+[try it](https://trindadedev13.github.io/VulkUI/gallery/).
 
 **[Documentation](https://trindadedev13.github.io/VulkUI/)**: a guide, every component
 with its picture and code, the reference and the icons.
@@ -132,6 +133,7 @@ Windows is a Release build.
 | Linux, with X11 or Wayland | GLFW 3.3 |
 | Windows | GLFW 3.3 |
 | macOS | GLFW 3.3 and MoltenVK, from the Vulkan SDK or Homebrew |
+| A browser with WebGPU | Emscripten 7; see [In a browser](#in-a-browser) |
 
 If CMake does not find GLFW or the Vulkan headers, it downloads them. `libvulkan` is
 loaded when the program runs.
@@ -195,6 +197,7 @@ The headers are the documentation:
 | [`vulkui/icons.h`](include/vulkui/icons.h) | the names of the icons |
 | [`vulkui/app.h`](include/vulkui/app.h) | the window and the loop, in every system |
 | [`vulkui/vulkan.h`](include/vulkui/vulkan.h) | for who already has a Vulkan surface and a loop; link only `vulkui::vulkui` |
+| [`vulkui/webgpu.h`](include/vulkui/webgpu.h) | the same with a WebGPU surface, when built with Emscripten |
 
 Types are called `VulkUISomething`, functions `vulkui_something()` and constants
 `VULKUI_SOMETHING`. The ones of `material.h` start with `M3` and `m3_`.
@@ -324,6 +327,43 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 }
 ```
 
+## In a browser
+
+With [Emscripten](https://emscripten.org) 7 the program becomes a page. Nothing in it
+changes, not even the loop:
+
+```bash
+emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON
+cmake --build build-web
+python3 -m http.server -d build-web/examples/gallery
+```
+
+And <http://localhost:8000/gallery.html> has it. A browser only gives WebGPU to
+`https://` and to `localhost`. For your own program, in CMake:
+
+```cmake
+if(EMSCRIPTEN)
+  set_target_properties(program PROPERTIES SUFFIX .html)
+endif()
+```
+
+That page is only a canvas. To put it in one of yours, make the `.js` instead of the
+`.html`, and give it a canvas and what to do if there is no WebGPU:
+
+```html
+<canvas id="canvas" style="width: 400px; height: 600px"></canvas>
+<script>
+  var Module = { onVulkUIFail: (why) => alert(why) };
+</script>
+<script src="program.js"></script>
+```
+
+- The other windows float over the page, or go in `<canvas data-vulkui-window="ID">`.
+- `data-vulkui-scroll="page"` in a canvas leaves the wheel, and the fingers that go up or
+  down, to the page.
+- A page can not read the fonts of the system: Roboto goes inside of the `.wasm`, and is
+  1 MB of it. `-DVULKUI_WEB_FONTS=/folder` uses the ones of a folder.
+
 ## Limits
 
 - Any character that is in the font is drawn, but one by one: no right-to-left text,
@@ -333,6 +373,8 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 - On computers the theme starts light: GLFW does not tell which one the system uses.
 - In Android the windows that float end with the process: it is kept while one is visible,
   but not by "force stop" nor by some manufacturers.
+- In a browser, without WebGPU it only says so: there is no version for WebGL. All the
+  windows share a thread, so a slow one stops the others.
 - No iOS.
 - Version 0.3: the API may still change.
 
@@ -383,10 +425,11 @@ the screen with `vulkui_find_text()`.
 | `src/widgets.c`, `color_picker.c` | the simple widgets |
 | `src/spring.c` | animations |
 | `src/gpu_*.c` | the Vulkan renderer |
+| `src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
 | `src/app/app.c` | the loop, the same for all systems |
-| `src/app/android/`, `src/app/desktop/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own |
-| `docs/` | the site: `build.py` makes it from this file, the headers and `examples.h`, which also draws the pictures |
-| `shaders/` | run `build.sh` after changing one (uses `glslangValidator`) |
+| `src/app/android/`, `src/app/desktop/`, `src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; in a browser each window is a fiber |
+| `docs/` | the site: `build.py` makes it from this file, the headers and `examples.h`, which also draws the pictures and runs in the page |
+| `shaders/` | the same shader in GLSL and WGSL; run `build.sh` after changing one (uses `glslangValidator`) |
 | `icons/` | `build.py` makes the font of icons from the names in `names.txt` |
 
 To make the site, with what the tests need and Python, and see it in `build/docs/site`:
@@ -395,6 +438,8 @@ To make the site, with what the tests need and Python, and see it in `build/docs
 cmake -B build -DVULKUI_DOCS=ON -DVULKUI_DOCS_FONTS=/folder/with/Roboto-Regular.ttf
 cmake --build build --target docs
 ```
+
+`docs/CMakeLists.txt` says how to have the examples running in it.
 
 The only class that is not from Android, 768 bytes that hear the touches of a window that
 floats, is written by `src/app/android/listener.py`, without Java.

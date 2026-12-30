@@ -20,5 +20,8 @@ if(ANDROID)
 else()
   add_executable(gallery WIN32 ${SOURCES})
 endif()
+if(EMSCRIPTEN) # a page, not only a script
+  set_target_properties(gallery PROPERTIES SUFFIX .html)
+endif()
 target_link_libraries(gallery PRIVATE vulkui::app)
 set_target_properties(gallery PROPERTIES C_STANDARD 11)

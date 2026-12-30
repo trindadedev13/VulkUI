@@ -34,21 +34,27 @@ function(vulkui_library name)
   endif()
 endfunction()
 
+if(EMSCRIPTEN) # a browser has WebGPU, not Vulkan
+  set(RENDERER src/webgpu.c)
+else()
+  set(RENDERER
+    src/gpu_capture.c
+    src/gpu_commands.c
+    src/gpu_device.c
+    src/gpu_frame.c
+    src/gpu_memory.c
+    src/gpu_pipeline.c
+    src/gpu_swapchain.c
+    src/gpu_texture.c)
+endif()
 add_library(vulkui STATIC
+  ${RENDERER}
   src/color.c
   src/color_picker.c
   src/context.c
   src/draw.c
   src/edit.c
   src/font.c
-  src/gpu_capture.c
-  src/gpu_commands.c
-  src/gpu_device.c
-  src/gpu_frame.c
-  src/gpu_memory.c
-  src/gpu_pipeline.c
-  src/gpu_swapchain.c
-  src/gpu_texture.c
   src/hct.c
   src/image.c
   src/input.c
@@ -95,7 +101,12 @@ target_include_directories(vulkui PUBLIC
   $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
 target_include_directories(vulkui PRIVATE src)
 target_include_directories(vulkui SYSTEM PRIVATE third_party)
-vulkui_find_vulkan_headers(vulkui)
+if(EMSCRIPTEN)
+  include(cmake/Web.cmake)
+  vulkui_web_library(vulkui)
+else()
+  vulkui_find_vulkan_headers(vulkui)
+endif()
 target_link_libraries(vulkui PUBLIC ${CMAKE_DL_LIBS})
 if(UNIX)
   target_link_libraries(vulkui PUBLIC m)
@@ -116,6 +127,11 @@ if(VULKUI_APP)
     target_link_libraries(vulkui_app PUBLIC android log)
     # nothing in the program calls it, only Android
     target_link_options(vulkui_app INTERFACE -Wl,-u,ANativeActivity_onCreate)
+  elseif(EMSCRIPTEN)
+    add_library(vulkui_app STATIC
+      src/app/app.c
+      src/app/web/web.c)
+    vulkui_web_app(vulkui_app)
   else()
     vulkui_find_glfw()
     add_library(vulkui_app STATIC
@@ -139,7 +155,7 @@ if(VULKUI_EXAMPLES)
   add_subdirectory(examples/gallery)
   add_subdirectory(examples/floating)
 endif()
-if((VULKUI_TESTS OR VULKUI_DOCS) AND NOT ANDROID) # it uses vulkui_headless
+if((VULKUI_TESTS OR VULKUI_DOCS) AND NOT ANDROID AND NOT EMSCRIPTEN) # it uses vulkui_headless
   enable_testing()
   add_subdirectory(tests)
 endif()
