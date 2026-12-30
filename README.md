@@ -116,9 +116,10 @@ target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 
 | Library | What it has |
 | --- | --- |
-| `vulkui::vulkui` | the core, which the other two bring with them |
+| `vulkui::vulkui` | the core, which the others bring with them |
 | `vulkui::app` | the window and the loop |
 | `vulkui::md3` | Material 3; leave it out to [use only the core](#without-material) |
+| `vulkui::glass` | [Liquid Glass](#liquid-glass), the look of iOS 26; with `md3` or without it |
 
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
 
@@ -149,6 +150,40 @@ Windows is a Release build.
 If CMake does not find GLFW or the Vulkan headers, it downloads them. `libvulkan` is
 loaded when the program runs.
 
+## Liquid Glass
+
+[`vulkui/glass.h`](glass/include/vulkui/glass.h) has widgets that look and move as the
+ones of iOS 26 and macOS 26, in every system. They blur what is behind them, bend it near
+their edges, and grow under the finger:
+
+```c
+#include <vulkui/app.h>
+#include <vulkui/glass.h>
+
+// The contents come first: the glass shows what was already drawn.
+vulkui_draw_image(ui, photo, screen, 0);
+if (glass_button(ui, ID_SAVE, r, 0, "Save", GLASS_PROMINENT))
+        save();
+glass_tab_bar(ui, ID_TABS, &(GlassTabBar){ .items = tabs, .n = 3 }, &tab);
+```
+
+| | |
+| --- | --- |
+| Material | regular, clear and prominent pieces, and two that melt together as drops |
+| Buttons | with an icon and a text, groups in a single piece, only a text |
+| Choosing | switch, slider and segmented control, with a knob that turns into a lens |
+| Bars | the tab bar that floats, with a round button next to it; the top bar, that shows the large title of a list when it is gone |
+| Contents | grouped lists, text and search fields, progress |
+| Over the rest | menus that grow from their button, alerts, sheets |
+
+The colors follow the light or dark theme of the system; `glass_set_theme()` changes that
+and the accent. [`examples/glass`](examples/glass) shows all of it.
+
+It is made with `vulkui_draw_glass()`, of the core, that any widget can use. To see what is
+behind, the GPU has to stop and copy that part of the screen. Pieces that do not cover each
+other share a copy, and a program without glass pays nothing. If the screen cannot be
+copied, the glass is a plain translucent color.
+
 ## Without Material
 
 `vulkui/vulkui.h` has no widgets and no theme: only touch, layout, text, drawing and
@@ -173,7 +208,7 @@ static bool button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label)
 
 `vulkui_editor()` is a text field without its box, and `vulkui_set_background()` changes
 what is behind everything, that is white. `-DVULKUI_MD3=OFF` does not even build
-Material 3. It can also be added later: the two work in the same window.
+Material 3, nor `-DVULKUI_GLASS=OFF` Liquid Glass. They can also be added later: all of them work in the same window.
 
 ## More windows
 
@@ -234,13 +269,15 @@ The headers are the documentation:
 | --- | --- |
 | [`vulkui/vulkui.h`](core/include/vulkui/vulkui.h) | the core: touch, layout, text, drawing and animations |
 | [`vulkui/md3.h`](md3/include/vulkui/md3.h) | Material 3: themes, shapes and components; link `vulkui::md3` |
+| [`vulkui/glass.h`](glass/include/vulkui/glass.h) | Liquid Glass: its theme and components; link `vulkui::glass` |
 | [`vulkui/icons.h`](core/include/vulkui/icons.h) | the names of the icons |
 | [`vulkui/app.h`](core/include/vulkui/app.h) | the window and the loop, in every system |
 | [`vulkui/vulkan.h`](core/include/vulkui/vulkan.h) | for who already has a Vulkan surface and a loop; link only `vulkui::vulkui` |
 | [`vulkui/webgpu.h`](core/include/vulkui/webgpu.h) | the same with a WebGPU surface, when built with Emscripten |
 
 Types are called `VulkUISomething`, functions `vulkui_something()` and constants
-`VULKUI_SOMETHING`. The components of `md3.h` start with `M3` and `m3_`.
+`VULKUI_SOMETHING`. The components of `md3.h` start with `M3` and `m3_`, and
+the ones of `glass.h` with `Glass` and `glass_`.
 
 ### Ids
 
@@ -608,7 +645,9 @@ the screen with `vulkui_find_text()`.
 | `md3/src/module.c` | what joins it to the core, and what it remembers |
 | `md3/src/theme.c`, `hct.c`, `shapes.c`, `state.c` | the themes, their colors, the shapes, and how what is touched looks |
 | `md3/src/modal.c`, `scrollbar.c`, `widgets.c`, `color_picker.c` | sheets, dialogs, scrollbars and the simple widgets |
+| `glass/` | Liquid Glass, in the same way; `surface.c` is the material |
 | `core/src/gpu_*.c` | the Vulkan renderer |
+| `core/src/backdrop.c`, `gpu_backdrop.c` | when a glass needs a copy of what is behind it, and the copy |
 | `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
 | `core/src/app/app.c` | the loop, the same for all systems |
 | `core/src/app/android/`, `core/src/app/desktop/`, `core/src/app/ios/`, `core/src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; on iOS, it is for UIKit; in a browser each window is a fiber |
