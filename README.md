@@ -582,7 +582,9 @@ tests/ios/run.sh build-test screen
 `tests/pictures` takes pictures of all of the gallery: `-DGALLERY_TOUR=ON` builds one that
 goes through its pages by itself, and through other windows, and `take.sh` takes one of the
 whole screen for each thing that it shows. The VulkUI workflow does it in every system, and
-leaves them in its `Gallery` artifact.
+leaves them in its `Gallery` artifact, next to the gallery itself, ready to run. An artifact
+forgets what can be executed, so on Linux and macOS it needs `chmod +x gallery` first. On
+Linux it also needs GLFW (`libglfw3`), and on macOS, MoltenVK.
 
 `tests/input` has a program that asks to be touched and typed on, in two windows. The
 workflow does it with the mouse, the finger and the keyboard of each system.

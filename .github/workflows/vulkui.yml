@@ -181,6 +181,14 @@ jobs:
           tests/pictures/take.sh tour.txt pictures pwsh -File tests/pictures/windows.ps1 ||
             (cat tour.txt; exit 1)
 
+      - name: Put the gallery next to its pictures
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+          Windows) cp build-gallery/Release/gallery.exe pictures ;;
+          *) cp build-gallery/gallery pictures ;;
+          esac
+
       - uses: actions/upload-artifact@v7
         with:
           name: gallery-${{ matrix.system }}
@@ -275,6 +283,14 @@ jobs:
             booted dev.trindade.vulkui.gallery
           tests/pictures/take.sh tour-ios.txt pictures-ios xcrun simctl io booted screenshot
 
+      - name: Put the gallery next to its pictures (iOS)
+        if: ${{ !cancelled() && steps.ios-pictures.outcome == 'success' }}
+        run: | # in .zip and .ipa, or the program could not be executed after the artifact
+          ditto -c -k --keepParent apps/gallery.app pictures-ios/gallery-simulator.zip
+          mkdir build-ios/Payload # for an iPhone, and not signed
+          mv build-ios/gallery-iphoneos/gallery.app build-ios/Payload
+          ditto -c -k --keepParent build-ios/Payload pictures-ios/gallery-unsigned.ipa
+
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.ios-pictures.outcome == 'success' }}
         with:
@@ -339,6 +355,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
             tests/pictures/desktop.sh \
             node tests/pictures/web.js build-tour pictures import -window root
+          cp build-gallery/gallery.{html,js,wasm} pictures
 
       - uses: actions/upload-artifact@v7
         with:
@@ -479,6 +496,7 @@ jobs:
           adb shell am start -W -n dev.trindade.vulkui.gallery/android.app.NativeActivity
           tests/pictures/take.sh tour.txt pictures bash -c 'adb exec-out screencap -p > "$1"' - ||
             (adb logcat -d | grep -iE 'vulkui|vulkan|gallery|DEBUG' | tail -n 60; tail emulator.txt; exit 1)
+          cp apks/gallery.apk pictures
 
       - uses: actions/upload-artifact@v7
         with:
@@ -486,7 +504,7 @@ jobs:
           path: pictures
           if-no-files-found: error
 
-  pictures: # all of them in one artifact, with a folder for each system
+  pictures: # all of them, and the programs, in one artifact, with a folder for each system
     needs: [desktop, web, android]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
