@@ -70,8 +70,66 @@ void vulkui_quit(VulkUIApp *);
  * to stop using it before vulkui_main() returns. */
 void vulkui_wake(VulkUIApp *);
 
-/* ANativeActivity * in Android, GLFWwindow * in the others */
+/* ANativeActivity * in Android, or NULL in a window that floats; GLFWwindow * in
+ * the others */
 void *vulkui_native_handle(VulkUIApp *);
+
+/* ---- windows that float over the other apps ----
+ *
+ * Only in Android; in the others vulkui_float_open() returns false. They need
+ * android.permission.SYSTEM_ALERT_WINDOW in the manifest, and that the user
+ * allows it in the settings:
+ *
+ *      if (!vulkui_float_allowed(app))
+ *              vulkui_float_ask(app);
+ *      else
+ *              vulkui_float_open(app, ID_BUBBLE,
+ *                                &(VulkUIFloat){ .run = bubble,
+ *                                                .width = 64, .height = 64 });
+ *
+ * Each one runs a function like vulkui_main(), in a thread of its own and with a
+ * VulkUIApp and a VulkUI of its own: it calls vulkui_open() and
+ * vulkui_next_frame(), and everything that works on the screen works there. It
+ * stays open when vulkui_main() returns, until its function returns too. What it
+ * shares with others needs a mutex or atomics, and vulkui_wake_all() when it
+ * changes. */
+
+typedef struct VulkUIFloat {
+        int (*run)(VulkUIApp *, void *data);
+        void *data; /* it may outlive vulkui_main(): no local variables */
+        /* in dp; a width or height of 0 is the one of the screen */
+        float x, y, width, height;
+        /* what is not drawn shows what is behind; if not, the background of the
+         * theme */
+        bool transparent;
+} VulkUIFloat;
+
+/* the user may allow it, or not, at any time */
+bool vulkui_float_allowed(VulkUIApp *);
+/* opens the settings where it is allowed */
+void vulkui_float_ask(VulkUIApp *);
+
+/* The id is chosen by the program, and any window can use it. If there already
+ * is one with it, does nothing. False if it is not allowed. */
+bool vulkui_float_open(VulkUIApp *, VulkUIID, const VulkUIFloat *);
+/* all the windows get a new frame when one of these closes */
+bool vulkui_float_is_open(VulkUIApp *, VulkUIID);
+/* its vulkui_next_frame() returns false, as in vulkui_quit() */
+void vulkui_float_close(VulkUIApp *, VulkUIID);
+
+/* These are for the window that floats itself; on the screen they do nothing.
+ *
+ * From now on, dragging from this part moves the window. A tap there still is for
+ * the program, so it can have buttons, or be all of it. */
+void vulkui_float_handle(VulkUIApp *, VulkUIRect);
+/* in dp; it never leaves the screen */
+void vulkui_float_move(VulkUIApp *, float x, float y);
+void vulkui_float_resize(VulkUIApp *, float width, float height);
+
+/* Opens the app on the whole screen, or brings it back. */
+void vulkui_show_screen(VulkUIApp *);
+/* vulkui_wake() for every window of the program */
+void vulkui_wake_all(VulkUIApp *);
 
 #ifdef __cplusplus
 }

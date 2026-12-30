@@ -79,39 +79,11 @@ static void to_utf8(const jchar *s, size_t n, size_t cursor, VulkUITyped *out)
 
 /* ---- JNI ---- */
 
-static jmethodID method(JNIEnv *env, jobject o, const char *name,
-                        const char *type)
-{
-        jclass c = (*env)->GetObjectClass(env, o);
-        jmethodID m = (*env)->GetMethodID(env, c, name, type);
-
-        (*env)->DeleteLocalRef(env, c);
-        return m;
-}
-
-#define CALL(kind, o, name, type, ...)                                 \
-        (*env)->Call##kind##Method(env, o, method(env, o, name, type), \
-                                   ##__VA_ARGS__)
-
-static jobject make(JNIEnv *env, const char *class, const char *type, ...)
-{
-        jclass c = (*env)->FindClass(env, class);
-        va_list args;
-        jobject o;
-
-        va_start(args, type);
-        o = (*env)->NewObjectV(
-                env, c, (*env)->GetMethodID(env, c, "<init>", type), args);
-        va_end(args);
-        (*env)->DeleteLocalRef(env, c);
-        return o;
-}
-
 static jobject input_manager(VulkUIAndroid *a, JNIEnv *env)
 {
         jstring name = (*env)->NewStringUTF(env, "input_method");
 
-        return CALL(Object, a->activity->clazz, "getSystemService",
+        return CALL(Object, a->context, "getSystemService",
                     "(Ljava/lang/String;)Ljava/lang/Object;", name);
 }
 
@@ -119,26 +91,35 @@ static jobject input_manager(VulkUIAndroid *a, JNIEnv *env)
 
 static void create_edit(VulkUIAndroid *a, JNIEnv *env)
 {
-        jobject edit = make(env, "android/widget/EditText",
-                            "(Landroid/content/Context;)V", a->activity->clazz);
+        jobject edit = vulkui_jni_make(env, "android/widget/EditText",
+                                       "(Landroid/content/Context;)V",
+                                       a->context);
         /* at the top, so that Android has no reason to move the window */
-        jobject size = make(env, "android/view/ViewGroup$LayoutParams", "(II)V",
-                            -1, -2);
+        jobject size = vulkui_jni_make(
+                env, "android/view/ViewGroup$LayoutParams", "(II)V", -1, -2);
 
         CALL(Void, edit, "setSingleLine", "()V");
         CALL(Void, edit, "setImeOptions", "(I)V", IME_DONE_NO_FULLSCREEN);
         CALL(Void, edit, "setSaveEnabled", "(Z)V", JNI_FALSE);
-        CALL(Void, a->activity->clazz, "addContentView",
-             "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V",
-             edit, size);
+        if (a->activity) {
+                CALL(Void, a->context, "addContentView",
+                     "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V",
+                     edit, size);
+        } else { /* behind, where a transparent window would show it */
+                CALL(Void, edit, "setAlpha", "(F)V", 0.0);
+                CALL(Void, a->floating.root, "addView",
+                     "(Landroid/view/View;ILandroid/view/ViewGroup$LayoutParams;)V",
+                     edit, 0, size);
+        }
         a->edit = (*env)->NewGlobalRef(env, edit);
 }
 
 static void limit_length(VulkUIAndroid *a, JNIEnv *env, size_t max)
 {
         jclass type = (*env)->FindClass(env, "android/text/InputFilter");
-        jobject limit = make(env, "android/text/InputFilter$LengthFilter",
-                             "(I)V", (jint)max);
+        jobject limit = vulkui_jni_make(
+                env, "android/text/InputFilter$LengthFilter", "(I)V",
+                (jint)max);
         jobjectArray filters = (*env)->NewObjectArray(env, 1, type, limit);
 
         CALL(Void, a->edit, "setFilters", "([Landroid/text/InputFilter;)V",
@@ -201,7 +182,7 @@ static bool keyboard_state(VulkUIAndroid *a, JNIEnv *env, bool *visible,
         jobject insets, ime;
         jclass c;
 
-        if (a->activity->sdkVersion < 30)
+        if (a->sdk < 30)
                 return false;
         insets = CALL(Object, a->edit, "getRootWindowInsets",
                       "()Landroid/view/WindowInsets;");
@@ -262,6 +243,8 @@ static void start_typing(VulkUIAndroid *a, JNIEnv *env, const VulkUITyped *t,
         get_text(a, env, &a->last);
         CALL(Void, a->edit, "setFocusableInTouchMode", "(Z)V", JNI_TRUE);
         CALL(Boolean, a->edit, "requestFocus", "()Z");
+        if (!a->activity)
+                vulkui_float_focus(a, env, true);
         a->typing = true;
         a->keyboard_asked = false;
         a->waited = 0;
@@ -282,6 +265,8 @@ static void look(VulkUIAndroid *a, JNIEnv *env)
         known = keyboard_state(a, env, &visible, &height);
         if (visible && !a->typing)
                 hide(a, env); /* it was refused while another app was open */
+        if (known && a->typing && !a->activity)
+                height = vulkui_float_lift(a, env, height);
 
         pthread_mutex_lock(&a->lock);
         /* if the program asked for another text, this one is old */
@@ -305,6 +290,7 @@ static void look(VulkUIAndroid *a, JNIEnv *env)
                 ALooper_wake(a->looper);
         /* after closing, waits a little to see if it did */
         if (!a->typing && !a->want_keyboard && !a->want_back &&
+            !a->want_move && !a->want_size && !a->finished &&
             ++a->waited > WAIT_TO_CLOSE)
                 set_timer(a, false);
         pthread_mutex_unlock(&a->lock);
@@ -314,7 +300,7 @@ static int on_timer(int fd, int events, void *data)
 {
         static VulkUITyped want;
         VulkUIAndroid *a = data;
-        JNIEnv *env = a->activity->env;
+        JNIEnv *env = a->env;
         uint64_t times;
         uint32_t revision;
         bool back, keyboard;
@@ -332,27 +318,34 @@ static int on_timer(int fd, int events, void *data)
         input = a->want_input;
         max = a->want_max;
         revision = a->want_revision;
+        /* here, not to lose what is asked from now on */
+        if (!a->edit)
+                set_timer(a, false);
         pthread_mutex_unlock(&a->lock);
 
-        (*env)->PushLocalFrame(env, 32);
+        (*env)->PushLocalFrame(env, 64);
+        if (!a->activity && !vulkui_float_update(a, env)) {
+                (*env)->PopLocalFrame(env, NULL);
+                return 0;
+        }
+        if (!a->activity && !a->floating.added)
+                keyboard = false;
         if (back)
-                CALL(Void, a->activity->clazz, "onBackPressed", "()V");
+                CALL(Void, a->context, "onBackPressed", "()V");
         if (keyboard && (!a->typing || revision != a->revision)) {
                 a->revision = revision;
                 start_typing(a, env, &want, input, max);
+                set_timer(a, true);
         } else if (!keyboard && a->typing) {
                 hide(a, env);
+                if (!a->activity)
+                        vulkui_float_focus(a, env, false);
                 a->typing = false;
                 a->waited = 0;
         }
         if (a->edit)
                 look(a, env);
-        else
-                set_timer(a, false);
-        if ((*env)->ExceptionCheck(env)) {
-                (*env)->ExceptionDescribe(env);
-                (*env)->ExceptionClear(env);
-        }
+        vulkui_jni_failed(env);
         (*env)->PopLocalFrame(env, NULL);
         return 1;
 }
@@ -361,16 +354,16 @@ bool vulkui_keyboard_open(VulkUIAndroid *a)
 {
         a->timer = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
         return a->timer >= 0 &&
-               ALooper_addFd(ALooper_forThread(), a->timer,
+               ALooper_addFd(a->main_looper, a->timer,
                              ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT,
                              on_timer, a) == 1;
 }
 
 void vulkui_keyboard_close(VulkUIAndroid *a)
 {
-        JNIEnv *env = a->activity->env;
+        JNIEnv *env = a->env;
 
-        ALooper_removeFd(ALooper_forThread(), a->timer);
+        ALooper_removeFd(a->main_looper, a->timer);
         close(a->timer);
         if (a->edit)
                 (*env)->DeleteGlobalRef(env, a->edit);

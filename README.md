@@ -11,7 +11,8 @@ Android, Linux, Windows and macOS.
 - Lists that scroll, cards that grow with what is in them, sheets and dialogs.
 - The keyboard of the system, with its accents, suggestions and corrections.
 - Text with any TrueType font, variable ones too, and 200 icons.
-- No global variables, no Java, and it only draws when something changes.
+- Windows that float over the other apps, in Android, next to the one on the screen.
+- No global variables in the interface, no Java, and it only draws when something changes.
 
 ## A whole program
 
@@ -115,6 +116,45 @@ Windows is a Release build.
 
 If CMake does not find GLFW or the Vulkan headers, it downloads them. `libvulkan` is
 loaded when the program runs.
+
+## Windows that float
+
+In Android, a program can have windows over the other apps, as the ones of a floating
+`Service`, and still have its own on the whole screen:
+
+```c
+static int bubble(VulkUIApp *app, void *data)
+{
+        VulkUI *ui = vulkui_open(app, NULL);
+
+        while (vulkui_next_frame(app)) {
+                const VulkUIFrame *f = vulkui_current_frame(ui);
+                VulkUIRect all = { 0, 0, f->width, f->height };
+
+                vulkui_float_handle(app, all); /* dragging it moves the window */
+                if (m3_fab(ui, 1, all, VULKUI_ICON_ADD, &(M3Fab){ .margin = 8 }))
+                        vulkui_show_screen(app);
+        }
+        return 0;
+}
+
+/* in vulkui_main() */
+vulkui_float_open(app, ID_BUBBLE, &(VulkUIFloat){ .run = bubble, .width = 72,
+                                                  .height = 72, .transparent = true });
+```
+
+<img src="docs/floating.png" width="300" alt="The bubble of one program over the gallery, which is another one">
+
+Each one has its own loop, in its own thread, and stays when the activity is closed.
+It needs no Java, no service and no other activity, only a permission in the manifest,
+which the user also has to allow (`vulkui_float_ask()`):
+
+```xml
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+```
+
+[`examples/floating`](examples/floating) has one that opens into a panel, with a text
+field, and shares a counter with the screen.
 
 ## The API
 
@@ -247,6 +287,8 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 - One finger. No selection of text yet.
 - No screen reader support.
 - On computers the theme starts light: GLFW does not tell which one the system uses.
+- Windows that float are only for Android. They end with the process: Android keeps it
+  while one is visible, but "force stop" and some manufacturers do not.
 - No iOS.
 - Version 0.3: the API may still change.
 
@@ -259,7 +301,7 @@ cmake -B build -DVULKUI_EXAMPLES=ON
 cmake --build build
 ```
 
-For Android, with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
+For Android (this one or `examples/floating`), with [vapk](https://github.com/trindadedev13/vapk) (`project.yml` says how to
 make a key):
 
 ```bash
@@ -301,6 +343,9 @@ the screen with `vulkui_find_text()`.
 | `src/app/android/`, `src/app/desktop/` | what is different in each one |
 | `shaders/` | run `build.sh` after changing one (uses `glslangValidator`) |
 | `icons/` | `build.py` makes the font of icons from the names in `names.txt` |
+
+The only class that is not from Android, 768 bytes that hear the touches of a window that
+floats, is written by `src/app/android/listener.py`, without Java.
 
 To add a system, write the functions at the end of `src/app/app_internal.h`.
 

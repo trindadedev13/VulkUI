@@ -127,11 +127,12 @@ static void on_destroy(ANativeActivity *activity)
 
         a->quit = true;
         unlock(a);
+        vulkui_windows_lock();
+        vulkui_windows_remove(a);
+        vulkui_windows_unlock();
         pthread_join(a->thread, NULL);
         vulkui_keyboard_close(a);
-        pthread_cond_destroy(&a->changed);
-        pthread_mutex_destroy(&a->lock);
-        free(a);
+        vulkui_android_free(a);
         activity->instance = NULL;
 }
 
@@ -146,8 +147,13 @@ ANativeActivity_onCreate(ANativeActivity *activity, void *saved, size_t size)
         if (!a)
                 abort();
         a->activity = activity;
-        pthread_mutex_init(&a->lock, NULL);
-        pthread_cond_init(&a->changed, NULL);
+        a->vm = activity->vm;
+        a->env = activity->env;
+        a->context = activity->clazz;
+        a->assets = activity->assetManager;
+        a->sdk = activity->sdkVersion;
+        a->main_looper = ALooper_forThread();
+        ALooper_acquire(a->main_looper);
 
         activity->instance = a;
         activity->callbacks->onNativeWindowCreated = on_window_created;
@@ -163,11 +169,9 @@ ANativeActivity_onCreate(ANativeActivity *activity, void *saved, size_t size)
         activity->callbacks->onWindowFocusChanged = on_focus;
         activity->callbacks->onDestroy = on_destroy;
 
-        if (!vulkui_keyboard_open(a) ||
-            pthread_create(&a->thread, NULL, vulkui_android_thread, a) != 0)
+        if (!vulkui_keyboard_open(a) || !vulkui_android_start(a))
                 abort();
-        pthread_mutex_lock(&a->lock);
-        while (!a->looper)
-                pthread_cond_wait(&a->changed, &a->lock);
-        pthread_mutex_unlock(&a->lock);
+        vulkui_windows_lock();
+        vulkui_windows_add(a);
+        vulkui_windows_unlock();
 }

@@ -29,6 +29,8 @@ bool vulkui_attach(VulkUI *ui, const VulkUISurface *surface)
         vk->error = ui->error;
         vk->width = surface->width;
         vk->height = surface->height;
+        vk->sized = surface->sized;
+        vk->transparent = surface->transparent;
         vk->capture = surface->capture;
         if (vulkui_gpu_open_device(vk, surface) &&
             vulkui_gpu_create_pipeline(vk) && vulkui_gpu_create_commands(vk) &&
@@ -209,13 +211,14 @@ static bool submit(VulkUIGPU *vk, VulkUI *ui, uint32_t image)
                                         (float)(bg >> 8 & 255) / 255.f,
                                         (float)(bg >> 16 & 255) / 255.f, 1.f } }
         };
+        static const VkClearValue nothing;
         VkRenderPassBeginInfo rp = {
                 .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
                 .renderPass = vk->render_pass,
                 .framebuffer = vk->framebuffers[image],
                 .renderArea = { .extent = vk->extent },
                 .clearValueCount = 1,
-                .pClearValues = &clear
+                .pClearValues = vk->transparent ? &nothing : &clear
         };
         VkSubmitInfo si = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                             .waitSemaphoreCount = 1,

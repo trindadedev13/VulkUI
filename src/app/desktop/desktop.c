@@ -333,6 +333,70 @@ void vulkui_wake(VulkUIApp *app)
         glfwPostEmptyEvent();
 }
 
+/* ---- windows that float: only in Android ---- */
+
+void vulkui_wake_all(VulkUIApp *app)
+{
+        vulkui_wake(app);
+}
+
+bool vulkui_float_allowed(VulkUIApp *app)
+{
+        (void)app;
+        return false;
+}
+
+void vulkui_float_ask(VulkUIApp *app)
+{
+        (void)app;
+}
+
+bool vulkui_float_open(VulkUIApp *app, VulkUIID id, const VulkUIFloat *config)
+{
+        (void)app;
+        (void)id;
+        (void)config;
+        return false;
+}
+
+bool vulkui_float_is_open(VulkUIApp *app, VulkUIID id)
+{
+        (void)app;
+        (void)id;
+        return false;
+}
+
+void vulkui_float_close(VulkUIApp *app, VulkUIID id)
+{
+        (void)app;
+        (void)id;
+}
+
+void vulkui_float_handle(VulkUIApp *app, VulkUIRect r)
+{
+        (void)app;
+        (void)r;
+}
+
+void vulkui_float_move(VulkUIApp *app, float x, float y)
+{
+        (void)app;
+        (void)x;
+        (void)y;
+}
+
+void vulkui_float_resize(VulkUIApp *app, float width, float height)
+{
+        (void)app;
+        (void)width;
+        (void)height;
+}
+
+void vulkui_show_screen(VulkUIApp *app)
+{
+        glfwFocusWindow(((VulkUIDesktop *)app)->window);
+}
+
 /* ---- */
 
 int main(void)

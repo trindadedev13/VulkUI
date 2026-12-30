@@ -85,7 +85,7 @@ struct VulkUIGPU {
         unsigned frame;
 
         uint32_t width, height; /* if the surface does not know */
-        bool capture;
+        bool sized, transparent, capture;
         VulkUIBuffer pictures_taken[FRAMES_IN_FLIGHT]; /* for vulkui_capture() */
         VkExtent2D taken_extent;
         unsigned taken; /* the last of them */
