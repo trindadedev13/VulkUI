@@ -36,7 +36,7 @@ jobs:
           - { os: windows-latest, package: vulkui-windows-x64 }
           - { os: macos-latest, package: vulkui-macos-arm64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0" # or it only works in the macOS of the runner
     steps:
@@ -104,6 +104,59 @@ jobs:
           path: package
           if-no-files-found: error
 
+      # In the job of macOS, and not in another one, because the machines with it
+      # are few and take long to get.
+      - name: Turn an iPhone on, in the simulator (iOS)
+        if: ${{ runner.os == 'macOS' && !cancelled() }}
+        run: | # it goes on starting while the next step builds
+          # or the keyboard would not be on the screen
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = sorted(k for k in devices if "iOS" in k and devices[k])[-1]
+          print(next(d["udid"] for d in devices[ios] if "iPhone" in d["name"]))')"
+
+      - name: Make the packages, and build the gallery with them (iOS)
+        id: ios
+        if: ${{ runner.os == 'macOS' && !cancelled() }}
+        run: |
+          unset MACOSX_DEPLOYMENT_TARGET
+          for sdk in iphoneos iphonesimulator; do
+            ios="-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=$sdk -DCMAKE_OSX_ARCHITECTURES=arm64
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release"
+            cmake -S . -B "build-ios/$sdk" $ios
+            cmake --build "build-ios/$sdk" --parallel
+            cmake --install "build-ios/$sdk" --prefix "package-ios/$sdk"
+            cmake -S "$GALLERY" -B "build-ios/gallery-$sdk" $ios -DGALLERY_FIND_VULKUI=ON \
+              -Dvulkui_DIR="$PWD/package-ios/$sdk/lib/cmake/vulkui"
+            cmake --build "build-ios/gallery-$sdk" --parallel
+          done
+          cmake -S tests/ios -B build-ios/test $ios
+          cmake --build build-ios/test --parallel
+          mkdir apps
+          mv build-ios/test/ios_test.app build-ios/gallery-iphonesimulator/gallery.app apps
+
+      - name: Test in the simulator (iOS)
+        id: simulator
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        run: |
+          xcrun simctl bootstatus booted > /dev/null
+          tests/ios/run.sh apps screen
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        with:
+          name: ios-screen
+          path: screen
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        with:
+          name: vulkui-ios
+          path: package-ios
+          if-no-files-found: error
+
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -144,58 +197,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: vulkui-web
-          path: package
-          if-no-files-found: error
-
-  ios:
-    runs-on: macos-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - name: Turn an iPhone on, in the simulator
-        run: | # it goes on starting while the next step builds
-          # or the keyboard would not be on the screen
-          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          xcrun simctl boot "$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          ios = sorted(k for k in devices if "iOS" in k and devices[k])[-1]
-          print(next(d["udid"] for d in devices[ios] if "iPhone" in d["name"]))')"
-
-      - name: Make the packages, and build the gallery with them
-        run: |
-          for sdk in iphoneos iphonesimulator; do
-            ios="-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=$sdk -DCMAKE_OSX_ARCHITECTURES=arm64
-              -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release"
-            cmake -S . -B "build/$sdk" $ios
-            cmake --build "build/$sdk" --parallel
-            cmake --install "build/$sdk" --prefix "package/$sdk"
-            cmake -S "$GALLERY" -B "build-gallery/$sdk" $ios -DGALLERY_FIND_VULKUI=ON \
-              -Dvulkui_DIR="$PWD/package/$sdk/lib/cmake/vulkui"
-            cmake --build "build-gallery/$sdk" --parallel
-          done
-          cmake -S tests/ios -B build/test $ios
-          cmake --build build/test --parallel
-          mkdir apps
-          mv build/test/ios_test.app build-gallery/iphonesimulator/gallery.app apps
-
-      - name: Test in the simulator
-        run: |
-          xcrun simctl bootstatus booted > /dev/null
-          tests/ios/run.sh apps screen
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: ios-screen
-          path: screen
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: vulkui-ios
           path: package
           if-no-files-found: error
 
