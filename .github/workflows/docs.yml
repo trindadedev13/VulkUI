@@ -1,0 +1,56 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  pull_request: # only makes it, to know that it still can
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one at a time, and never stops in the middle of a deploy
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the Vulkan driver and the font
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libvulkan-dev \
+            mesa-vulkan-drivers vulkan-validationlayers fonts-roboto-unhinted
+
+      - name: Make the site
+        run: |
+          font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
+          cmake -S . -B build -DVULKUI_APP=OFF -DVULKUI_DOCS=ON \
+            -DVULKUI_DOCS_FONTS="$(dirname "$font")"
+          cmake --build build --parallel --target docs
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/docs/site
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

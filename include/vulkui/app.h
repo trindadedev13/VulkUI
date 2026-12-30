@@ -41,8 +41,8 @@ typedef struct VulkUIAppConfig {
 } VulkUIAppConfig;
 
 /* Written by the program. It runs in a thread of its own, not in the main one; in
- * Android it is attached to the JVM, and may run again in the same process: for example, when Android
- * makes a new activity to switch between light and dark. */
+ * Android it is attached to the JVM, and may run again in the same process: for
+ * example, when Android makes a new activity to switch between light and dark. */
 int vulkui_main(VulkUIApp *);
 
 /* Opens the window. Call it once, first. If it returns NULL the reason is in the
