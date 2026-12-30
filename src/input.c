@@ -296,7 +296,8 @@ bool vulkui_long_pressed(VulkUI *ui, VulkUIID id)
 /* ---- sliding ---- */
 
 /* A finger that moves away in one direction is not on a button anymore: it is
- * taking what is under it somewhere. */
+ * taking what is under it somewhere. After a long press it stays there: it may
+ * be selecting something. */
 static bool steal(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIAxis axis)
 {
         float dx = fabsf(ui->touch.x - ui->press_x);
@@ -305,6 +306,7 @@ static bool steal(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIAxis axis)
         float across = axis == VULKUI_VERTICAL ? dx : dy;
 
         if (ui->panning || ui->held_is_slider || ui->held_level > level(ui) ||
+            (ui->held != 0 && ui->held == ui->long_pressed) ||
             along <= vulkui_dp(ui, SLOP) || along < across ||
             !vulkui_is_inside(area, ui->press_x, ui->press_y) ||
             !vulkui_is_inside(vulkui_clip(ui), ui->press_x, ui->press_y))

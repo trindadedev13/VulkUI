@@ -720,7 +720,8 @@ static void test_own_text(void)
 }
 
 static int under, over;
-static bool popup;
+static int pressed_long;
+static bool popup, long_press;
 
 static void draw_popup(VulkUI *u)
 {
@@ -731,6 +732,8 @@ static void draw_popup(VulkUI *u)
         vulkui_next(&list, 4000);
         vulkui_scroll_end(u, 700, &list);
         under += vulkui_clicked(u, 701, all);
+        if (long_press)
+                pressed_long += vulkui_long_pressed(u, 701);
         if (popup && vulkui_popup_begin(u, 702, r)) {
                 over += vulkui_clicked(u, 703, r);
                 vulkui_popup_end(u);
@@ -763,6 +766,17 @@ static void test_popup(void)
         run(&(VulkUITouch){ .x = 200, .y = 900, .released = true });
         run(NULL);
         check(vulkui_scroll_offset(ui, 700, NULL) == 3200, "to the end");
+
+        long_press = true;
+        run(&(VulkUITouch){
+                .x = 200, .y = 400, .down = true, .pressed = true });
+        frame.time += 1;
+        run(NULL);
+        run(&(VulkUITouch){ .x = 200, .y = 500, .down = true });
+        run(&(VulkUITouch){ .x = 200, .y = 600, .released = true });
+        run(NULL);
+        check(pressed_long == 1 && vulkui_scroll_offset(ui, 700, NULL) == 3200,
+              "after a long press the list does not move");
 }
 
 static void test_colors(void)

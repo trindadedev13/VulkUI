@@ -654,7 +654,8 @@ bool vulkui_dragged(VulkUI *, VulkUIID, VulkUIRect, float *tx, float *ty);
 bool vulkui_is_held(const VulkUI *, VulkUIID);
 /* the mouse is over it */
 bool vulkui_is_hovered(const VulkUI *, VulkUIID);
-/* it was held for half a second; true only once */
+/* It was held for half a second; true only once. From then on no list takes the
+ * finger from it. */
 bool vulkui_long_pressed(VulkUI *, VulkUIID);
 
 typedef enum VulkUIAxis { VULKUI_VERTICAL, VULKUI_HORIZONTAL } VulkUIAxis;
