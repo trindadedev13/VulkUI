@@ -37,9 +37,10 @@ function(vulkui_library name)
 endfunction()
 
 # here, so that what is found can also be seen by who links them
-if(VULKUI_APP AND IOS)
+if(VULKUI_APP AND APPLE)
   enable_language(OBJC)
-elseif(VULKUI_APP AND NOT ANDROID AND NOT EMSCRIPTEN)
+endif()
+if(VULKUI_APP AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT IOS)
   vulkui_find_glfw()
   find_package(Threads REQUIRED)
 endif()

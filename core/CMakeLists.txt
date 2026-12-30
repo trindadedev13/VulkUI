@@ -87,6 +87,12 @@ if(VULKUI_APP)
       src/app/desktop/font.c
       src/app/desktop/loop.c)
     target_link_libraries(vulkui_app PUBLIC glfw Threads::Threads)
+    if(APPLE)
+      target_sources(vulkui_app PRIVATE src/app/desktop/macos.m)
+      set_source_files_properties(src/app/desktop/macos.m
+        PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+      target_link_libraries(vulkui_app PUBLIC "-framework Cocoa" "-framework QuartzCore")
+    endif()
   endif()
   add_library(vulkui::app ALIAS vulkui_app)
   vulkui_library(vulkui_app)
