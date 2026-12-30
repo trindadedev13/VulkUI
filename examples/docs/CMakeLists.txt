@@ -56,5 +56,8 @@ if(EMSCRIPTEN) # it has a page of its own
   endforeach()
 endif()
 target_include_directories(vulkui_docs PRIVATE ${MADE})
+if(IOS)
+  vulkui_ios_app(vulkui_docs dev.vulkui.docs)
+endif()
 target_link_libraries(vulkui_docs PRIVATE vulkui::app vulkui::md3)
 set_target_properties(vulkui_docs PROPERTIES C_STANDARD 11)

@@ -147,6 +147,56 @@ jobs:
           path: package
           if-no-files-found: error
 
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Turn an iPhone on, in the simulator
+        run: | # it goes on starting while the next step builds
+          xcrun simctl boot "$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = sorted(k for k in devices if "iOS" in k and devices[k])[-1]
+          print(next(d["udid"] for d in devices[ios] if "iPhone" in d["name"]))')"
+
+      - name: Make the packages, and build the gallery with them
+        run: |
+          for sdk in iphoneos iphonesimulator; do
+            ios="-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=$sdk -DCMAKE_OSX_ARCHITECTURES=arm64
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release"
+            cmake -S . -B "build/$sdk" $ios
+            cmake --build "build/$sdk" --parallel
+            cmake --install "build/$sdk" --prefix "package/$sdk"
+            cmake -S "$GALLERY" -B "build-gallery/$sdk" $ios -DGALLERY_FIND_VULKUI=ON \
+              -Dvulkui_DIR="$PWD/package/$sdk/lib/cmake/vulkui"
+            cmake --build "build-gallery/$sdk" --parallel
+          done
+          cmake -S tests/ios -B build/test $ios
+          cmake --build build/test --parallel
+          mkdir apps
+          mv build/test/ios_test.app build-gallery/iphonesimulator/gallery.app apps
+
+      - name: Test in the simulator
+        run: |
+          xcrun simctl bootstatus booted > /dev/null
+          tests/ios/run.sh apps screen
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-screen
+          path: screen
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vulkui-ios
+          path: package
+          if-no-files-found: error
+
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -64,6 +64,20 @@ if(VULKUI_APP)
       src/app/app.c
       src/app/web/web.c)
     vulkui_web_app(vulkui_app)
+  elseif(IOS)
+    set(VULKUI_IOS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/app/ios
+      CACHE INTERNAL "for vulkui_ios_app()")
+    include(../cmake/Ios.cmake)
+    include(../cmake/IosBuild.cmake)
+    add_library(vulkui_app STATIC
+      src/app/app.c
+      src/app/ios/ios.m
+      src/app/ios/loop.c)
+    set_source_files_properties(src/app/ios/ios.m PROPERTIES
+      COMPILE_OPTIONS -fobjc-arc)
+    set_target_properties(vulkui_app PROPERTIES
+      OBJC_STANDARD 11 OBJC_VISIBILITY_PRESET hidden)
+    vulkui_ios_library(vulkui_app)
   else()
     add_library(vulkui_app STATIC
       src/app/app.c

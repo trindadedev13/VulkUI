@@ -37,7 +37,9 @@ function(vulkui_library name)
 endfunction()
 
 # here, so that what is found can also be seen by who links them
-if(VULKUI_APP AND NOT ANDROID AND NOT EMSCRIPTEN)
+if(VULKUI_APP AND IOS)
+  enable_language(OBJC)
+elseif(VULKUI_APP AND NOT ANDROID AND NOT EMSCRIPTEN)
   vulkui_find_glfw()
   find_package(Threads REQUIRED)
 endif()
@@ -54,10 +56,12 @@ if(NOT VULKUI_MD3 AND (VULKUI_EXAMPLES OR VULKUI_DOCS))
 endif()
 if(VULKUI_EXAMPLES OR VULKUI_DOCS)
   add_subdirectory(examples/gallery)
-  add_subdirectory(examples/floating)
+  if(NOT IOS) # where nothing floats
+    add_subdirectory(examples/floating)
+  endif()
   add_subdirectory(examples/docs)
 endif()
-if(VULKUI_TESTS AND NOT ANDROID AND NOT EMSCRIPTEN) # it uses vulkui_headless
+if(VULKUI_TESTS AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT IOS) # it uses vulkui_headless
   enable_testing()
   add_subdirectory(tests)
 endif()

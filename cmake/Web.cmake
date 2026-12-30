@@ -15,14 +15,7 @@ function(vulkui_web_app target)
   set(web ${PROJECT_SOURCE_DIR}/core/src/app/web)
   set(fonts ${VULKUI_WEB_FONTS})
   if(NOT fonts) # a page can not use the ones of the system
-    FetchContent_Declare(roboto
-      URL https://github.com/googlefonts/roboto-2/releases/download/v2.138/roboto-unhinted.zip
-      URL_HASH SHA256=70f64c718510a601fbcf752aafe644314dacaeb85474dc689c89787c4a72a728)
-    FetchContent_MakeAvailable(roboto)
-    file(GLOB_RECURSE fonts ${roboto_SOURCE_DIR}/Roboto-Regular.ttf)
-    list(FILTER fonts EXCLUDE REGEX __MACOSX)
-    list(GET fonts 0 fonts)
-    get_filename_component(fonts ${fonts} DIRECTORY)
+    vulkui_download_roboto(fonts)
   endif()
   set(here $<INSTALL_PREFIX>/${CMAKE_INSTALL_DATADIR}/vulkui)
   target_link_options(${target} INTERFACE

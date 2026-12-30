@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Runs a program on Android, Windows, Linux, macOS and in a browser: window, GPU,
+/* Runs a program on Android, iOS, Windows, Linux, macOS and in a browser: window, GPU,
  * touch or mouse, keyboard and font. The program writes vulkui_main() instead of main(),
  * and it is the same on all of them:
  *
@@ -79,14 +79,14 @@ void vulkui_copy(VulkUIApp *, const char *text);
 
 /* ANativeActivity * in Android, or NULL in a window that floats; GLFWwindow * in
  * computers, only for the functions of GLFW that any thread can call; in a browser,
- * the CSS selector of the canvas */
+ * the CSS selector of the canvas; UIViewController * on iOS, for its main thread */
 void *vulkui_native_handle(VulkUIApp *);
 
 /* ---- more windows ----
  *
  * On a computer they are windows as any other. In a browser they are over the
  * page, or in its canvas with data-vulkui-window="ID". In Android they float over the
- * other apps, as the ones of a Service.
+ * other apps, as the ones of a Service. On iOS there is only the first one.
  *
  *      // notes is the function of the window; the size is in dp
  *      vulkui_window_open(app, ID_NOTES,
@@ -122,7 +122,7 @@ typedef struct VulkUIWindow {
         bool on_top; /* of the other windows, even without the focus */
 } VulkUIWindow;
 
-/* the user may allow it, or not, at any time */
+/* the user may allow it, or not, at any time; on iOS, never */
 bool vulkui_window_allowed(VulkUIApp *);
 /* opens the settings where it is allowed */
 void vulkui_window_ask(VulkUIApp *);
