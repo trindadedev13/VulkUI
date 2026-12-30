@@ -10,7 +10,9 @@ Android, Linux, Windows and macOS.
 - A theme from any color, the way Material You makes it, or your own.
 - Lists that scroll, cards that grow with what is in them, sheets and dialogs.
 - The keyboard of the system, with its accents, suggestions and corrections.
-- Text with any TrueType font, variable ones too, and 200 icons.
+- Text with any TrueType font, variable ones too, and 245 icons.
+- What an editor of code needs: text in a grid that can be zoomed, keys and shortcuts,
+  the clipboard, popups and scrollbars.
 - No global variables, no Java, and it only draws when something changes.
 
 ## A whole program
@@ -173,6 +175,45 @@ phone the keyboard covers part of the window: end the page at
 `vulkui_current_frame(ui)->inset_keyboard` from the bottom, and lists scroll by
 themselves to show the field. Sheets and dialogs already move out of its way.
 
+### Keys
+
+`vulkui_shortcut()` tells if a key was pressed, and from then on it is used: ask first in
+the widget that should have it before the others.
+
+```c
+if (vulkui_shortcut(ui, 'S', VULKUI_CTRL)) /* the command key in macOS */
+        save();
+```
+
+`vulkui_copy()` and `vulkui_paste()` use the clipboard of the system, and
+`vulkui_dropped()` tells which file was dropped on the window.
+
+### Code
+
+`vulkui_mono_text()` draws text where all the letters take the same space, at any size,
+so the place of each one is a multiplication and a pinch changes the size without steps:
+
+```c
+float cell = vulkui_mono_cell(ui, size);
+
+size = clamp(size * vulkui_zoomed(ui, area), 8, 80);
+vulkui_mono_text(ui, x + cell * column, baseline, size, color, word, length,
+                 VULKUI_MONO_BOLD);
+```
+
+It needs a font for it in `VulkUIAppConfig`, `mono`; what that one lacks comes from the
+one of the interface. `vulkui_zoomed()` answers to two fingers and to Ctrl with the
+wheel.
+
+A widget that keeps its own text asks `vulkui_typing()` if it has the focus and
+`vulkui_typed()` what to do: remove some bytes, put a text, move the cursor or a key.
+With `vulkui_typing_near()` it tells the keyboard of a phone what is around the cursor,
+for its suggestions and corrections. The header has a whole example.
+
+`vulkui_popup_begin()` puts something small over the rest without closing the keyboard
+nor stopping what is around it, as a list of suggestions. `vulkui_scrollbar()` goes next
+to any list.
+
 ### Dialogs
 
 Draw them last. What is behind stops reacting while they are there. They open and close
@@ -242,7 +283,7 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 
 - Any character that is in the font is drawn, but one by one: no right-to-left text,
   ligatures or color emoji. The ones that it lacks become `?`.
-- One finger. No selection of text yet.
+- One finger, or two for a zoom. The text fields do not select text yet.
 - No screen reader support.
 - On computers the theme starts light: GLFW does not tell which one the system uses.
 - No iOS.
@@ -287,7 +328,8 @@ the screen with `vulkui_find_text()`.
 | `src/draw.c`, `path.c`, `shapes.c`, `layer.c` | rectangles, lines, the shapes of Material and what goes over the rest |
 | `src/font.c`, `text.c`, `image.c` | glyphs, text and images |
 | `src/color.c`, `hct.c`, `theme.c` | colors and themes |
-| `src/input.c`, `layout.c`, `modal.c`, `edit.c` | touch, scrolling, cards, sheets, dialogs and typing |
+| `src/input.c`, `layout.c`, `scrollbar.c`, `modal.c`, `popup.c` | touch, keys, scrolling, cards, sheets, dialogs and popups |
+| `src/edit.c`, `typing.c` | typing: in the fields, and in widgets that keep their own text |
 | `src/m3/` | the components of Material 3 |
 | `src/widgets.c`, `color_picker.c` | the simple widgets |
 | `src/spring.c` | animations |
