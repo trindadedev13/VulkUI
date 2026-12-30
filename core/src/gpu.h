@@ -73,6 +73,7 @@ struct VulkUIGPU {
         VkDescriptorPool dpool;
         VkPipelineLayout layout;
         VkPipeline pipeline;
+        VkPipeline glass_pipeline; /* until a glass is drawn there is none */
 
         VkSampler sampler;
         VulkUITexture atlas;
@@ -127,6 +128,7 @@ void vulkui_gpu_destroy_buffer(VulkUIGPU *, VulkUIBuffer *);
 
 /* gpu_pipeline.c */
 bool vulkui_gpu_create_pipeline(VulkUIGPU *);
+bool vulkui_gpu_create_glass_pipeline(VulkUIGPU *);
 
 /* gpu_commands.c */
 bool vulkui_gpu_create_commands(VulkUIGPU *);

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* A Vulkan 1.0 2D renderer: one pipeline and one list of triangles per frame,
- * cut where the clip or the texture change, and where a glass needs a copy of what
- * is behind it: gpu_backdrop.c. */
+/* A Vulkan 1.0 2D renderer: one pipeline, another for the glasses, and one list
+ * of triangles per frame. It is cut where the clip or the texture change, and
+ * where a glass needs a copy of what is behind it: gpu_backdrop.c. */
 #include "gpu.h"
 
 #include <math.h>
@@ -64,6 +64,7 @@ void vulkui_detach(VulkUI *ui)
                 vk->DestroyCommandPool(vk->dev, vk->cmd_pool, NULL);
                 vulkui_gpu_destroy_textures(vk);
                 vk->DestroyPipeline(vk->dev, vk->pipeline, NULL);
+                vk->DestroyPipeline(vk->dev, vk->glass_pipeline, NULL);
                 vk->DestroyPipelineLayout(vk->dev, vk->layout, NULL);
                 vk->DestroyDescriptorSetLayout(vk->dev, vk->dsl, NULL);
                 for (i = 0; i < 4; ++i)
@@ -200,6 +201,7 @@ static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
                                        2.f / viewport.height },
                             .time = (float)fmod(ui->frame.time, 1000) };
         VkDescriptorSet bound = VK_NULL_HANDLE;
+        VkPipeline used = VK_NULL_HANDLE;
         VkDeviceSize zero = 0;
         bool stops = will_copy(vk, l, 0);
         size_t i;
@@ -209,7 +211,6 @@ static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
                 vk->CmdEndRenderPass(cmd);
                 return;
         }
-        vk->CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, vk->pipeline);
         vk->CmdSetViewport(cmd, 0, 1, &viewport);
         vk->CmdBindVertexBuffers(cmd, 0, 1, &vk->vertices[vk->frame].buf,
                                  &zero);
@@ -220,6 +221,8 @@ static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
                 VkRect2D area = scissor(vk, d->clip.rect);
                 bool behind = d->glass && vk->readable && vk->backdrop.image;
                 VkDescriptorSet set = texture_of(vk, d, behind);
+                VkPipeline pipeline = d->glass ? vk->glass_pipeline :
+                                                 vk->pipeline;
 
                 if (copies(vk, d)) {
                         vk->CmdEndRenderPass(cmd);
@@ -228,9 +231,14 @@ static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
                         stops = will_copy(vk, l, i + 1);
                         begin_pass(vk, cmd, ui, image, true, stops);
                 }
+                /* without a pipeline it is a glass out of the screen */
                 if (d->count == 0 || area.extent.width == 0 ||
-                    area.extent.height == 0)
+                    area.extent.height == 0 || !pipeline)
                         continue;
+                if (pipeline != used)
+                        vk->CmdBindPipeline(
+                                cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+                used = pipeline;
                 if (set != bound)
                         vk->CmdBindDescriptorSets(
                                 cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
@@ -308,8 +316,11 @@ VulkUIResult vulkui_present(VulkUI *ui)
                 strcpy(ui->error, "Not attached to a surface");
                 return VULKUI_FAILED;
         }
-        if (vulkui_plan_backdrops(ui) && !vk->glass)
+        if (vulkui_plan_backdrops(ui) && !vk->glass) {
+                if (!vulkui_gpu_create_glass_pipeline(vk))
+                        return VULKUI_FAILED;
                 vk->glass = vk->rebuild = true;
+        }
         if (vk->rebuild)
                 return rebuild(vk);
 

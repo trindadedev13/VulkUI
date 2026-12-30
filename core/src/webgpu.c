@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The renderer for WebGPU. Like the one for Vulkan, gpu_*.c: one pipeline and
- * one list of triangles per frame, cut where the clip or the texture change, and
- * where a glass needs a copy of what is behind it. */
+/* The renderer for WebGPU. Like the one for Vulkan, gpu_*.c: one pipeline,
+ * another for the glasses, and one list of triangles per frame. It is cut where
+ * the clip or the texture change, and where a glass needs a copy of what is behind it. */
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -48,6 +48,7 @@ struct VulkUIGPU {
 
         WGPUBindGroupLayout push_layout, texture_layout;
         WGPURenderPipeline pipeline;
+        WGPURenderPipeline glass_pipeline; /* until one is drawn, none */
         WGPUSampler sampler;
         WGPUBindGroup push_group;
         VulkUIBuffer vertices, indices, pushes;
@@ -112,7 +113,8 @@ static bool create_layouts(VulkUIGPU *gpu)
                fail(gpu, "wgpuDeviceCreateBindGroupLayout");
 }
 
-static bool create_pipeline(VulkUIGPU *gpu)
+static bool create_pipeline(VulkUIGPU *gpu, const char *pixel,
+                            WGPURenderPipeline *pipeline)
 {
         WGPUDevice device = gpu->surface.device;
         WGPUShaderSourceWGSL source = {
@@ -169,12 +171,12 @@ static bool create_pipeline(VulkUIGPU *gpu)
                                         .blend = &blend,
                                         .writeMask = WGPUColorWriteMask_All };
         WGPUFragmentState fragment = { .module = shader,
-                                       .entryPoint = text("draw_pixel"),
+                                       .entryPoint = text(pixel),
                                        .targetCount = 1,
                                        .targets = &target };
 
         if (shader && layout)
-                gpu->pipeline = wgpuDeviceCreateRenderPipeline(
+                *pipeline = wgpuDeviceCreateRenderPipeline(
                         device,
                         &(WGPURenderPipelineDescriptor){
                                 .layout = layout,
@@ -191,7 +193,7 @@ static bool create_pipeline(VulkUIGPU *gpu)
                 wgpuPipelineLayoutRelease(layout);
         if (shader)
                 wgpuShaderModuleRelease(shader);
-        return gpu->pipeline || fail(gpu, "wgpuDeviceCreateRenderPipeline");
+        return *pipeline || fail(gpu, "wgpuDeviceCreateRenderPipeline");
 }
 
 /* ---- textures ---- */
@@ -632,7 +634,7 @@ bool vulkui_attach(VulkUI *ui, const VulkUISurface *surface)
                         .lodMaxClamp = MAX_LEVELS,
                         .maxAnisotropy = 1 });
         if (gpu->queue && gpu->sampler && create_layouts(gpu) &&
-            create_pipeline(gpu)) {
+            create_pipeline(gpu, "draw_pixel", &gpu->pipeline)) {
                 configure(gpu);
                 return true;
         }
@@ -655,6 +657,8 @@ void vulkui_detach(VulkUI *ui)
         destroy_backdrop(gpu);
         if (gpu->shrink)
                 wgpuRenderPipelineRelease(gpu->shrink);
+        if (gpu->glass_pipeline)
+                wgpuRenderPipelineRelease(gpu->glass_pipeline);
         if (gpu->push_group)
                 wgpuBindGroupRelease(gpu->push_group);
         destroy_buffer(&gpu->vertices);
@@ -736,7 +740,6 @@ static WGPURenderPassEncoder begin_pass(VulkUIGPU *gpu, const VulkUI *ui,
                 &(WGPURenderPassDescriptor){ .colorAttachmentCount = 1,
                                              .colorAttachments = &target });
         if (ui->screen.index_count > 0) {
-                wgpuRenderPassEncoderSetPipeline(pass, gpu->pipeline);
                 wgpuRenderPassEncoderSetVertexBuffer(
                         pass, 0, gpu->vertices.buffer, 0, WGPU_WHOLE_SIZE);
                 wgpuRenderPassEncoderSetIndexBuffer(pass, gpu->indices.buffer,
@@ -759,6 +762,7 @@ static void record(VulkUIGPU *gpu, WGPUCommandEncoder encoder, const VulkUI *ui,
         float w = (float)gpu->surface.width, h = (float)gpu->surface.height;
         WGPURenderPassEncoder pass = begin_pass(gpu, ui, encoder, view, false);
         WGPUBindGroup bound = NULL;
+        WGPURenderPipeline used = NULL;
         size_t i;
 
         for (i = 0; i < l->draw_count; ++i) {
@@ -770,6 +774,8 @@ static void record(VulkUIGPU *gpu, WGPUCommandEncoder encoder, const VulkUI *ui,
                 float y1 = vulkui_clamp(ceilf(r.y + r.h), y0, h);
                 uint32_t push = (uint32_t)i * PUSH_STEP;
                 WGPUBindGroup group = texture_of(gpu, d);
+                WGPURenderPipeline pipeline = d->glass ? gpu->glass_pipeline :
+                                                         gpu->pipeline;
 
                 if (gpu->glass && d->glass && d->behind.w > 0 &&
                     d->behind.h > 0) {
@@ -777,9 +783,14 @@ static void record(VulkUIGPU *gpu, WGPUCommandEncoder encoder, const VulkUI *ui,
                         copy_backdrop(gpu, encoder, texture, d->behind);
                         pass = begin_pass(gpu, ui, encoder, view, true);
                         bound = NULL; /* nothing passes to another one */
+                        used = NULL;
                 }
-                if (d->count == 0 || x1 <= x0 || y1 <= y0)
+                /* without a pipeline it is a glass out of the screen */
+                if (d->count == 0 || x1 <= x0 || y1 <= y0 || !pipeline)
                         continue;
+                if (pipeline != used)
+                        wgpuRenderPassEncoderSetPipeline(pass, pipeline);
+                used = pipeline;
                 if (group != bound)
                         wgpuRenderPassEncoderSetBindGroup(pass, 1, group, 0,
                                                           NULL);
@@ -821,8 +832,12 @@ VulkUIResult vulkui_present(VulkUI *ui)
                 strcpy(ui->error, "Not attached to a surface");
                 return VULKUI_FAILED;
         }
-        if (vulkui_plan_backdrops(ui) && !gpu->glass)
+        if (vulkui_plan_backdrops(ui) && !gpu->glass) {
+                if (!create_pipeline(gpu, "draw_glass_pixel",
+                                     &gpu->glass_pipeline))
+                        return VULKUI_FAILED;
                 gpu->glass = gpu->rebuild = true;
+        }
         if (gpu->rebuild) {
                 configure(gpu);
                 return VULKUI_RETRY;

@@ -69,7 +69,7 @@ static bool create_render_pass(VulkUIGPU *vk, bool resumes, bool stops)
         return true;
 }
 
-static bool create_pipeline(VulkUIGPU *vk)
+static bool create_layout(VulkUIGPU *vk)
 {
         VkDescriptorSetLayoutBinding bind = {
                 .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -89,6 +89,17 @@ static bool create_pipeline(VulkUIGPU *vk)
                 .pushConstantRangeCount = 1,
                 .pPushConstantRanges = &pc
         };
+
+        VK_TRY(vk->CreateDescriptorSetLayout(vk->dev, &dli, NULL, &vk->dsl),
+               "vkCreateDescriptorSetLayout");
+        VK_TRY(vk->CreatePipelineLayout(vk->dev, &pli, NULL, &vk->layout),
+               "vkCreatePipelineLayout");
+        return true;
+}
+
+static bool create_pipeline(VulkUIGPU *vk, const uint32_t *pixel, size_t size,
+                            VkPipeline *pipeline)
+{
         VkPipelineShaderStageCreateInfo stages[2] = {
                 { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
                   .stage = VK_SHADER_STAGE_VERTEX_BIT,
@@ -180,19 +191,14 @@ static bool create_pipeline(VulkUIGPU *vk)
         VkShaderModule sv = VK_NULL_HANDLE, sf = VK_NULL_HANDLE;
         VkResult r = VK_ERROR_UNKNOWN;
 
-        VK_TRY(vk->CreateDescriptorSetLayout(vk->dev, &dli, NULL, &vk->dsl),
-               "vkCreateDescriptorSetLayout");
-        VK_TRY(vk->CreatePipelineLayout(vk->dev, &pli, NULL, &vk->layout),
-               "vkCreatePipelineLayout");
-
         if (create_shader(vk, ui_vert_spv, sizeof ui_vert_spv, &sv) &&
-            create_shader(vk, ui_frag_spv, sizeof ui_frag_spv, &sf)) {
+            create_shader(vk, pixel, size, &sf)) {
                 stages[0].module = sv;
                 stages[1].module = sf;
                 gi.layout = vk->layout;
                 gi.renderPass = vk->render_passes[0][0];
                 r = vk->CreateGraphicsPipelines(vk->dev, VK_NULL_HANDLE, 1, &gi,
-                                                NULL, &vk->pipeline);
+                                                NULL, pipeline);
         }
         vk->DestroyShaderModule(vk->dev, sv, NULL);
         vk->DestroyShaderModule(vk->dev, sf, NULL);
@@ -205,5 +211,13 @@ bool vulkui_gpu_create_pipeline(VulkUIGPU *vk)
         return create_render_pass(vk, false, false) &&
                create_render_pass(vk, false, true) &&
                create_render_pass(vk, true, false) &&
-               create_render_pass(vk, true, true) && create_pipeline(vk);
+               create_render_pass(vk, true, true) && create_layout(vk) &&
+               create_pipeline(vk, ui_frag_spv, sizeof ui_frag_spv,
+                               &vk->pipeline);
+}
+
+bool vulkui_gpu_create_glass_pipeline(VulkUIGPU *vk)
+{
+        return create_pipeline(vk, glass_frag_spv, sizeof glass_frag_spv,
+                               &vk->glass_pipeline);
 }

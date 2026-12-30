@@ -25,9 +25,11 @@ layout(location = 5) flat in uint mode;
 
 layout(location = 0) out vec4 o;
 
+// Built twice: with ONLY_GLASS it is what draws the glasses, that is heavier.
+
 // must match enum VulkUIMode in src/internal.h
 const uint SHAPE = 0u, TEXT = 1u, SHADES = 2u, HUES = 3u, MESH = 4u,
-           SHADOW = 5u, RIPPLE = 6u, IMAGE = 7u, ARC = 8u, GLASS = 9u;
+           SHADOW = 5u, RIPPLE = 6u, IMAGE = 7u, ARC = 8u;
 
 vec3 hue(float h)
 {
@@ -94,6 +96,7 @@ float circle(float d, float r)
         return 1.0 - smoothstep(0.5, 1.5, d / max(r, 0.001));
 }
 
+#ifdef ONLY_GLASS
 // ---- glass ----
 
 // distance to the one or two shapes, that melt when they are near
@@ -175,20 +178,23 @@ vec4 draw_glass(vec2 p, vec4 tint)
         return vec4(c * cover / a, a * tint.a);
 }
 
+#endif
+
 void main()
 {
         vec3 c = color.rgb;
         float a = 1.0;
 
+#ifdef ONLY_GLASS
+        vec4 g = draw_glass(gl_FragCoord.xy, color);
+
+        c = g.rgb;
+        a = color.a > 0.0 ? g.a / color.a : 0.0;
+#else
         if (mode == TEXT) {
                 a = texture(tex, uv / vec2(textureSize(tex, 0))).r;
         } else if (mode == MESH) {
                 a = clamp(uv.x, 0.0, 1.0);
-        } else if (mode == GLASS) {
-                vec4 g = draw_glass(gl_FragCoord.xy, color);
-
-                c = g.rgb;
-                a = color.a > 0.0 ? g.a / color.a : 0.0;
         } else if (mode == ARC) {
                 a = clamp(0.5 - arc(uv, radii.x, params.y, params.z) + params.x, 0.0, 1.0);
         } else if (mode == SHADOW) {
@@ -225,6 +231,7 @@ void main()
                                 c = hue(clamp((uv.x + size.x - radii.x) / (2.0 * (size.x - radii.x)), 0.0, 1.0));
                 }
         }
+#endif
         if (pc.clip_half.x >= 0.0)
                 a *= clamp(0.5 - box(gl_FragCoord.xy - pc.clip_center, pc.clip_half, pc.clip_radii), 0.0, 1.0);
         o = vec4(c, color.a * a);

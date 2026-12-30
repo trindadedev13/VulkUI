@@ -55,7 +55,6 @@ const SHADOW = 5u;
 const RIPPLE = 6u;
 const IMAGE = 7u;
 const ARC = 8u;
-const GLASS = 9u;
 
 fn hue(h: f32) -> vec3f {
         return clamp(abs(fract(h + vec3f(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, vec3f(0.0), vec3f(1.0));
@@ -209,6 +208,13 @@ fn draw_glass(p: vec2f, tint: vec4f) -> vec4f {
         return vec4f(c * cover / a, a * tint.a);
 }
 
+fn clip(p: vec2f) -> f32 {
+        if (pc.clip_half.x < 0.0) {
+                return 1.0;
+        }
+        return clamp(0.5 - box(p - pc.clip_center, pc.clip_half, pc.clip_radii), 0.0, 1.0);
+}
+
 @fragment fn draw_pixel(in: Pixel) -> @location(0) vec4f {
         let uv = in.uv;
         let size = in.size;
@@ -224,11 +230,6 @@ fn draw_glass(p: vec2f, tint: vec4f) -> vec4f {
                 a = textureSampleLevel(tex, smooth_sampler, uv / vec2f(textureDimensions(tex)), 0.0).r;
         } else if (in.mode == MESH) {
                 a = clamp(uv.x, 0.0, 1.0);
-        } else if (in.mode == GLASS) {
-                let g = draw_glass(in.at.xy, in.color);
-
-                c = g.rgb;
-                a = select(0.0, g.a / in.color.a, in.color.a > 0.0);
         } else if (in.mode == ARC) {
                 a = clamp(0.5 - arc(uv, radii.x, params.y, params.z) + params.x, 0.0, 1.0);
         } else if (in.mode == SHADOW) {
@@ -274,10 +275,14 @@ fn draw_glass(p: vec2f, tint: vec4f) -> vec4f {
                         }
                 }
         }
-        if (pc.clip_half.x >= 0.0) {
-                a *= clamp(0.5 - box(in.at.xy - pc.clip_center, pc.clip_half, pc.clip_radii), 0.0, 1.0);
-        }
-        return vec4f(c, in.color.a * a);
+        return vec4f(c, in.color.a * a * clip(in.at.xy));
+}
+
+// the glasses have their own, that is heavier
+@fragment fn draw_glass_pixel(in: Pixel) -> @location(0) vec4f {
+        let g = draw_glass(in.at.xy, in.color);
+
+        return vec4f(g.rgb, g.a * clip(in.at.xy));
 }
 
 // ---- the smaller versions of what is behind the glass ----
