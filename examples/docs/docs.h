@@ -88,10 +88,10 @@ VulkUITheme example_theme(bool dark);
 float rich_text(VulkUI *, VulkUIID id, VulkUIFont, float x, float y,
                 float width, VulkUIColor, const char *, bool draw, int *link);
 
-/* All the lines of a program, that go sideways if they are long. True if the
- * button to copy it was clicked. */
+/* All the lines of a program, that go sideways if they are long, or continue under
+ * themselves in a phone. True if the button to copy it was clicked. */
 bool rich_code(VulkUI *, VulkUIID id, VulkUIRect, const char *, int *link);
-float rich_code_height(const VulkUI *, const char *);
+float rich_code_height(VulkUI *, float width, const char *);
 /* without the marks; free() it */
 char *rich_plain(const char *);
 

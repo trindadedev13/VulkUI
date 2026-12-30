@@ -209,7 +209,7 @@ static float block(App *a, const Block *b, VulkUIID id, VulkUIRect r, bool draw,
                                  r.w - indent, t->on_surface_variant, b->text,
                                  draw, link);
         case BLOCK_CODE:
-                r.h = rich_code_height(ui, b->text);
+                r.h = rich_code_height(ui, r.w, b->text);
                 if (draw && rich_code(ui, id, r, b->text, link)) {
                         char *text = rich_plain(b->text);
 
@@ -689,6 +689,7 @@ static void draw(App *a)
         bool typing = f->inset_keyboard > f->inset_bottom;
         float bottom = typing ? f->inset_keyboard : f->inset_bottom;
         VulkUIRect whole = { 0, 0, f->width, f->height }, area = whole;
+        VulkUITextStyle code = vulkui_text_style(ui, VULKUI_CODE);
         VulkUITheme theme;
         int hit = -1;
 
@@ -707,6 +708,9 @@ static void draw(App *a)
         area.w -= area.x;
         area.h -= bottom;
         a->wide = area.w >= vulkui_dp(ui, 760);
+        code.size = rail ? 13 : 12;
+        code.line_height = rail ? 20 : 18;
+        vulkui_set_text_style(ui, VULKUI_CODE, &code);
 
         if (a->tab == TAB_ICONS) {
                 draw_icons(a, area);
