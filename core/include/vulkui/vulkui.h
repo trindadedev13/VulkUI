@@ -25,7 +25,7 @@
  * - Texts are UTF-8. Characters that are not in the font are drawn as "?".
  *
  * This header needs neither Vulkan nor any system. app.h runs a program on
- * Android, Windows, Linux, macOS and in a browser; vulkan.h and webgpu.h are for
+ * Android, iOS, Windows, Linux, macOS and in a browser; vulkan.h and webgpu.h are for
  * who already has a window.
  */
 #ifndef VULKUI_H

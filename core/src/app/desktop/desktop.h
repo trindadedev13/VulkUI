@@ -3,7 +3,7 @@
 #define VULKUI_DESKTOP_H
 
 #include "../app_internal.h"
-#include "threads.h"
+#include "../threads.h"
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>

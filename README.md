@@ -1,7 +1,7 @@
 # VulkUI
 
 A small immediate-mode UI library in C, drawn with Vulkan, or with WebGPU in a
-browser. The same program runs on Android, Linux, Windows, macOS and the web.
+browser. The same program runs on Android, iOS, Linux, Windows, macOS and the web.
 
 **[Try the gallery in your browser](https://trindadedev13.github.io/VulkUI/gallery/)**
 
@@ -122,7 +122,7 @@ It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
 
 It can also be used already built. The VulkUI workflow on GitHub makes packages for
 Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon),
-Android (all four ABIs) and the web, and
+iOS, Android (all four ABIs) and the web, and
 `cmake --install build --prefix DIR` makes one for your system. Then:
 
 ```cmake
@@ -131,7 +131,8 @@ target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 ```
 
 For Android, use `-Dvulkui_DIR=/path/to/package/lib/${ANDROID_ABI}/cmake/vulkui`
-instead, and for the web `-Dvulkui_DIR=/path/to/package/lib/cmake/vulkui`. The packages for Windows and macOS bring GLFW with them, and the one for
+instead, and for iOS and the web
+`-Dvulkui_DIR=/path/to/package/lib/cmake/vulkui`. The packages for Windows and macOS bring GLFW with them, and the one for
 Windows is a Release build.
 
 | System | What it needs |
@@ -140,6 +141,7 @@ Windows is a Release build.
 | Linux, with X11 or Wayland | GLFW 3.3 |
 | Windows | GLFW 3.3 |
 | macOS | GLFW 3.3 and MoltenVK, from the Vulkan SDK or Homebrew |
+| iOS 15 or newer, without the keyboard yet | Xcode; see [On iOS](#on-ios) |
 | A browser with WebGPU | Emscripten 7; see [In a browser](#in-a-browser) |
 
 If CMake does not find GLFW or the Vulkan headers, it downloads them. `libvulkan` is
@@ -442,6 +444,35 @@ close it, or without them if it is `.frameless`. If there is a
 - The keyboard of a phone writes in a field that is not seen, so what is drawn is not
   read by a screen reader.
 
+## On iOS
+
+It needs a Mac with Xcode, and iOS 15 or newer. CMake downloads MoltenVK, that turns
+Vulkan into Metal, and Roboto, because a program can not read the fonts of the system:
+both go inside of the program. In the simulator:
+
+```bash
+cmake -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator \
+  -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DVULKUI_EXAMPLES=ON
+cmake --build build-ios
+xcrun simctl install booted build-ios/examples/gallery/gallery.app
+xcrun simctl launch booted dev.vulkui.gallery
+```
+
+For an iPhone or an iPad use `iphoneos`, and `-G Xcode`, that signs the program with your
+team. Your own program also has to be a bundle:
+
+```cmake
+if(IOS)
+  vulkui_ios_app(my_app com.example.my-app) # its id for Apple
+endif()
+```
+
+What is different there:
+
+- The keyboard of the system does not open yet: text fields can not be used.
+- There is only one window: `vulkui_window_allowed()` is always false.
+- There is no back button, so whatever opens needs another way to close.
+
 ## Limits
 
 - Any character that is in the font is drawn, but one by one: no right-to-left text,
@@ -453,12 +484,12 @@ close it, or without them if it is `.frameless`. If there is a
   but not by "force stop" nor by some manufacturers.
 - In a browser it needs WebGPU: without it, it only says so. There is no version for
   WebGL. It is only tested in Chrome.
-- No iOS.
+- On iOS there is no keyboard yet.
 - Version 0.3: the API may still change.
 
 ## Building the examples
 
-For a browser, see [In a browser](#in-a-browser). On a computer:
+For a browser, see [In a browser](#in-a-browser), and for a phone of Apple, [On iOS](#on-ios). On a computer:
 
 ```bash
 cmake -B build -DVULKUI_EXAMPLES=ON
@@ -497,6 +528,16 @@ npm install playwright-core
 CHROME=/path/to/chrome node tests/web.js build-web/examples
 ```
 
+The one for iOS is tested in a simulator that is already on. `tests/ios` is a program that
+touches itself:
+
+```bash
+cmake -S tests/ios -B build-test -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator \
+  -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
+cmake --build build-test
+tests/ios/run.sh build-test screen
+```
+
 To test your own program without a screen, link `vulkui_headless` and look for what is on
 the screen with `vulkui_find_text()`.
 
@@ -518,7 +559,7 @@ the screen with `vulkui_find_text()`.
 | `core/src/gpu_*.c` | the Vulkan renderer |
 | `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
 | `core/src/app/app.c` | the loop, the same for all systems |
-| `core/src/app/android/`, `core/src/app/desktop/`, `core/src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; in a browser each window is a fiber |
+| `core/src/app/android/`, `core/src/app/desktop/`, `core/src/app/ios/`, `core/src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; on iOS, it is for UIKit; in a browser each window is a fiber |
 | `examples/docs/` | the documentation: `content.py` takes what it shows out of this file, the headers and `examples.h` |
 | `docs/` | puts the examples together in the site |
 | `shaders/` | the same shader in GLSL and WGSL; run `build.sh` after changing one (uses `glslangValidator`) |
