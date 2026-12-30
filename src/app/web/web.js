@@ -398,6 +398,11 @@ addToLibrary({
     f.setSelectionRange(at, at);
   },
 
+  vulkui_js_copy__deps: ["$UTF8ToString"],
+  vulkui_js_copy: (text) => {
+    navigator.clipboard?.writeText(UTF8ToString(text)).catch((e) => err("VulkUI: " + e));
+  },
+
   vulkui_js_is_dark__deps: ["$VulkUIWeb"],
   vulkui_js_is_dark: () => VulkUIWeb.dark.matches,
   vulkui_js_is_still__deps: ["$VulkUIWeb"],

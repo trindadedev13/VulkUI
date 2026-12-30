@@ -43,6 +43,7 @@ struct VulkUIDesktop {
         VulkUIRect handle;
         bool want_move, want_size, want_focus;
         float want_x, want_y, want_width, want_height; /* dp */
+        char *want_copy; /* allocated, or NULL */
         bool finished; /* the thread will not touch this again */
 
         /* main thread only */

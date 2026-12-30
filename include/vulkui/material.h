@@ -444,8 +444,8 @@ typedef struct M3AppBar {
  * -1. To make it follow a list, draw the list before the bar, like this:
  *
  *      M3AppBar bar = { .style = M3_BAR_LARGE, .list = ID_LIST };
- *      auto page = m3_app_bar_page(ui, area, &bar);
- *      auto list = vulkui_scroll_begin(ui, ID_LIST, page, gap);
+ *      VulkUIRect page = m3_app_bar_page(ui, area, &bar);
+ *      VulkUIColumn list = vulkui_scroll_begin(ui, ID_LIST, page, gap);
  *
  *      // the list starts under the bar, and goes behind it
  *      list.y += m3_app_bar_space(ui, &bar);
@@ -536,7 +536,7 @@ typedef struct M3Slides {
 /* Items side by side that change their size as they move. Never leave the loop
  * before its end:
  *
- *      auto s = m3_carousel(ui, ID_PHOTOS, r, 10, nullptr);
+ *      M3Slides s = m3_carousel(ui, ID_PHOTOS, r, 10, nullptr);
  *
  *      // only the ones that are seen: s.i is which one
  *      while (m3_next_slide(ui, &s))

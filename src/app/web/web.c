@@ -56,6 +56,7 @@ extern void vulkui_js_focus(VulkUIWeb *);
 /* NULL closes it */
 extern void vulkui_js_keyboard(VulkUIWeb *, const char *text, int cursor,
                                bool is_code);
+extern void vulkui_js_copy(const char *text);
 extern bool vulkui_js_is_dark(void);
 extern bool vulkui_js_is_still(void);
 /* calls vulkui_web_run(): in the next frame of the screen, or after some
@@ -420,6 +421,12 @@ void vulkui_quit(VulkUIApp *app)
         ((VulkUIWeb *)app)->closing = true;
         app->quit = true;
         wake((VulkUIWeb *)app);
+}
+
+void vulkui_copy(VulkUIApp *app, const char *text)
+{
+        (void)app;
+        vulkui_js_copy(text);
 }
 
 void vulkui_wake(VulkUIApp *app)

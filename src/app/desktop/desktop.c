@@ -3,6 +3,7 @@
  * windows and hears about them, and the functions to ask for one. */
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "desktop.h"
 
@@ -159,6 +160,7 @@ static void do_wishes(VulkUIDesktop *d)
 {
         bool move, size, focus;
         float x, y, width, height;
+        char *copy;
 
         if (!d->window)
                 return;
@@ -170,8 +172,13 @@ static void do_wishes(VulkUIDesktop *d)
         y = d->want_y;
         width = d->want_width;
         height = d->want_height;
+        copy = d->want_copy;
+        d->want_copy = NULL;
         d->want_move = d->want_size = d->want_focus = false;
         unlock(&vulkui_desktop_lock);
+        if (copy)
+                glfwSetClipboardString(d->window, copy);
+        free(copy);
         if (move)
                 set_position(d, x, y);
         if (size && width > 0 && height > 0) {
@@ -203,6 +210,7 @@ static void close_window(VulkUIDesktop *d)
         for (i = 0; i < d->event_count; ++i)
                 free(d->events[i].text);
         free(d->events);
+        free(d->want_copy);
         condition_close(&d->changed);
         free(d);
         vulkui_wake_all(NULL); /* they may show if it is open */
@@ -407,6 +415,22 @@ void vulkui_window_resize(VulkUIApp *app, float width, float height)
         d->want_size = true;
         d->want_width = width;
         d->want_height = height;
+        tell_main();
+        unlock(&vulkui_desktop_lock);
+}
+
+void vulkui_copy(VulkUIApp *app, const char *text)
+{
+        VulkUIDesktop *d = (VulkUIDesktop *)app;
+        size_t size = strlen(text) + 1;
+        char *copy = malloc(size);
+
+        if (!copy)
+                return;
+        memcpy(copy, text, size);
+        lock(&vulkui_desktop_lock);
+        free(d->want_copy);
+        d->want_copy = copy;
         tell_main();
         unlock(&vulkui_desktop_lock);
 }

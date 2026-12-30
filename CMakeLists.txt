@@ -154,6 +154,7 @@ endif()
 if(VULKUI_EXAMPLES)
   add_subdirectory(examples/gallery)
   add_subdirectory(examples/floating)
+  add_subdirectory(examples/docs)
 endif()
 if((VULKUI_TESTS OR VULKUI_DOCS) AND NOT ANDROID AND NOT EMSCRIPTEN) # it uses vulkui_headless
   enable_testing()

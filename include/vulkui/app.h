@@ -5,7 +5,7 @@
  *
  *      int vulkui_main(VulkUIApp *app)
  *      {
- *              auto ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Hi" });
+ *              VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Hi" });
  *              int clicks = 0;
  *
  *              // once for each frame, until the window is closed
@@ -38,7 +38,7 @@ typedef struct VulkUIAppConfig {
         /* contents of a .ttf file; NULL: a font of the system */
         const void *font;
         size_t font_size;
-        VulkUIFile medium, bold, icons; /* see VulkUIConfig */
+        VulkUIFile medium, bold, icons, mono; /* see VulkUIConfig */
         float text_sizes[VULKUI_FONT_COUNT]; /* the same */
 } VulkUIAppConfig;
 
@@ -72,6 +72,10 @@ void vulkui_quit(VulkUIApp *);
 /* Asks for a new frame. The only function here for any thread; the program has
  * to stop using it before vulkui_main() returns. */
 void vulkui_wake(VulkUIApp *);
+
+/* Puts a text where the other programs paste from. A browser only allows it in the
+ * frame of a click. */
+void vulkui_copy(VulkUIApp *, const char *text);
 
 /* ANativeActivity * in Android, or NULL in a window that floats; GLFWwindow * in
  * computers, only for the functions of GLFW that any thread can call; in a browser,

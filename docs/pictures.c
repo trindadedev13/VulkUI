@@ -37,10 +37,16 @@ static VulkUIFile font(const char *name)
 
 static void draw(VulkUI *ui, const VulkUIFrame *f)
 {
-        if (example)
-                draw_example(ui, f, example);
-        else
+        if (example) {
+                VulkUITheme theme =
+                        vulkui_theme_from_color(f->dark, SEED, STYLE);
+
+                vulkui_set_theme(ui, &theme);
+                draw_example(ui, (VulkUIRect){ 0, 0, f->width, f->height },
+                             example);
+        } else {
                 gallery_draw(&gallery, ui);
+        }
 }
 
 static void picture(const char *name, const char *suffix, int height, bool dark)

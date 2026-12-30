@@ -49,7 +49,7 @@ def slug(text):
 # ---- C ----
 
 KEYWORDS = set(
-    "auto bool break case char const continue default do double else enum extern float"
+    "bool break case char const continue default do double else enum extern float"
     " for if int long return short signed size_t sizeof static struct switch"
     " typedef uint8_t uint32_t unsigned void while true false NULL nullptr".split()
 )
@@ -400,10 +400,12 @@ def write_web():
     first, *rest = re.split(r"^### ", text, flags=re.M)
     demos = ""
     if WEB:
-        shutil.copy(os.path.join(HERE, "floating_web.png"), f"{OUT}/img")
+        for picture in "floating_web.png", "app_web.png":
+            shutil.copy(os.path.join(HERE, picture), f"{OUT}/img")
         demos = (
             '<div class="demos">'
             + demo("gallery", "The gallery", "All the components.", "phone0.png", 392, 800)
+            + demo("app", "These docs, in VulkUI", "The guide, the components, the reference and a search.", "app_web.png", 392, 800)
             + demo("floating", "More windows", "A bubble and a window over the page.", "floating_web.png", 392, 800)
             + "</div>"
         )
@@ -582,7 +584,7 @@ def main():
     shutil.copy(f"{PICTURES}/theme.css", OUT)
     shutil.copy(os.path.join(HERE, "floating.png"), f"{OUT}/img")
     if WEB:
-        for folder in "live", "gallery", "floating":
+        for folder in "live", "gallery", "floating", "app":
             shutil.copytree(os.path.join(WEB, folder), f"{OUT}/{folder}", dirs_exist_ok=True)
     with open(f"{OUT}/search.js", "w", encoding="utf-8") as f:
         f.write("const FOUND = " + json.dumps(found, separators=(",", ":")) + ";\n")
@@ -608,9 +610,10 @@ def check():
     print(f"{len(pages)} pages, {len(links)} links, {len(names)} names")
 
 
-if len(sys.argv) not in (3, 4):
-    sys.exit(__doc__)
-PICTURES, OUT = sys.argv[1], sys.argv[2]
-WEB = sys.argv[3] if len(sys.argv) > 3 else ""
 VERSION = ".".join(re.findall(r"VERSION_M\w+ (\d+)", read("include", "vulkui", "vulkui.h")))
-main()
+if __name__ == "__main__": # examples/docs/content.py uses the rest
+    if len(sys.argv) not in (3, 4):
+        sys.exit(__doc__)
+    PICTURES, OUT = sys.argv[1], sys.argv[2]
+    WEB = sys.argv[3] if len(sys.argv) > 3 else ""
+    main()

@@ -190,7 +190,7 @@ jobs:
       - name: Build the examples
         run: |
           mkdir apks
-          for name in gallery floating; do
+          for name in gallery floating docs; do
             cd "$GITHUB_WORKSPACE/examples/$name"
             # only an example: a new key each time, so uninstall the old one first
             keytool -genkeypair -keystore $name.keystore -alias $name \

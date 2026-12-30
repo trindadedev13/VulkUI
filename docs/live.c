@@ -13,8 +13,14 @@ static int run(VulkUIApp *app, void *data)
         const Example *e = data;
         VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = e->name });
 
-        while (vulkui_next_frame(app))
-                draw_example(ui, vulkui_current_frame(ui), e);
+        while (vulkui_next_frame(app)) {
+                const VulkUIFrame *f = vulkui_current_frame(ui);
+                VulkUITheme theme =
+                        vulkui_theme_from_color(f->dark, SEED, STYLE);
+
+                vulkui_set_theme(ui, &theme);
+                draw_example(ui, (VulkUIRect){ 0, 0, f->width, f->height }, e);
+        }
         return 0;
 }
 
