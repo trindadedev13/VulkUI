@@ -141,7 +141,7 @@ Windows is a Release build.
 | Linux, with X11 or Wayland | GLFW 3.3 |
 | Windows | GLFW 3.3 |
 | macOS | GLFW 3.3 and MoltenVK, from the Vulkan SDK or Homebrew |
-| iOS 15 or newer, without the keyboard yet | Xcode; see [On iOS](#on-ios) |
+| iOS 15 or newer | Xcode; see [On iOS](#on-ios) |
 | A browser with WebGPU | Emscripten 7; see [In a browser](#in-a-browser) |
 
 If CMake does not find GLFW or the Vulkan headers, it downloads them. `libvulkan` is
@@ -469,7 +469,6 @@ endif()
 
 What is different there:
 
-- The keyboard of the system does not open yet: text fields can not be used.
 - There is only one window: `vulkui_window_allowed()` is always false.
 - There is no back button, so whatever opens needs another way to close.
 
@@ -484,7 +483,6 @@ What is different there:
   but not by "force stop" nor by some manufacturers.
 - In a browser it needs WebGPU: without it, it only says so. There is no version for
   WebGL. It is only tested in Chrome.
-- On iOS there is no keyboard yet.
 - Version 0.3: the API may still change.
 
 ## Building the examples
