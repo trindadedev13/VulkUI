@@ -42,7 +42,7 @@ jobs:
             font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
             tests="-DVULKUI_TESTS=ON -DVULKUI_TEST_FONT=$font"
           fi
-          cmake -S libs/vulkui -B build -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON $tests
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON $tests
           cmake --build build --config Release --parallel
 
       - name: Test
@@ -100,7 +100,7 @@ jobs:
           toolchain="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             android="-DCMAKE_TOOLCHAIN_FILE=$toolchain -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26"
-            cmake -S libs/vulkui -B "build/$abi" $android \
+            cmake -S . -B "build/$abi" $android \
               -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR="lib/$abi"
             cmake --build "build/$abi" --parallel
             cmake --install "build/$abi" --prefix package
