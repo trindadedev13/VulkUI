@@ -2,7 +2,17 @@ name: VulkUI
 
 on:
   push:
-    paths: ["**", ".github/workflows/vulkui.yml"]
+    paths: # what is compiled or tested; not docs/, the README nor the licenses
+      - src/**
+      - include/**
+      - shaders/**
+      - icons/**
+      - third_party/**
+      - examples/**
+      - tests/**
+      - cmake/**
+      - CMakeLists.txt
+      - .github/workflows/vulkui.yml
   workflow_dispatch:
 
 permissions:
