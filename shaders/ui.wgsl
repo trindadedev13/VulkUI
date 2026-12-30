@@ -187,9 +187,9 @@ fn draw_glass(p: vec2f, tint: vec4f) -> vec4f {
 
         // the light comes from the top left, and leaves through the other side
         let facing = dot(side, normalize(vec2f(-0.6, -0.8)));
-        let wide = max(1.0, bevel * 0.12);
+        let wide = max(1.0, bevel * 0.06);
         let rim = clamp(1.0 + d / wide, 0.0, 1.0) * (0.25 + 0.75 * facing * facing);
-        let glow = edge * edge * edge * max(abs(facing) - 0.3, 0.0) * 0.35;
+        let glow = edge * edge * edge * max(abs(facing) - 0.3, 0.0) * 0.2;
 
         c = mix(c, vec3f(1.0), clamp((rim + glow) * pc.light.x, 0.0, 1.0));
         let a = cover + shadow;

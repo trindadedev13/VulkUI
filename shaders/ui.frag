@@ -153,9 +153,9 @@ vec4 draw_glass(vec2 p, vec4 tint)
 
         // the light comes from the top left, and leaves through the other side
         float facing = dot(side, normalize(vec2(-0.6, -0.8)));
-        float wide = max(1.0, bevel * 0.12);
+        float wide = max(1.0, bevel * 0.06);
         float rim = clamp(1.0 + d / wide, 0.0, 1.0) * (0.25 + 0.75 * facing * facing);
-        float glow = edge * edge * edge * max(abs(facing) - 0.3, 0.0) * 0.35;
+        float glow = edge * edge * edge * max(abs(facing) - 0.3, 0.0) * 0.2;
 
         c = mix(c, vec3(1.0), clamp((rim + glow) * pc.light.x, 0.0, 1.0));
         float a = cover + shadow;

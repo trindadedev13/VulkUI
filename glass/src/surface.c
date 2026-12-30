@@ -19,18 +19,20 @@ static VulkUIGlass material(VulkUI *ui, VulkUIRect r, GlassKind kind,
                 vulkui_clamp((shortest(r) / ui->density - 72) / 160, 0, 1);
         float bevel = fminf(shortest(r) / 2, vulkui_dp_exact(ui, 18));
         VulkUIGlass g = {
+                /* in the dark it is lighter than what is behind */
                 .tint = vulkui_with_alpha(
-                        vulkui_rgb(dark ? 0x1A1A1D : 0xFBFBFD),
-                        vulkui_lerp(dark ? 0.52f : 0.5f, dark ? 0.74f : 0.72f,
-                                    thick)),
-                .blur = vulkui_dp_exact(ui, vulkui_lerp(4, 14, thick)),
+                        vulkui_blend(vulkui_rgb(dark ? 0x4D4D4F : 0xFBFBFD),
+                                     vulkui_rgb(dark ? 0x3A3A3C : 0xFBFBFD),
+                                     thick),
+                        vulkui_lerp(dark ? 0.63f : 0.6f, 0.76f, thick)),
+                .blur = vulkui_dp_exact(ui, vulkui_lerp(2, 14, thick)),
                 .bevel = bevel,
                 .refraction = vulkui_dp_exact(ui, vulkui_lerp(22, 30, thick)),
-                .dispersion = 0.08f,
+                .dispersion = 0.01f,
                 .saturation = 1.5f,
                 .shine = dark ? 0.42f : 0.85f,
                 .shadow = vulkui_dp_exact(ui, vulkui_lerp(16, 36, thick)),
-                .shadow_alpha = dark ? 0.32f : 0.16f
+                .shadow_alpha = 0.12f
         };
 
         if (kind == GLASS_CLEAR) {
