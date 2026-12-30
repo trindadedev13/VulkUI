@@ -162,19 +162,27 @@ static float tap_grows(VulkUIID id, float x, float y)
         return most;
 }
 
-static bool wifi;
+static bool wifi, mic, account;
 static int segment;
+static char typed[8];
 
 static void draw_knobs(VulkUI *u)
 {
         static const char *const labels[] = { "A", "B", "C" };
         const GlassItem items[] = { { .label = "D" }, { .label = "E" } };
+        bool clicked;
         static int tab;
         VulkUIColumn c =
                 vulkui_scroll_begin(u, 1, (VulkUIRect){ 0, 0, 1080, 2340 }, 0);
 
         glass_switch(u, 2, vulkui_next(&c, 200), &wifi);
         glass_segments(u, 3, vulkui_next(&c, 200), labels, 3, &segment);
+        glass_field(u, 5, vulkui_next(&c, 150), typed, sizeof typed,
+                    &(GlassField){ .end = VULKUI_ICON_MIC,
+                                   .end_clicked = &clicked });
+        mic |= clicked;
+        account |= glass_account(
+                u, 6, &c, &(GlassAccount){ .name = "Ada", .text = "More" });
         vulkui_next(&c, 4000);
         vulkui_scroll_end(u, 1, &c);
         glass_tab_bar(u, 4, &(GlassTabBar){ .items = items, .n = 2 }, &tab);
@@ -191,6 +199,20 @@ static void test_taps(void)
               "the one of the segments");
         check(tap_grows(4, 660, 2340 - 60 - 35 * 3) > 0.9f,
               "and the one of the tab bar");
+        tap(200, 475);
+        check(!mic, "the field is not its microphone");
+        tap(1080 - 75, 475);
+        check(mic, "the microphone of a field");
+        mic = false;
+        tap(200, 475);
+        vulkui_edit_insert(ui, "a");
+        settle();
+        check(typed[0] == 'a', "and it can be typed in");
+        tap(1080 - 75, 475);
+        check(!mic && !typed[0], "with a text it is the button that clears it");
+        vulkui_focus(ui, 0);
+        tap(540, 700);
+        check(account, "the account");
         program = draw_demo;
 }
 
