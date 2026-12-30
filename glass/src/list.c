@@ -5,7 +5,9 @@
 
 #define ROW 52 /* dp */
 #define RADIUS 26
-#define SIDE 16
+#define SIDE 17
+#define END 20 /* where the lines and the switches end */
+#define SECTION 37 /* between two groups */
 #define ICON 30
 
 /* a card, or a part of one that has other rows over or under it */
@@ -34,8 +36,13 @@ VulkUIRect glass_group(VulkUI *ui, VulkUIColumn *c, const char *header,
                        int rows)
 {
         const GlassTheme *t = glass_theme(ui);
+        GlassState *s = glass_state(ui);
         VulkUIRect r;
 
+        /* right after another one */
+        if (s && s->group_time == ui->frame.time && s->group_x == c->x &&
+            s->group_end == c->y)
+                c->y += fmaxf(0, vulkui_dp(ui, header ? 20 : SECTION) - c->gap);
         if (header) {
                 r = vulkui_next(c, vulkui_dp(ui, 32));
                 r.x += vulkui_dp(ui, SIDE);
@@ -46,6 +53,11 @@ VulkUIRect glass_group(VulkUI *ui, VulkUIColumn *c, const char *header,
         }
         r = vulkui_next(c, vulkui_dp(ui, ROW) * (float)rows);
         draw_card(ui, r, true, true, t->group);
+        if (s) {
+                s->group_time = ui->frame.time;
+                s->group_x = c->x;
+                s->group_end = c->y;
+        }
         return r;
 }
 
@@ -54,6 +66,7 @@ bool glass_row(VulkUI *ui, VulkUIID id, VulkUIRect group, int i, int rows,
 {
         const GlassTheme *t = glass_theme(ui);
         float h = group.h / (float)rows, side = vulkui_dp(ui, SIDE);
+        float end = vulkui_dp(ui, END);
         float icon = vulkui_dp(ui, ICON), held;
         VulkUIRect r = { group.x, group.y + (float)i * h, group.w, h }, in, at;
         bool clicked = vulkui_clicked(ui, id, r);
@@ -63,7 +76,7 @@ bool glass_row(VulkUI *ui, VulkUIID id, VulkUIRect group, int i, int rows,
         if (held > 0.01f && !o->end)
                 draw_card(ui, r, i == 0, i + 1 == rows,
                           vulkui_faded(t->fill, held));
-        in = (VulkUIRect){ r.x + side, r.y, r.w - 2 * side, r.h };
+        in = (VulkUIRect){ r.x + side, r.y, r.w - side - end, r.h };
         if (o->icon) {
                 at = (VulkUIRect){ in.x, r.y + (h - icon) / 2, icon, icon };
                 if (o->icon_back)
@@ -72,23 +85,23 @@ bool glass_row(VulkUI *ui, VulkUIID id, VulkUIRect group, int i, int rows,
                                at.x + icon / 2, at.y + icon / 2,
                                vulkui_dp(ui, o->icon_back ? 20 : 24), 0,
                                o->icon_back ? vulkui_rgb(0xFFFFFF) : t->accent);
-                in.x += icon + vulkui_dp(ui, 12);
-                in.w -= icon + vulkui_dp(ui, 12);
+                in.x += icon + vulkui_dp(ui, 13);
+                in.w -= icon + vulkui_dp(ui, 13);
         }
         if (i + 1 < rows) {
-                float thin = fmaxf(1, roundf(vulkui_dp_exact(ui, 0.5f)));
+                float thin = fmaxf(1, roundf(vulkui_dp_exact(ui, 0.8f)));
 
                 vulkui_draw_rect(
                         ui, (VulkUIRect){ in.x, r.y + h - thin, in.w, thin }, 0,
                         t->separator);
         }
         if (o->arrow) {
-                float size = vulkui_dp(ui, 20);
+                float size = vulkui_dp(ui, 22);
 
                 vulkui_icon_at(ui, VULKUI_ICON_CHEVRON_RIGHT,
-                               in.x + in.w - size * 0.35f, r.y + h / 2, size, 0,
+                               in.x + in.w - size * 0.42f, r.y + h / 2, size, 0,
                                t->tertiary);
-                in.w -= size * 0.8f;
+                in.w -= size;
         }
         if (o->end)
                 *o->end = (VulkUIRect){ in.x + in.w - vulkui_dp(ui, 63), r.y,

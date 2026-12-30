@@ -12,9 +12,13 @@ typedef struct GlassState {
         uint32_t accent;
         GlassTheme theme;
         bool ready; /* the theme was made */
+        /* where the last group of rows ended, and in which frame */
+        float group_x, group_end;
+        double group_time;
 } GlassState;
 
 /* module.c */
+GlassState *glass_state(VulkUI *); /* NULL without memory */
 VulkUIColor glass_mode_color(VulkUI *, uint32_t light, uint32_t dark);
 
 /* surface.c */

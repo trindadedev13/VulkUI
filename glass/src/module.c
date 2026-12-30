@@ -14,7 +14,7 @@ static void release(VulkUI *ui)
 
 static const VulkUIModule module = { .free = release };
 
-static GlassState *state(VulkUI *ui)
+GlassState *glass_state(VulkUI *ui)
 {
         GlassState *s = ui->module_data[MODULE_GLASS];
 
@@ -55,7 +55,7 @@ static void make_theme(GlassTheme *t, bool dark, uint32_t accent)
         t->secondary = vulkui_with_alpha(soft, dark ? 0.7f : 0.6f);
         t->tertiary = vulkui_with_alpha(soft, 0.3f);
         t->separator = vulkui_with_alpha(vulkui_rgb(dark ? 0x545458 : 0x3C3C43),
-                                         dark ? 0.6f : 0.2f);
+                                         dark ? 0.45f : 0.2f);
         t->fill = vulkui_with_alpha(vulkui_rgb(0x787880), dark ? 0.32f : 0.16f);
         t->background = vulkui_rgb(dark ? 0x000000 : 0xF2F2F7);
         t->group = vulkui_rgb(dark ? 0x1C1C1E : 0xFFFFFF);
@@ -64,7 +64,7 @@ static void make_theme(GlassTheme *t, bool dark, uint32_t accent)
 const GlassTheme *glass_theme(VulkUI *ui)
 {
         static const GlassTheme none; /* without memory */
-        GlassState *s = state(ui);
+        GlassState *s = glass_state(ui);
         bool dark;
 
         if (!s)
@@ -78,7 +78,7 @@ const GlassTheme *glass_theme(VulkUI *ui)
 
 void glass_set_theme(VulkUI *ui, GlassMode mode, uint32_t accent)
 {
-        GlassState *s = state(ui);
+        GlassState *s = glass_state(ui);
 
         if (!s || (s->mode == mode && s->accent == accent))
                 return;
