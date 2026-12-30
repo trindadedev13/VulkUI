@@ -11,6 +11,7 @@
  * be a finger that scrolls. */
 #define TAP_DELAY 0.1f
 #define SPEED_TIME 0.1 /* seconds; the speed is the one of the last ones */
+#define CLICKS_TIME 0.4 /* seconds between the ones that count together */
 
 /* never inside of anything */
 static const VulkUITouch no_touch = { .x = -1e9f, .y = -1e9f };
@@ -61,13 +62,31 @@ void vulkui_finger_speed(const VulkUI *ui, float *x, float *y)
 
 /* ---- frames ---- */
 
+bool vulkui_is_inside(VulkUIRect r, float x, float y)
+{
+        return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+}
+
+static void count_click(VulkUI *ui)
+{
+        float x = fabsf(ui->real.x - ui->press_x);
+        float y = fabsf(ui->real.y - ui->press_y);
+
+        if (ui->clicks > 0 && x + y < vulkui_dp(ui, SLOP) &&
+            ui->frame.time - ui->press_time < CLICKS_TIME)
+                ++ui->clicks;
+        else
+                ui->clicks = 1;
+}
+
 void vulkui_input_begin(VulkUI *ui, const VulkUITouch *t)
 {
         /* nothing new: the finger, or the mouse, is where it was */
         ui->real = t ? *t : ui->touch;
         if (!t) {
                 ui->real.pressed = ui->real.released = false;
-                ui->real.scroll = ui->real.scroll_x = 0;
+                ui->real.scroll = ui->real.scroll_x = ui->real.zoom = 0;
+                ui->real.right = false;
         }
         if (ui->real.cancelled) {
                 ui->held = 0;
@@ -79,6 +98,7 @@ void vulkui_input_begin(VulkUI *ui, const VulkUITouch *t)
                 ui->held_is_slider = ui->panning = false;
                 ui->in_list = ui->waiting = false;
                 ui->held_time = 0;
+                count_click(ui);
                 ui->press_time = ui->frame.time;
                 ui->under = 0;
                 ui->press_x = ui->last_x = ui->real.x;
@@ -90,6 +110,9 @@ void vulkui_input_begin(VulkUI *ui, const VulkUITouch *t)
         if (ui->real.down || ui->real.released)
                 sample(ui);
         ui->touch = ui->real;
+        /* what started somewhere goes on being of who has it */
+        if (ui->real.pressed || !(ui->real.down || ui->real.released))
+                ui->covered = vulkui_layers_cover(ui, ui->real.x, ui->real.y);
 
         ui->hovered = ui->hover_next;
         ui->hover_next = 0;
@@ -133,33 +156,67 @@ void vulkui_input_end(VulkUI *ui)
                 ui->last_y = ui->real.y;
         }
         ui->touch = ui->real.down || ui->real.hover ? ui->real : no_touch;
+        ui->touch.zoom = 0;
+        ui->touch.right = false;
         /* another frame shows what is under the mouse */
         if (ui->hover_next != ui->hovered)
                 vulkui_animate(ui);
 }
 
+static int level(const VulkUI *ui)
+{
+        return ui->layer >= 0 ? ui->layers[ui->layer]->level : LEVEL_SCREEN;
+}
+
 void vulkui_input_mute(VulkUI *ui, bool muted)
 {
         ui->muted = muted;
-        ui->touch = muted ? no_touch : ui->real;
+        ui->touch = muted || (ui->covered && level(ui) < LEVEL_POPUP) ?
+                            no_touch :
+                            ui->real;
 }
 
 /* ---- where ---- */
 
-static bool inside(VulkUIRect r, float x, float y)
-{
-        return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-}
-
 bool vulkui_touches(const VulkUI *ui, VulkUIRect r)
 {
-        return inside(r, ui->touch.x, ui->touch.y) &&
-               inside(vulkui_clip(ui), ui->touch.x, ui->touch.y);
+        return vulkui_is_inside(r, ui->touch.x, ui->touch.y) &&
+               vulkui_is_inside(vulkui_clip(ui), ui->touch.x, ui->touch.y);
 }
 
-static int level(const VulkUI *ui)
+const VulkUITouch *vulkui_touch(const VulkUI *ui)
 {
-        return ui->layer >= 0 ? ui->layers[ui->layer]->level : LEVEL_SCREEN;
+        return &ui->touch;
+}
+
+int vulkui_clicks(const VulkUI *ui)
+{
+        return ui->clicks;
+}
+
+bool vulkui_right_clicked(VulkUI *ui, VulkUIRect r)
+{
+        if (!ui->touch.right || !vulkui_touches(ui, r))
+                return false;
+        ui->touch.right = false; /* what is behind does not get it */
+        return true;
+}
+
+float vulkui_zoomed(VulkUI *ui, VulkUIRect r)
+{
+        float zoom = ui->touch.zoom;
+
+        return zoom > 0 && vulkui_touches(ui, r) ? zoom : 1;
+}
+
+void vulkui_set_pointer(VulkUI *ui, VulkUIPointer p)
+{
+        ui->pointer = p;
+}
+
+VulkUIPointer vulkui_pointer(const VulkUI *ui)
+{
+        return ui->pointer;
 }
 
 /* The last widget drawn wins, because it is the one on top; but not over what
@@ -240,7 +297,8 @@ bool vulkui_long_pressed(VulkUI *ui, VulkUIID id)
 /* ---- sliding ---- */
 
 /* A finger that moves away in one direction is not on a button anymore: it is
- * taking what is under it somewhere. */
+ * taking what is under it somewhere. After a long press it stays there: it may
+ * be selecting something. */
 static bool steal(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIAxis axis)
 {
         float dx = fabsf(ui->touch.x - ui->press_x);
@@ -249,9 +307,10 @@ static bool steal(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIAxis axis)
         float across = axis == VULKUI_VERTICAL ? dx : dy;
 
         if (ui->panning || ui->held_is_slider || ui->held_level > level(ui) ||
+            (ui->held != 0 && ui->held == ui->long_pressed) ||
             along <= vulkui_dp(ui, SLOP) || along < across ||
-            !inside(area, ui->press_x, ui->press_y) ||
-            !inside(vulkui_clip(ui), ui->press_x, ui->press_y))
+            !vulkui_is_inside(area, ui->press_x, ui->press_y) ||
+            !vulkui_is_inside(vulkui_clip(ui), ui->press_x, ui->press_y))
                 return false;
         ui->held = id;
         ui->panning = true;
@@ -399,8 +458,8 @@ void vulkui_input_scroll(VulkUI *ui, VulkUIMemory *m, VulkUIRect area,
 {
         const VulkUITouch *t = &ui->touch;
         bool vertical = axis == VULKUI_VERTICAL;
-        bool in = inside(area, t->x, t->y) &&
-                  inside(vulkui_clip(ui), t->x, t->y);
+        bool in = vulkui_is_inside(area, t->x, t->y) &&
+                  vulkui_is_inside(vulkui_clip(ui), t->x, t->y);
         float wheel = vertical ? t->scroll : t->scroll_x;
 
         m->limit = limit;

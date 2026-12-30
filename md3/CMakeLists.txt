@@ -22,6 +22,7 @@ add_library(vulkui_md3 STATIC
   src/module.c
   src/navigation.c
   src/progress.c
+  src/scrollbar.c
   src/search.c
   src/selection.c
   src/shapes.c

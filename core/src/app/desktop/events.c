@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* What GLFW tells about a window. All of this runs on the main thread. */
+#include <ctype.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,12 +47,30 @@ static void push_touch(VulkUIDesktop *d, const VulkUITouch *t)
         push(d, &(VulkUIEvent){ .kind = EVENT_TOUCH, .touch = *t });
 }
 
-static bool is_typing(VulkUIDesktop *d)
+/* copies the text */
+static void push_text(VulkUIDesktop *d, VulkUIEventKind kind, const char *text)
+{
+        VulkUIEvent e = { .kind = kind, .text = malloc(strlen(text) + 1) };
+
+        if (!e.text)
+                return;
+        strcpy(e.text, text);
+        push(d, &e);
+}
+
+static void push_key(VulkUIDesktop *d, int key)
+{
+        push(d,
+             &(VulkUIEvent){ .kind = EVENT_KEY, .key = key, .mods = d->mods });
+}
+
+static bool is_typing(VulkUIDesktop *d, bool *own_text)
 {
         bool typing;
 
         lock(&vulkui_desktop_lock);
         typing = d->typing;
+        *own_text = d->own_text;
         unlock(&vulkui_desktop_lock);
         return typing;
 }
@@ -67,6 +86,8 @@ static VulkUITouch pointer(GLFWwindow *w, double x, double y)
         t.x = ww > 0 ? (float)(x * fw / ww) : 0;
         t.y = wh > 0 ? (float)(y * fh / wh) : 0;
         t.hover = !desktop(w)->down;
+        t.mouse = true;
+        t.mods = desktop(w)->mods;
         return t;
 }
 
@@ -109,6 +130,20 @@ static void on_enter(GLFWwindow *w, int entered)
                 push_touch(desktop(w), &(VulkUITouch){ .x = -1, .y = -1 });
 }
 
+/* the ones of Windows and Linux, whatever the system is */
+static unsigned mods_of(int glfw)
+{
+#ifdef __APPLE__
+        const int ctrl = GLFW_MOD_SUPER;
+#else
+        const int ctrl = GLFW_MOD_CONTROL;
+#endif
+
+        return (glfw & GLFW_MOD_SHIFT ? VULKUI_SHIFT : 0u) |
+               (glfw & ctrl ? VULKUI_CTRL : 0u) |
+               (glfw & GLFW_MOD_ALT ? VULKUI_ALT : 0u);
+}
+
 static void on_button(GLFWwindow *w, int button, int action, int mods)
 {
         VulkUIDesktop *d = desktop(w);
@@ -116,10 +151,16 @@ static void on_button(GLFWwindow *w, int button, int action, int mods)
         VulkUIRect r;
         double x, y;
 
-        (void)mods;
+        d->mods = mods_of(mods);
+        glfwGetCursorPos(w, &x, &y);
+        if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS &&
+            !d->down) {
+                t = pointer(w, x, y);
+                t.right = true;
+                push_touch(d, &t);
+        }
         if (button != GLFW_MOUSE_BUTTON_LEFT)
                 return;
-        glfwGetCursorPos(w, &x, &y);
         d->down = action == GLFW_PRESS;
         t = pointer(w, x, y);
         t.down = t.pressed = d->down;
@@ -142,6 +183,7 @@ static void on_button(GLFWwindow *w, int button, int action, int mods)
 static void on_wheel(GLFWwindow *w, double dx, double dy)
 {
         VulkUIDesktop *d = desktop(w);
+        float step = WHEEL_STEP * d->density;
         VulkUITouch t;
         double x, y;
 
@@ -149,27 +191,21 @@ static void on_wheel(GLFWwindow *w, double dx, double dy)
                 return;
         glfwGetCursorPos(w, &x, &y);
         t = pointer(w, x, y);
-        t.scroll = (float)-dy * WHEEL_STEP * d->density;
-        t.scroll_x = (float)-dx * WHEEL_STEP * d->density;
+        if (d->mods & VULKUI_CTRL) {
+                t.zoom = powf(1.1f, (float)dy);
+        } else if ((d->mods & VULKUI_SHIFT) && dx == 0) {
+                t.scroll_x = (float)-dy * step;
+        } else {
+                t.scroll = (float)-dy * step;
+                t.scroll_x = (float)-dx * step;
+        }
         push_touch(d, &t);
-}
-
-static void insert(VulkUIDesktop *d, const char *text)
-{
-        VulkUIEvent e = { .kind = EVENT_INSERT };
-
-        if (!text || !is_typing(d))
-                return;
-        e.text = malloc(strlen(text) + 1);
-        if (!e.text)
-                return;
-        strcpy(e.text, text);
-        push(d, &e);
 }
 
 static void on_char(GLFWwindow *w, unsigned c)
 {
         char s[5] = { 0 };
+        bool own_text;
 
         if (c < 0x80) {
                 s[0] = (char)c;
@@ -186,14 +222,15 @@ static void on_char(GLFWwindow *w, unsigned c)
                 s[2] = (char)(0x80 | (c >> 6 & 0x3F));
                 s[3] = (char)(0x80 | (c & 0x3F));
         }
-        insert(desktop(w), s);
+        if (is_typing(desktop(w), &own_text))
+                push_text(desktop(w), EVENT_INSERT, s);
 }
 
-static void on_key(GLFWwindow *w, int key, int scancode, int action, int mods)
+/* -1: it is not one that programs use */
+static int special_key(int glfw)
 {
         static const struct {
-                int glfw;
-                VulkUIKey key;
+                int glfw, key;
         } keys[] = { { GLFW_KEY_BACKSPACE, VULKUI_KEY_BACKSPACE },
                      { GLFW_KEY_DELETE, VULKUI_KEY_DELETE },
                      { GLFW_KEY_LEFT, VULKUI_KEY_LEFT },
@@ -203,26 +240,98 @@ static void on_key(GLFWwindow *w, int key, int scancode, int action, int mods)
                      { GLFW_KEY_HOME, VULKUI_KEY_HOME },
                      { GLFW_KEY_END, VULKUI_KEY_END },
                      { GLFW_KEY_ENTER, VULKUI_KEY_ENTER },
-                     { GLFW_KEY_KP_ENTER, VULKUI_KEY_ENTER } };
-        VulkUIDesktop *d = desktop(w);
+                     { GLFW_KEY_KP_ENTER, VULKUI_KEY_ENTER },
+                     { GLFW_KEY_TAB, VULKUI_KEY_TAB },
+                     { GLFW_KEY_ESCAPE, VULKUI_KEY_ESCAPE },
+                     { GLFW_KEY_PAGE_UP, VULKUI_KEY_PAGE_UP },
+                     { GLFW_KEY_PAGE_DOWN, VULKUI_KEY_PAGE_DOWN } };
         size_t i;
 
-        (void)scancode;
+        if (glfw >= GLFW_KEY_F1 && glfw <= GLFW_KEY_F12)
+                return VULKUI_KEY_F1 + glfw - GLFW_KEY_F1;
+        for (i = 0; i < sizeof keys / sizeof *keys; ++i)
+                if (keys[i].glfw == glfw)
+                        return keys[i].key;
+        return -1;
+}
+
+/* the character that is written on the key, or -1 */
+static int letter_key(int glfw, int scancode)
+{
+        const char *name;
+
+        if (glfw == GLFW_KEY_SPACE)
+                return ' ';
+        name = glfwGetKeyName(glfw, scancode);
+        if (name && name[0] > ' ' && name[0] < 127 && !name[1])
+                return toupper((unsigned char)name[0]);
+        /* in a keyboard with other letters, the one that is usually there */
+        return glfw > GLFW_KEY_SPACE && glfw <= GLFW_KEY_GRAVE_ACCENT ? glfw :
+                                                                        -1;
+}
+
+/* The mods of an event are the ones of before it, in some systems. */
+static unsigned mods_after(int key, int action, int mods)
+{
+        int own = 0;
+
+        switch (key) {
+        case GLFW_KEY_LEFT_SHIFT:
+        case GLFW_KEY_RIGHT_SHIFT:
+                own = GLFW_MOD_SHIFT;
+                break;
+        case GLFW_KEY_LEFT_CONTROL:
+        case GLFW_KEY_RIGHT_CONTROL:
+                own = GLFW_MOD_CONTROL;
+                break;
+        case GLFW_KEY_LEFT_ALT:
+        case GLFW_KEY_RIGHT_ALT:
+                own = GLFW_MOD_ALT;
+                break;
+        case GLFW_KEY_LEFT_SUPER:
+        case GLFW_KEY_RIGHT_SUPER:
+                own = GLFW_MOD_SUPER;
+                break;
+        }
+        return mods_of(action == GLFW_RELEASE ? mods & ~own : mods | own);
+}
+
+static void on_key(GLFWwindow *w, int key, int scancode, int action, int mods)
+{
+        VulkUIDesktop *d = desktop(w);
+        int special = special_key(key), letter;
+        bool own_text = false, typing = is_typing(d, &own_text);
+
+        d->mods = mods_after(key, action, mods);
         if (action == GLFW_RELEASE)
                 return;
-        if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
+        if (special == VULKUI_KEY_ESCAPE && !own_text) {
                 /* first the field, as the back button of a phone does */
-                push(d, &(VulkUIEvent){ .kind = is_typing(d) ?
-                                                        EVENT_KEYBOARD_CLOSED :
-                                                        EVENT_BACK });
-        if (key == GLFW_KEY_V && (mods & (GLFW_MOD_CONTROL | GLFW_MOD_SUPER)))
-                insert(d, glfwGetClipboardString(w));
-        if (!is_typing(d))
+                if (action == GLFW_PRESS)
+                        push(d, &(VulkUIEvent){
+                                        .kind = typing ? EVENT_KEYBOARD_CLOSED :
+                                                         EVENT_BACK });
                 return;
-        for (i = 0; i < sizeof keys / sizeof *keys; ++i)
-                if (keys[i].glfw == key)
-                        push(d, &(VulkUIEvent){ .kind = EVENT_KEY,
-                                                .key = keys[i].key });
+        }
+        if (special >= 0) {
+                push_key(d, special);
+                return;
+        }
+        /* With both it is a third sign of the key, in many keyboards. Without
+         * any of them it is typed: on_char(). */
+        if (!(d->mods & VULKUI_CTRL) == !(d->mods & VULKUI_ALT))
+                return;
+        letter = letter_key(key, scancode);
+        if (letter >= 0)
+                push_key(d, letter);
+}
+
+static void on_drop(GLFWwindow *w, int n, const char **paths)
+{
+        int i;
+
+        for (i = 0; i < n; ++i)
+                push_text(desktop(w), EVENT_DROP, paths[i]);
 }
 
 static void on_resize(GLFWwindow *w, int width, int height)
@@ -295,6 +404,7 @@ void vulkui_desktop_listen(VulkUIDesktop *d)
         glfwSetFramebufferSizeCallback(d->window, on_resize);
         glfwSetWindowContentScaleCallback(d->window, on_scale);
         glfwSetWindowIconifyCallback(d->window, on_minimize);
+        glfwSetDropCallback(d->window, on_drop);
         glfwSetWindowRefreshCallback(d->window, on_refresh);
         glfwSetWindowCloseCallback(d->window, on_close);
 }

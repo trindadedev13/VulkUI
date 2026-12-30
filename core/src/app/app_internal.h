@@ -20,6 +20,7 @@ typedef enum VulkUIEventKind {
         EVENT_INSERT, /* typed at the cursor */
         EVENT_KEY,
         EVENT_KEYBOARD_CLOSED,
+        EVENT_DROP, /* text: the path */
         EVENT_SETTINGS,
         EVENT_LEAVE
 } VulkUIEventKind;
@@ -29,7 +30,8 @@ typedef struct VulkUIEvent {
         VulkUITouch touch;
         char *text; /* allocated */
         size_t cursor;
-        VulkUIKey key;
+        int key; /* VulkUIKey */
+        unsigned mods; /* VulkUIMods */
 } VulkUIEvent;
 
 /* The system has one of these, with what it needs after it. */
@@ -51,6 +53,7 @@ struct VulkUIApp {
         bool left; /* EVENT_LEAVE was the last thing that happened */
         int failures;
         VulkUIID edited;
+        bool own_text; /* what is edited was made with vulkui_typing() */
         uint32_t revision;
 };
 
@@ -62,6 +65,9 @@ bool vulkui_app_replaces(const VulkUIEvent *, const VulkUIEvent *last);
 void vulkui_app_push(VulkUIApp *, const VulkUIEvent *);
 void vulkui_app_touch(VulkUIApp *, const VulkUITouch *);
 void vulkui_app_event(VulkUIApp *, VulkUIEventKind);
+/* copies the text */
+void vulkui_app_text(VulkUIApp *, VulkUIEventKind, const char *text);
+void vulkui_app_key(VulkUIApp *, int key, unsigned mods);
 /* closes the current surface, if any, and opens another one */
 void vulkui_app_attach(VulkUIApp *);
 /* after vulkui_main() */
@@ -85,6 +91,8 @@ bool vulkui_os_surface(VulkUIApp *, VulkUISurface *);
 void vulkui_os_frame(VulkUIApp *, VulkUIFrame *);
 /* what the keyboard has to show; NULL to close it */
 void vulkui_os_keyboard(VulkUIApp *, const VulkUIEditing *);
+/* what other programs copied, to be freed, or NULL; see vulkui_copy() */
+char *vulkui_os_paste(VulkUIApp *);
 /* the program did not use the back button */
 void vulkui_os_back(VulkUIApp *);
 void vulkui_os_log(VulkUIApp *, const char *);

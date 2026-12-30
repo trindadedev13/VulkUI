@@ -16,6 +16,7 @@ VulkUI *vulkui_create(const VulkUIConfig *config)
                 return NULL;
         ui->layer = -1;
         ui->wait = -1;
+        ui->key = -1;
         ui->background = vulkui_rgb(0xFFFFFF);
         ui->shadow = ui->scrim = vulkui_rgb(0);
         if (vulkui_text_create(ui, config) &&
@@ -38,6 +39,8 @@ void vulkui_destroy(VulkUI *ui)
         vulkui_list_free(&ui->screen);
         free(ui->memory);
         free(ui->motions);
+        free(ui->copied);
+        free(ui->edit.news_text);
         free(ui);
 }
 
@@ -82,6 +85,7 @@ void vulkui_begin(VulkUI *ui, const VulkUIFrame *frame)
         ui->animating = false;
         ui->wait = -1;
         ui->back = frame->back;
+        ui->pointer = VULKUI_POINTER_ARROW;
         ui->scrolling = 0;
         ui->layer = -1;
         vulkui_text_begin(ui);
@@ -100,6 +104,7 @@ void vulkui_end(VulkUI *ui)
         vulkui_edit_end(ui);
         vulkui_spring_end(ui);
         vulkui_input_end(ui);
+        ui->key = -1; /* nobody wanted it */
         if (ui->module && ui->module->end)
                 ui->module->end(ui);
 }

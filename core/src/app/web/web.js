@@ -14,7 +14,9 @@ addToLibrary({
                      "vulkui_web_visible", "vulkui_web_close",
                      "vulkui_wake_all"],
   $VulkUIWeb: {
-    DOWN: 1, PRESSED: 2, RELEASED: 4, CANCELLED: 8, HOVER: 16, // as in web.c
+    DOWN: 1, PRESSED: 2, RELEASED: 4, CANCELLED: 8, HOVER: 16, RIGHT: 32, MOUSE: 64, // as in web.c
+    KEYS: ["Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End",
+           "Delete", "Tab", "Backspace", "Escape", "PageUp", "PageDown"], // the same
     BACK: 0, KEYBOARD_CLOSED: 1, SETTINGS: 2, LEAVE: 3,
     DRAG_SLOP: 6, // CSS pixels, that a finger moves without meaning it
 
@@ -86,11 +88,20 @@ addToLibrary({
 
     // ---- the mouse and the fingers ----
 
+    // VulkUIMods; in macOS, Ctrl is the command key
+    mods(e) {
+      const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+
+      return (e.shiftKey ? 1 : 0) | ((mac ? e.metaKey : e.ctrlKey) ? 2 : 0) | (e.altKey ? 4 : 0);
+    },
+
     touch(w, e, what, sx = 0, sy = 0) {
+      const V = VulkUIWeb;
       const box = w.canvas.getBoundingClientRect();
 
+      if (e.pointerType === "mouse" || e.type === "wheel") what |= V.MOUSE;
       _vulkui_web_touch(w.app, (e.clientX - box.left - w.canvas.clientLeft) * w.scale[0],
-                        (e.clientY - box.top - w.canvas.clientTop) * w.scale[1], what, sx, sy);
+                        (e.clientY - box.top - w.canvas.clientTop) * w.scale[1], what, V.mods(e), sx, sy);
       _vulkui_web_run(false);
     },
 
@@ -105,6 +116,7 @@ addToLibrary({
       c.style.outline = "none"; // the widgets show what is in use
 
       on("pointerdown", (e) => {
+        if (e.button === 2 && e.pointerType === "mouse" && !w.down) V.touch(w, e, V.HOVER | V.RIGHT);
         if (!e.isPrimary || e.button !== 0) return;
         const box = c.getBoundingClientRect();
         const x = (e.clientX - box.left) * w.scale[0];
@@ -140,7 +152,7 @@ addToLibrary({
       });
       on("pointerleave", (e) => {
         if (e.pointerType !== "mouse" || w.down) return;
-        _vulkui_web_touch(w.app, -1, -1, V.HOVER, 0, 0);
+        _vulkui_web_touch(w.app, -1, -1, V.HOVER | V.MOUSE, 0, 0, 0);
         _vulkui_web_run(false);
       });
       on("wheel", (e) => {
@@ -219,6 +231,7 @@ addToLibrary({
         bar.style.cssText = "display:flex;align-items:center;height:36px;padding-left:14px;font:500 14px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default";
         name.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
         name.textContent = title;
+        w.name = name;
         close.style.cssText = "width:44px;height:36px;border:0;background:none;color:inherit;font:20px/1 system-ui,sans-serif;cursor:pointer";
         close.textContent = "×";
         close.setAttribute("aria-label", "Close");
@@ -264,11 +277,21 @@ addToLibrary({
       f.tabIndex = -1;
       f.oninput = send;
       document.addEventListener("selectionchange", send, { signal: w.gone.signal });
+      // Tab too: only what is made with vulkui_typing() gets it
       f.onkeydown = (e) => {
-        const key = ["Enter", "ArrowUp", "ArrowDown"].indexOf(e.key);
+        const key = V.KEYS.indexOf(e.key);
+        const mods = V.mods(e);
 
         if (e.isComposing) return;
-        if (key >= 0) _vulkui_web_key(w.app, key);
+        if (w.own) {
+          const code = e.key.toUpperCase().charCodeAt(0);
+
+          if (key >= 0) _vulkui_web_key(w.app, 256 + key, mods);
+          // what is pasted comes as if it was typed
+          else if (e.key.length === 1 && code < 127 && !(mods & 2) !== !(mods & 4) &&
+                   !(mods === 2 && code === 86)) _vulkui_web_key(w.app, code, mods);
+          else return;
+        } else if (key >= 0 && key < 3) _vulkui_web_key(w.app, 256 + key, mods);
         else if (e.key === "Escape") _vulkui_web_event(w.app, V.KEYBOARD_CLOSED);
         else return;
         e.preventDefault();
@@ -287,7 +310,7 @@ addToLibrary({
   vulkui_js_open__deps: ["$VulkUIWeb"],
   vulkui_js_open: (app, id, isMain, title, x, y, width, height, transparent, frameless, onTop, selector, size) => {
     const V = VulkUIWeb;
-    const w = { app, handle: [0, 0, 0, 0], scale: [1, 1], seen: true, visible: false, onTop: !!onTop, gone: new AbortController() };
+    const w = { app, isMain, handle: [0, 0, 0, 0], scale: [1, 1], seen: true, visible: false, onTop: !!onTop, gone: new AbortController() };
     const name = UTF8ToString(title);
     if (!V.dark) V.listen();
     let c = isMain ? Module["canvas"] || document.getElementById("canvas") :
@@ -372,10 +395,11 @@ addToLibrary({
   },
 
   vulkui_js_keyboard__deps: ["$VulkUIWeb"],
-  vulkui_js_keyboard: (app, text, cursor, isCode) => {
+  vulkui_js_keyboard: (app, text, cursor, isCode, own) => {
     const w = VulkUIWeb.windows.get(app);
 
     if (!w) return;
+    w.own = own;
     if (!text) {
       if (document.activeElement === w.field) w.canvas.focus({ preventScroll: true });
       return;
@@ -396,6 +420,15 @@ addToLibrary({
     f.value = value;
     if (document.activeElement !== f) f.focus({ preventScroll: true });
     f.setSelectionRange(at, at);
+  },
+
+  vulkui_js_title__deps: ["$VulkUIWeb", "$UTF8ToString"],
+  vulkui_js_title: (app, title) => {
+    const w = VulkUIWeb.windows.get(app);
+    const name = UTF8ToString(title);
+
+    if (w?.name) w.name.textContent = name;
+    else if (w?.isMain && !Module["vulkuiKeepTitle"]) document.title = name;
   },
 
   vulkui_js_copy__deps: ["$UTF8ToString"],

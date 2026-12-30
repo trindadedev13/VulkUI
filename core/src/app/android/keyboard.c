@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "android.h"
+#include "jni.h"
 
 #define INTERVAL_NS 16000000
 #define WAIT_TO_CLOSE 60 /* times */
@@ -24,68 +25,10 @@
 #define TYPE_CAP_CHARACTERS 0x1000
 #define TYPE_NO_SUGGESTIONS 0x80000
 #define TYPE_VISIBLE_PASSWORD 0x90 /* some keyboards only obey this one */
+#define TYPE_MULTI_LINE 0x20000
 #define IME_DONE_NO_FULLSCREEN (6 | 0x2000000 | 0x10000000)
+#define IME_LINES_NO_FULLSCREEN (1 | 0x2000000 | 0x10000000 | 0x40000000)
 #define WINDOW_INSETS_TYPE_IME 8
-
-/* ---- UTF-8 and UTF-16: JNI's own functions are for another UTF-8 ---- */
-
-static size_t to_utf16(const char *s, jchar *out)
-{
-        const unsigned char *p = (const unsigned char *)s;
-        size_t n = 0;
-
-        while (*p) {
-                uint32_t c = *p++;
-                int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
-
-                c &= more == 3 ? 0x07 : more == 2 ? 0x0F : more ? 0x1F : 0x7F;
-                while (more-- > 0 && (*p & 0xC0) == 0x80)
-                        c = c << 6 | (*p++ & 0x3F);
-                if (c >= 0x10000) {
-                        out[n++] = (jchar)(0xD800 + ((c - 0x10000) >> 10));
-                        c = 0xDC00 + ((c - 0x10000) & 0x3FF);
-                }
-                out[n++] = (jchar)c;
-        }
-        return n;
-}
-
-/* stops before what does not fit; cursor: from UTF-16 units to bytes */
-static void to_utf8(const jchar *s, size_t n, size_t cursor, VulkUITyped *out)
-{
-        size_t i = 0, k = 0;
-
-        out->cursor = 0;
-        while (i < n) {
-                uint32_t c = s[i++];
-                char b[4];
-                size_t size, j;
-
-                if (c >= 0xD800 && c < 0xDC00 && i < n)
-                        c = 0x10000 + ((c - 0xD800) << 10) + (s[i++] - 0xDC00);
-                size = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
-                for (j = size; j-- > 1; c >>= 6)
-                        b[j] = (char)(0x80 | (c & 0x3F));
-                b[0] = (char)(size == 1 ? c : (0xF00 >> size & 0xFF) | c);
-                if (k + size >= sizeof out->text)
-                        break;
-                memcpy(out->text + k, b, size);
-                k += size;
-                if (i <= cursor)
-                        out->cursor = k;
-        }
-        out->text[k] = '\0';
-}
-
-/* ---- JNI ---- */
-
-static jobject input_manager(VulkUIAndroid *a, JNIEnv *env)
-{
-        jstring name = (*env)->NewStringUTF(env, "input_method");
-
-        return CALL(Object, a->context, "getSystemService",
-                    "(Ljava/lang/String;)Ljava/lang/Object;", name);
-}
 
 /* ---- the EditText ---- */
 
@@ -98,8 +41,6 @@ static void create_edit(VulkUIAndroid *a, JNIEnv *env)
         jobject size = vulkui_jni_make(
                 env, "android/view/ViewGroup$LayoutParams", "(II)V", -1, -2);
 
-        CALL(Void, edit, "setSingleLine", "()V");
-        CALL(Void, edit, "setImeOptions", "(I)V", IME_DONE_NO_FULLSCREEN);
         CALL(Void, edit, "setSaveEnabled", "(Z)V", JNI_FALSE);
         if (a->activity) {
                 CALL(Void, a->context, "addContentView",
@@ -126,17 +67,18 @@ static void limit_length(VulkUIAndroid *a, JNIEnv *env, size_t max)
              filters);
 }
 
-static void set_text(VulkUIAndroid *a, JNIEnv *env, const VulkUITyped *t)
+static void set_text(VulkUIAndroid *a, JNIEnv *env, const VulkUIFieldText *t)
 {
         static jchar units[VULKUI_TEXT_MAX];
-        VulkUITyped before = *t;
+        VulkUIFieldText before = *t;
         jstring text;
         jint length;
         size_t cursor;
 
         before.text[t->cursor] = '\0';
-        cursor = to_utf16(before.text, units);
-        text = (*env)->NewString(env, units, (jsize)to_utf16(t->text, units));
+        cursor = vulkui_to_utf16(before.text, units);
+        text = (*env)->NewString(env, units,
+                                 (jsize)vulkui_to_utf16(t->text, units));
         CALL(Void, a->edit, "setText", "(Ljava/lang/CharSequence;)V", text);
         /* the filter may have cut it */
         length = CALL(Int, a->edit, "length", "()I");
@@ -144,7 +86,7 @@ static void set_text(VulkUIAndroid *a, JNIEnv *env, const VulkUITyped *t)
              (jint)cursor < length ? (jint)cursor : length);
 }
 
-static void get_text(VulkUIAndroid *a, JNIEnv *env, VulkUITyped *out)
+static void get_text(VulkUIAndroid *a, JNIEnv *env, VulkUIFieldText *out)
 {
         jobject text =
                 CALL(Object, a->edit, "getText", "()Landroid/text/Editable;");
@@ -152,15 +94,17 @@ static void get_text(VulkUIAndroid *a, JNIEnv *env, VulkUITyped *out)
         jint cursor = CALL(Int, a->edit, "getSelectionEnd", "()I");
         const jchar *units = (*env)->GetStringChars(env, s, NULL);
 
-        to_utf8(units, (size_t)(*env)->GetStringLength(env, s),
-                cursor > 0 ? (size_t)cursor : 0, out);
+        out->cursor = cursor > 0 ? (size_t)cursor : 0;
+        vulkui_to_utf8(units, (size_t)(*env)->GetStringLength(env, s),
+                       out->text, sizeof out->text, &out->cursor);
         (*env)->ReleaseStringChars(env, s, units);
 }
 
 static bool show(VulkUIAndroid *a, JNIEnv *env)
 {
-        return CALL(Boolean, input_manager(a, env), "showSoftInput",
-                    "(Landroid/view/View;I)Z", a->edit, 0);
+        return CALL(Boolean,
+                    vulkui_jni_service(env, a->context, "input_method"),
+                    "showSoftInput", "(Landroid/view/View;I)Z", a->edit, 0);
 }
 
 static void hide(VulkUIAndroid *a, JNIEnv *env)
@@ -168,8 +112,9 @@ static void hide(VulkUIAndroid *a, JNIEnv *env)
         jobject token = CALL(Object, a->edit, "getWindowToken",
                              "()Landroid/os/IBinder;");
 
-        CALL(Boolean, input_manager(a, env), "hideSoftInputFromWindow",
-             "(Landroid/os/IBinder;I)Z", token, 0);
+        CALL(Boolean,
+             vulkui_jni_service(env, a->context, "input_method"),
+             "hideSoftInputFromWindow", "(Landroid/os/IBinder;I)Z", token, 0);
         /* it is the only view that takes the focus, so clearFocus() gives it
          * back, and Android opens the keyboard when the window returns */
         CALL(Void, a->edit, "setFocusable", "(Z)V", JNI_FALSE);
@@ -222,20 +167,36 @@ void vulkui_keyboard_wake(VulkUIAndroid *a)
         set_timer(a, true);
 }
 
-static void start_typing(VulkUIAndroid *a, JNIEnv *env, const VulkUITyped *t,
-                         VulkUIInput input, size_t max)
+/* Source code has no capitals, and Enter starts a line. */
+static void set_input(VulkUIAndroid *a, JNIEnv *env, VulkUIInput input)
+{
+        static const jint types[] = {
+                [VULKUI_INPUT_TEXT] = TYPE_TEXT | TYPE_CAP_SENTENCES,
+                [VULKUI_INPUT_CODE] = TYPE_TEXT | TYPE_CAP_CHARACTERS |
+                                      TYPE_NO_SUGGESTIONS |
+                                      TYPE_VISIBLE_PASSWORD,
+                [VULKUI_INPUT_SOURCE] = TYPE_TEXT | TYPE_MULTI_LINE |
+                                        TYPE_NO_SUGGESTIONS |
+                                        TYPE_VISIBLE_PASSWORD
+        };
+        bool lines = input == VULKUI_INPUT_SOURCE;
+
+        CALL(Void, a->edit, "setSingleLine", "(Z)V",
+             lines ? JNI_FALSE : JNI_TRUE);
+        CALL(Void, a->edit, "setImeOptions", "(I)V",
+             lines ? IME_LINES_NO_FULLSCREEN : IME_DONE_NO_FULLSCREEN);
+        CALL(Void, a->edit, "setInputType", "(I)V", types[input]);
+        a->input = input;
+}
+
+static void start_typing(VulkUIAndroid *a, JNIEnv *env,
+                         const VulkUIFieldText *t, VulkUIInput input,
+                         size_t max)
 {
         if (!a->edit)
                 create_edit(a, env);
-        if (!a->typing || input != a->input) {
-                CALL(Void, a->edit, "setInputType", "(I)V",
-                     input == VULKUI_INPUT_CODE ?
-                             TYPE_TEXT | TYPE_CAP_CHARACTERS |
-                                     TYPE_NO_SUGGESTIONS |
-                                     TYPE_VISIBLE_PASSWORD :
-                             TYPE_TEXT | TYPE_CAP_SENTENCES);
-                a->input = input;
-        }
+        if (!a->typing || input != a->input)
+                set_input(a, env, input);
         if (!a->typing)
                 a->was_visible = false;
         limit_length(a, env, max);
@@ -253,7 +214,7 @@ static void start_typing(VulkUIAndroid *a, JNIEnv *env, const VulkUITyped *t,
 /* looks at the EditText and tells the program what changed */
 static void look(VulkUIAndroid *a, JNIEnv *env)
 {
-        static VulkUITyped now;
+        static VulkUIFieldText now;
         bool visible = false, news = false, known;
         float height = 0;
 
@@ -298,7 +259,7 @@ static void look(VulkUIAndroid *a, JNIEnv *env)
 
 static int on_timer(int fd, int events, void *data)
 {
-        static VulkUITyped want;
+        static VulkUIFieldText want;
         VulkUIAndroid *a = data;
         JNIEnv *env = a->env;
         uint64_t times;
@@ -367,43 +328,4 @@ void vulkui_keyboard_close(VulkUIAndroid *a)
         close(a->timer);
         if (a->edit)
                 (*env)->DeleteGlobalRef(env, a->edit);
-}
-
-/* ---- copying ---- */
-
-void vulkui_copy(VulkUIApp *app, const char *text)
-{
-        VulkUIAndroid *a = (VulkUIAndroid *)app;
-        JNIEnv *env = vulkui_android_env(a);
-        jchar *units = malloc((strlen(text) + 1) * sizeof *units);
-        jobject manager, clip;
-        jstring name, s;
-        size_t length;
-        jclass c;
-
-        if (!units)
-                return;
-        if ((*env)->PushLocalFrame(env, 16) != 0) {
-                free(units);
-                return;
-        }
-        length = to_utf16(text, units);
-        s = (*env)->NewString(env, units, (jsize)length);
-        free(units);
-        name = (*env)->NewStringUTF(env, "clipboard");
-        manager = CALL(Object, a->context, "getSystemService",
-                       "(Ljava/lang/String;)Ljava/lang/Object;", name);
-        c = (*env)->FindClass(env, "android/content/ClipData");
-        clip = (*env)->CallStaticObjectMethod(
-                env, c,
-                (*env)->GetStaticMethodID(
-                        env, c, "newPlainText",
-                        "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)"
-                        "Landroid/content/ClipData;"),
-                s, s);
-        if (!vulkui_jni_failed(env) && manager)
-                CALL(Void, manager, "setPrimaryClip",
-                     "(Landroid/content/ClipData;)V", clip);
-        vulkui_jni_failed(env);
-        (*env)->PopLocalFrame(env, NULL);
 }

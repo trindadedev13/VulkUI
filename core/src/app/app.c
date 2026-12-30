@@ -20,15 +20,15 @@ static VulkUIEvent *last_event(VulkUIApp *app)
 static bool is_move(const VulkUIEvent *e)
 {
         return e && e->kind == EVENT_TOUCH && e->touch.down &&
-               !e->touch.pressed && !e->touch.cancelled;
+               !e->touch.pressed && !e->touch.cancelled && !e->touch.right;
 }
 
 /* of a mouse, without pressing */
 static bool is_hover(const VulkUIEvent *e)
 {
         return e && e->kind == EVENT_TOUCH && e->touch.hover &&
-               !e->touch.released && e->touch.scroll == 0 &&
-               e->touch.scroll_x == 0;
+               !e->touch.released && !e->touch.right && e->touch.zoom == 0 &&
+               e->touch.scroll == 0 && e->touch.scroll_x == 0;
 }
 
 /* of a drag, only where the finger is now matters */
@@ -72,6 +72,23 @@ void vulkui_app_touch(VulkUIApp *app, const VulkUITouch *touch)
                         &(VulkUIEvent){ .kind = EVENT_TOUCH, .touch = *touch });
         if (touch->released)
                 vulkui_app_event(app, EVENT_NOTHING);
+}
+
+void vulkui_app_text(VulkUIApp *app, VulkUIEventKind kind, const char *text)
+{
+        VulkUIEvent e = { .kind = kind, .text = malloc(strlen(text) + 1) };
+
+        if (!e.text)
+                return;
+        strcpy(e.text, text);
+        vulkui_app_push(app, &e);
+}
+
+void vulkui_app_key(VulkUIApp *app, int key, unsigned mods)
+{
+        vulkui_app_push(app, &(VulkUIEvent){ .kind = EVENT_KEY,
+                                             .key = key,
+                                             .mods = mods });
 }
 
 /* ---- fonts ---- */
@@ -120,6 +137,10 @@ static VulkUI *create(VulkUIConfig *c)
 
         if (!c->font) {
                 c->font = font = vulkui_os_font(&c->font_size, path);
+                if (!c->font) { /* better than nothing */
+                        c->font = c->mono.data;
+                        c->font_size = c->mono.size;
+                }
                 if (!c->font)
                         return NULL;
                 if (!c->medium.data)
@@ -132,6 +153,18 @@ static VulkUI *create(VulkUIConfig *c)
         free((void *)medium.data);
         free((void *)bold.data);
         return ui;
+}
+
+/* ---- clipboard ---- */
+
+static char *paste(void *app)
+{
+        return vulkui_os_paste(app);
+}
+
+static void copy(void *app, const char *text)
+{
+        vulkui_copy(app, text);
 }
 
 /* ---- life cycle ---- */
@@ -154,16 +187,21 @@ VulkUI *vulkui_open(VulkUIApp *app, const VulkUIAppConfig *config)
         c.bold = app->config.bold;
         c.icons = app->config.icons;
         c.mono = app->config.mono;
+        c.mono_italic = app->config.mono_italic;
         memcpy(c.text_sizes, app->config.text_sizes, sizeof c.text_sizes);
         app->ui = create(&c);
         app->config.font = NULL; /* they were copied */
         app->config.medium.data = app->config.bold.data = NULL;
         app->config.icons.data = app->config.mono.data = NULL;
+        app->config.mono_italic.data = NULL;
         if (!app->ui) {
                 vulkui_os_log(app, "No usable font");
                 return NULL;
         }
         vulkui_set_animations(app->ui, !still);
+        vulkui_connect_clipboard(app->ui, &(VulkUIClipboard){ .get = paste,
+                                                              .set = copy,
+                                                              .arg = app });
         app->dirty = true;
         return app->ui;
 }
@@ -209,6 +247,7 @@ static void update_keyboard(VulkUIApp *app)
         if (editing || app->edited != 0)
                 vulkui_os_keyboard(app, editing ? &e : NULL);
         app->edited = e.id;
+        app->own_text = e.own_text;
         app->revision = e.revision;
 }
 
@@ -266,7 +305,7 @@ static void begin_frame(VulkUIApp *app, const VulkUIEvent *e, bool presenting)
                 vulkui_edit_insert(app->ui, e->text);
                 break;
         case EVENT_KEY:
-                vulkui_edit_key(app->ui, e->key);
+                vulkui_key(app->ui, e->key, e->mods);
                 break;
         case EVENT_KEYBOARD_CLOSED:
                 vulkui_focus(app->ui, 0);
@@ -284,7 +323,9 @@ static void begin_frame(VulkUIApp *app, const VulkUIEvent *e, bool presenting)
         }
         vulkui_os_frame(app, &frame);
         frame.touch = e->kind == EVENT_TOUCH ? &app->current.touch : NULL;
-        frame.back = e->kind == EVENT_BACK;
+        /* Esc, if what is being typed does not use it */
+        frame.back = e->kind == EVENT_BACK ||
+                     (e->kind == EVENT_KEY && e->key == VULKUI_KEY_ESCAPE);
         vulkui_begin(app->ui, &frame);
 }
 
@@ -331,6 +372,11 @@ bool vulkui_next_frame(VulkUIApp *app)
 bool vulkui_is_leaving(const VulkUIApp *app)
 {
         return app->current.kind == EVENT_LEAVE;
+}
+
+const char *vulkui_dropped(const VulkUIApp *app)
+{
+        return app->current.kind == EVENT_DROP ? app->current.text : NULL;
 }
 
 bool vulkui_settings_changed(const VulkUIApp *app)

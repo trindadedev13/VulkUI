@@ -24,6 +24,9 @@ VulkUILock vulkui_desktop_lock = VULKUI_LOCK_INIT;
 static VulkUIDesktop *windows;
 static VulkUICondition asked; /* for the main thread, if there is no GLFW */
 static bool has_glfw;
+/* of the command line */
+static const char *const *arguments;
+static int argument_count;
 static const char *why_not;
 #ifdef LOOK_AGAIN
 static double last_frame;
@@ -32,7 +35,8 @@ static bool looking;
 
 /* ---- the main thread ---- */
 
-static void tell_main(void)
+/* It does not wait. With the lock or without it. */
+void vulkui_desktop_tell_main(void)
 {
         if (has_glfw)
                 glfwPostEmptyEvent();
@@ -51,7 +55,7 @@ void vulkui_desktop_wake_main(void)
         looking = true;
         unlock(&vulkui_desktop_lock);
         if (wake)
-                tell_main();
+                vulkui_desktop_tell_main();
 #endif
 }
 
@@ -135,6 +139,46 @@ static void open_window(VulkUIDesktop *d)
         glfwShowWindow(d->window);
 }
 
+/* takes what the thread left there, and leaves NULL */
+static char *take(char **text)
+{
+        char *taken;
+
+        lock(&vulkui_desktop_lock);
+        taken = *text;
+        *text = NULL;
+        unlock(&vulkui_desktop_lock);
+        return taken;
+}
+
+static void do_copy(VulkUIDesktop *d)
+{
+        char *text = take(&d->want_copy);
+
+        if (text)
+                glfwSetClipboardString(d->window, text);
+        free(text);
+}
+
+static char *copy_of(const char *text)
+{
+        size_t size = strlen(text) + 1;
+        char *copy = malloc(size);
+
+        if (copy)
+                memcpy(copy, text, size);
+        return copy;
+}
+
+static void do_paste(VulkUIDesktop *d)
+{
+        const char *text;
+
+        do_copy(d); /* it may be its own */
+        text = glfwGetClipboardString(d->window);
+        d->pasted = text ? copy_of(text) : NULL;
+}
+
 static void open_surface(VulkUIDesktop *d)
 {
         d->surface_result = glfwCreateWindowSurface(d->instance, d->window,
@@ -157,6 +201,8 @@ static void do_job(VulkUIDesktop *d)
                 open_window(d);
         else if (job == JOB_SURFACE)
                 open_surface(d);
+        else if (job == JOB_PASTE)
+                do_paste(d);
         else
                 return;
         lock(&vulkui_desktop_lock);
@@ -165,11 +211,30 @@ static void do_job(VulkUIDesktop *d)
         unlock(&vulkui_desktop_lock);
 }
 
+static void set_pointer(VulkUIDesktop *d, VulkUIPointer p)
+{
+        static const int shapes[] = {
+                [VULKUI_POINTER_ARROW] = GLFW_ARROW_CURSOR,
+                [VULKUI_POINTER_TEXT] = GLFW_IBEAM_CURSOR,
+                [VULKUI_POINTER_HAND] = GLFW_HAND_CURSOR,
+                [VULKUI_POINTER_SIDES] = GLFW_HRESIZE_CURSOR
+        };
+        static GLFWcursor *cursors[VULKUI_POINTER_SIDES + 1];
+
+        if (p == d->pointer)
+                return;
+        if (!cursors[p])
+                cursors[p] = glfwCreateStandardCursor(shapes[p]);
+        glfwSetCursor(d->window, cursors[p]);
+        d->pointer = p;
+}
+
 static void do_wishes(VulkUIDesktop *d)
 {
+        VulkUIPointer pointer;
         bool move, size, focus;
         float x, y, width, height;
-        char *copy;
+        char *title;
 
         if (!d->window)
                 return;
@@ -181,13 +246,15 @@ static void do_wishes(VulkUIDesktop *d)
         y = d->want_y;
         width = d->want_width;
         height = d->want_height;
-        copy = d->want_copy;
-        d->want_copy = NULL;
+        pointer = d->want_pointer;
         d->want_move = d->want_size = d->want_focus = false;
         unlock(&vulkui_desktop_lock);
-        if (copy)
-                glfwSetClipboardString(d->window, copy);
-        free(copy);
+        do_copy(d);
+        title = take(&d->want_title);
+        if (title)
+                glfwSetWindowTitle(d->window, title);
+        free(title);
+        set_pointer(d, pointer);
         if (move)
                 set_position(d, x, y);
         if (size && width > 0 && height > 0) {
@@ -220,6 +287,7 @@ static void close_window(VulkUIDesktop *d)
                 free(d->events[i].text);
         free(d->events);
         free(d->want_copy);
+        free(d->want_title);
         condition_close(&d->changed);
         free(d);
         vulkui_wake_all(NULL); /* they may show if it is open */
@@ -259,7 +327,7 @@ void vulkui_desktop_ask(VulkUIDesktop *d, VulkUIJob job)
 {
         lock(&vulkui_desktop_lock);
         d->job = job;
-        tell_main();
+        vulkui_desktop_tell_main();
         while (d->job != JOB_NOTHING)
                 condition_wait(&d->changed, &vulkui_desktop_lock, -1);
         unlock(&vulkui_desktop_lock);
@@ -276,7 +344,7 @@ VULKUI_THREAD(run, arg)
         if (!d->config.run && main_result == 0)
                 main_result = result;
         d->finished = true;
-        tell_main();
+        vulkui_desktop_tell_main();
         unlock(&vulkui_desktop_lock);
         return 0;
 }
@@ -412,7 +480,7 @@ void vulkui_window_move(VulkUIApp *app, float x, float y)
         d->want_move = true;
         d->want_x = x;
         d->want_y = y;
-        tell_main();
+        vulkui_desktop_tell_main();
         unlock(&vulkui_desktop_lock);
 }
 
@@ -424,24 +492,38 @@ void vulkui_window_resize(VulkUIApp *app, float width, float height)
         d->want_size = true;
         d->want_width = width;
         d->want_height = height;
-        tell_main();
+        vulkui_desktop_tell_main();
+        unlock(&vulkui_desktop_lock);
+}
+
+static void want(char **wish, const char *text)
+{
+        char *copy = copy_of(text);
+
+        if (!copy)
+                return;
+        lock(&vulkui_desktop_lock);
+        free(*wish);
+        *wish = copy;
+        vulkui_desktop_tell_main();
         unlock(&vulkui_desktop_lock);
 }
 
 void vulkui_copy(VulkUIApp *app, const char *text)
 {
-        VulkUIDesktop *d = (VulkUIDesktop *)app;
-        size_t size = strlen(text) + 1;
-        char *copy = malloc(size);
+        want(&((VulkUIDesktop *)app)->want_copy, text);
+}
 
-        if (!copy)
-                return;
-        memcpy(copy, text, size);
-        lock(&vulkui_desktop_lock);
-        free(d->want_copy);
-        d->want_copy = copy;
-        tell_main();
-        unlock(&vulkui_desktop_lock);
+void vulkui_set_title(VulkUIApp *app, const char *title)
+{
+        want(&((VulkUIDesktop *)app)->want_title, title);
+}
+
+const char *const *vulkui_arguments(VulkUIApp *app, int *count)
+{
+        (void)app;
+        *count = argument_count;
+        return arguments;
 }
 
 void vulkui_show_main(VulkUIApp *app)
@@ -453,7 +535,7 @@ void vulkui_show_main(VulkUIApp *app)
         d = find(0, true);
         if (d) {
                 d->want_focus = true;
-                tell_main();
+                vulkui_desktop_tell_main();
         } else { /* it was closed */
                 start(0, &(VulkUIWindow){ .run = NULL });
         }
@@ -462,8 +544,10 @@ void vulkui_show_main(VulkUIApp *app)
 
 /* ---- */
 
-int main(void)
+static int run_all(int argc, const char *const *argv)
 {
+        arguments = argv + (argc > 0);
+        argument_count = argc > 0 ? argc - 1 : 0;
         condition_open(&asked);
         has_glfw = glfwInit();
         if (!has_glfw)
@@ -478,7 +562,37 @@ int main(void)
         return main_result;
 }
 
-#ifdef _WIN32
+#ifndef _WIN32
+int main(int argc, char **argv)
+{
+        return run_all(argc, (const char *const *)argv);
+}
+#else
+/* after windows.h, that threads.h includes */
+#include <shellapi.h>
+
+#define MAX_ARGUMENTS 64
+
+/* main() gets them in the encoding of the system, that is not UTF-8 */
+int main(void)
+{
+        static char *argv[MAX_ARGUMENTS];
+        int argc = 0, i, size;
+        LPWSTR *wide = CommandLineToArgvW(GetCommandLineW(), &argc);
+
+        argc = !wide ? 0 : argc < MAX_ARGUMENTS ? argc : MAX_ARGUMENTS;
+        for (i = 0; i < argc; ++i) {
+                size = WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, NULL, 0,
+                                           NULL, NULL);
+                argv[i] = calloc((size_t)size + 1, 1);
+                if (!argv[i])
+                        return 1;
+                WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, argv[i], size,
+                                    NULL, NULL);
+        }
+        return run_all(argc, (const char *const *)argv);
+}
+
 /* for programs without a console: WIN32 in add_executable() */
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command,
                    int show)

@@ -17,7 +17,9 @@ VulkUI: [`docs`](docs).
 - Material 3 is a module: without it, there is a core to draw your own widgets.
 - Lists that scroll, cards that grow with what is in them, sheets and dialogs.
 - The keyboard of the system, with its accents, suggestions and corrections.
-- Text with any TrueType font, variable ones too, and 200 icons.
+- Text with any TrueType font, variable ones too, and 245 icons.
+- What an editor of code needs: text in a grid that can be zoomed, keys and shortcuts,
+  the clipboard, popups and scrollbars.
 - As many windows as you want; in Android, they float over the other apps.
 - The same program in a browser, as a page or in a canvas of yours.
 - No global variables in the interface, no Java, and it only draws when something changes.
@@ -291,6 +293,46 @@ phone the keyboard covers part of the window: end the page at
 `vulkui_current_frame(ui)->inset_keyboard` from the bottom, and lists scroll by
 themselves to show the field. Sheets and dialogs already move out of its way.
 
+### Keys
+
+`vulkui_shortcut()` tells if a key was pressed, and from then on it is used: ask first in
+the widget that should have it before the others.
+
+```c
+if (vulkui_shortcut(ui, 'S', VULKUI_CTRL)) /* the command key in macOS */
+        save();
+```
+
+`vulkui_clipboard()` and `vulkui_set_clipboard()` are the clipboard of the system, and
+`vulkui_dropped()` tells which file was dropped on the window. In a browser the keys only
+arrive while something has the keyboard.
+
+### Code
+
+`vulkui_mono_text()` draws text where all the letters take the same space, at any size,
+so the place of each one is a multiplication and a pinch changes the size without steps:
+
+```c
+float cell = vulkui_mono_cell(ui, size);
+
+size = clamp(size * vulkui_zoomed(ui, area), 8, 80);
+vulkui_mono_text(ui, x + cell * column, baseline, size, color, word, length,
+                 VULKUI_MONO_BOLD);
+```
+
+It needs a font for it in `VulkUIAppConfig`, `mono`; what that one lacks comes from the
+one of the interface. `vulkui_zoomed()` answers to two fingers and to Ctrl with the
+wheel.
+
+A widget that keeps its own text asks `vulkui_typing()` if it has the focus and
+`vulkui_typed()` what to do: remove some bytes, put a text, move the cursor or a key.
+With `vulkui_typing_near()` it tells the keyboard of a phone what is around the cursor,
+for its suggestions and corrections. The header has a whole example.
+
+`vulkui_popup_begin()` puts something small over the rest without closing the keyboard
+nor stopping what is around it, as a list of suggestions. `vulkui_scrollbar()`, of
+`md3.h`, goes next to any list.
+
 ### Dialogs
 
 Draw them last. What is behind stops reacting while they are there. They open and close
@@ -477,14 +519,14 @@ What is different there:
 
 - Any character that is in the font is drawn, but one by one: no right-to-left text,
   ligatures or color emoji. The ones that it lacks become `?`.
-- One finger. No selection of text yet.
+- One finger, or two for a zoom. The text fields do not select text yet.
 - No screen reader support.
 - On computers the theme starts light: GLFW does not tell which one the system uses.
 - In Android the windows that float end with the process: it is kept while one is visible,
   but not by "force stop" nor by some manufacturers.
 - In a browser it needs WebGPU: without it, it only says so. There is no version for
   WebGL. It is only tested in Chrome.
-- Version 0.3: the API may still change.
+- Version 0.4: the API may still change.
 
 ## Building the examples
 
@@ -554,12 +596,13 @@ the screen with `vulkui_find_text()`.
 | `core/src/draw.c`, `path.c`, `layer.c` | rectangles, lines and what goes over the rest |
 | `core/src/font.c`, `text.c`, `image.c` | glyphs, text and images |
 | `core/src/color.c` | colors |
-| `core/src/input.c`, `layout.c`, `pager.c`, `edit.c` | touch, scrolling, pages and typing |
+| `core/src/input.c`, `layout.c`, `pager.c`, `popup.c` | touch, scrolling, pages and popups |
+| `core/src/edit.c`, `typing.c` | typing: in the fields, and in widgets that keep their own text; keys and the clipboard |
 | `core/src/spring.c` | animations |
 | `md3/` | all of Material 3: a file for each group of components, and the ones below. The core never includes anything of it |
 | `md3/src/module.c` | what joins it to the core, and what it remembers |
 | `md3/src/theme.c`, `hct.c`, `shapes.c`, `state.c` | the themes, their colors, the shapes, and how what is touched looks |
-| `md3/src/modal.c`, `widgets.c`, `color_picker.c` | sheets, dialogs and the simple widgets |
+| `md3/src/modal.c`, `scrollbar.c`, `widgets.c`, `color_picker.c` | sheets, dialogs, scrollbars and the simple widgets |
 | `core/src/gpu_*.c` | the Vulkan renderer |
 | `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
 | `core/src/app/app.c` | the loop, the same for all systems |

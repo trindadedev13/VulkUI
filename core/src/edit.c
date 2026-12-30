@@ -59,8 +59,9 @@ bool vulkui_editing(const VulkUI *ui, VulkUIEditing *out)
         out->cursor = e->cursor;
         out->max_length = e->size - 1;
         out->kind = e->kind;
-        out->lines = e->lines;
+        out->lines = e->lines || e->own_text;
         out->revision = e->revision;
+        out->own_text = e->own_text;
         return true;
 }
 
@@ -70,6 +71,10 @@ void vulkui_edit_set(VulkUI *ui, const char *text, size_t cursor)
 
         if (e->id == 0)
                 return;
+        if (e->own_text) {
+                vulkui_typing_set(ui, text, cursor);
+                return;
+        }
         if (strcmp(e->text, text) != 0)
                 e->changed = true;
         set_text(e, text, cursor);
@@ -81,7 +86,9 @@ void vulkui_edit_insert(VulkUI *ui, const char *text)
         size_t length = strlen(e->text);
         size_t n = strcspn(text, e->lines ? "\r" : "\r\n");
 
-        if (e->id == 0 || length >= e->size - 1)
+        if (e->id != 0 && e->own_text)
+                vulkui_typing_insert(ui, text);
+        if (e->id == 0 || e->own_text || length >= e->size - 1)
                 return;
         n = fit(text, n, e->size - 1 - length);
         if (n == 0)
@@ -108,6 +115,10 @@ void vulkui_edit_key(VulkUI *ui, VulkUIKey key)
 
         if (e->id == 0)
                 return;
+        if (e->own_text) {
+                vulkui_key(ui, key, 0);
+                return;
+        }
         switch (key) {
         case VULKUI_KEY_BACKSPACE:
                 erase(e, previous(e->text, e->cursor), e->cursor);
@@ -139,6 +150,8 @@ void vulkui_edit_key(VulkUI *ui, VulkUIKey key)
         case VULKUI_KEY_DOWN:
                 --e->up;
                 break;
+        default:
+                break;
         }
 }
 
@@ -168,14 +181,16 @@ void vulkui_edit_end(VulkUI *ui)
                    fabsf(ui->real.y - ui->press_y) < vulkui_dp(ui, 10);
 
         /* a tap somewhere else, or the field is gone */
-        if (tap || !e->seen)
+        if ((tap && !e->own_text) || !e->seen)
                 e->id = 0;
+        e->typed = false;
 }
 
 static void take_focus(VulkUIEdit *e, VulkUIID id, const char *text,
                        size_t size, const VulkUIEditor *o)
 {
         e->id = id;
+        e->own_text = false;
         e->wanted = 0;
         e->taken = true;
         e->kind = o->kind;

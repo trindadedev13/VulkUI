@@ -49,6 +49,7 @@ enum {
         FACE_ICONS,
         FACE_MORE_ICONS, /* of the program */
         FACE_MONO,
+        FACE_MONO_ITALIC, /* 7 at most: see get_glyph() */
         FACE_COUNT
 };
 
@@ -113,6 +114,8 @@ bool vulkui_text_create(VulkUI *ui, const VulkUIConfig *config)
                 vulkui_face_open(config->icons.data, config->icons.size);
         t->faces[FACE_MONO] =
                 vulkui_face_open(config->mono.data, config->mono.size);
+        t->faces[FACE_MONO_ITALIC] = vulkui_face_open(config->mono_italic.data,
+                                                      config->mono_italic.size);
         vulkui_face_metrics(t->faces[FACE_REGULAR], &t->ascent, &t->descent);
         t->unknown = vulkui_face_glyph(t->faces[FACE_REGULAR], '?');
 
@@ -431,12 +434,21 @@ static size_t char_length(const char *s)
         return n;
 }
 
-static int glyph_of(const VulkUITextState *t, const Pen *pen, uint32_t c)
+/* The pen changes if only the font of code has the character. */
+static int glyph_of(const VulkUITextState *t, Pen *pen, uint32_t c)
 {
         int g = vulkui_face_glyph(t->faces[pen->face], c < 32 ? '?' : c);
 
         if (g != 0)
                 return g;
+        if (pen->face < FACE_ICONS && t->faces[FACE_MONO]) {
+                g = vulkui_face_glyph(t->faces[FACE_MONO], c);
+                if (g != 0) {
+                        pen->face = FACE_MONO;
+                        pen->weight = 0;
+                        return g;
+                }
+        }
         return pen->face == FACE_REGULAR ?
                        t->unknown :
                        vulkui_face_glyph(t->faces[pen->face], '?');
@@ -479,6 +491,22 @@ static float kern_of(VulkUITextState *t, const Pen *pen, int a, int b)
         return t->kerns[i].value;
 }
 
+/* what a character takes; last: the glyph before it, or 0 */
+static float step_of(VulkUITextState *t, const Pen *pen, uint32_t c, int *last)
+{
+        Pen own = *pen;
+        int g = glyph_of(t, &own, c), before = *last;
+
+        if (own.face != pen->face) {
+                *last = 0;
+                return advance_of(t, &own, g) * pen->size + pen->spacing;
+        }
+        *last = g;
+        return (advance_of(t, pen, g) + kern_of(t, pen, before, g)) *
+                       pen->size +
+               pen->spacing;
+}
+
 float vulkui_width_n(const VulkUI *ui, VulkUIFont f, const char *s, size_t n,
                      bool bold)
 {
@@ -487,15 +515,8 @@ float vulkui_width_n(const VulkUI *ui, VulkUIFont f, const char *s, size_t n,
         float w = 0;
         int last = 0;
 
-        while (s < end) {
-                int g = glyph_of(ui->text, &pen, next_char(&s));
-
-                w += (advance_of(ui->text, &pen, g) +
-                      kern_of(ui->text, &pen, last, g)) *
-                             pen.size +
-                     pen.spacing;
-                last = g;
-        }
+        while (s < end)
+                w += step_of(ui->text, &pen, next_char(&s), &last);
         return w;
 }
 
@@ -574,15 +595,81 @@ void vulkui_text_n(VulkUI *ui, VulkUIFont f, float x, float y,
         x = pen.size < SMALL_SIZE ? x : floorf(x + 0.5f);
         y = floorf(y + 0.5f);
         while (at < end) {
-                int g = glyph_of(ui->text, &pen, next_char(&at));
+                Pen own = pen;
+                int g = glyph_of(ui->text, &own, next_char(&at));
 
-                x += kern_of(ui->text, &pen, last, g) * pen.size;
-                glyphs += draw_glyph(ui, &pen, g, x, y, color);
-                x += advance_of(ui->text, &pen, g) * pen.size + pen.spacing;
-                last = g;
+                if (own.face != pen.face)
+                        last = 0;
+                x += kern_of(ui->text, &own, last, g) * pen.size;
+                glyphs += draw_glyph(ui, &own, g, x, y, color);
+                x += advance_of(ui->text, &own, g) * pen.size + pen.spacing;
+                last = own.face == pen.face ? g : 0;
         }
         remember(ui, s, n, vertex, glyphs);
 }
+
+/* ---- text in a grid ---- */
+
+static int mono_face(const VulkUITextState *t, unsigned style)
+{
+        if ((style & VULKUI_MONO_ITALIC) && t->faces[FACE_MONO_ITALIC])
+                return FACE_MONO_ITALIC;
+        return t->faces[FACE_MONO] ? FACE_MONO : FACE_REGULAR;
+}
+
+float vulkui_mono_cell(const VulkUI *ui, float size)
+{
+        const VulkUIFace *f = ui->text->faces[mono_face(ui->text, 0)];
+        float w = vulkui_face_advance(f, vulkui_face_glyph(f, '0'), 0) * size;
+
+        return fmaxf(floorf(w + 0.5f), 1);
+}
+
+void vulkui_mono_metrics(const VulkUI *ui, float size, float *ascent,
+                         float *descent)
+{
+        vulkui_face_metrics(ui->text->faces[mono_face(ui->text, 0)], ascent,
+                            descent);
+        *ascent *= size;
+        *descent *= size;
+}
+
+void vulkui_mono_text(VulkUI *ui, float x, float y, float size,
+                      VulkUIColor color, const char *s, size_t n,
+                      unsigned style)
+{
+        VulkUITextState *t = ui->text;
+        const Pen mono = { .face = mono_face(t, style),
+                           .bold = style & VULKUI_MONO_BOLD ? FAKE_BOLD : 0,
+                           .size = size };
+        const float cell = vulkui_mono_cell(ui, size);
+        const char *at = s, *end = s + n;
+        size_t vertex = ui->out->vertex_count, glyphs = 0;
+
+        if (color >> 24 == 0)
+                return;
+        x = floorf(x + 0.5f);
+        y = floorf(y + 0.5f);
+        for (; at < end; x += cell) {
+                uint32_t c = next_char(&at);
+                Pen pen = mono;
+                float space = 0;
+                int g;
+
+                if (c == ' ')
+                        continue;
+                if (c >= 32 && !vulkui_face_glyph(t->faces[pen.face], c) &&
+                    vulkui_face_glyph(t->faces[FACE_REGULAR], c))
+                        pen.face = FACE_REGULAR;
+                g = glyph_of(t, &pen, c);
+                if (pen.face == FACE_REGULAR) /* in the middle of the cell */
+                        space = cell - advance_of(t, &pen, g) * size;
+                glyphs += draw_glyph(ui, &pen, g, x + space / 2, y, color);
+        }
+        remember(ui, s, n, vertex, glyphs);
+}
+
+/* ---- */
 
 float vulkui_text_size(const VulkUI *ui, VulkUIFont f)
 {
@@ -707,13 +794,8 @@ static size_t line_length(const VulkUI *ui, VulkUIFont f, float width,
 
         while (*at && *at != '\n') {
                 const char *here = at;
-                int g = glyph_of(ui->text, &pen, next_char(&at));
 
-                w += (advance_of(ui->text, &pen, g) +
-                      kern_of(ui->text, &pen, last, g)) *
-                             pen.size +
-                     pen.spacing;
-                last = g;
+                w += step_of(ui->text, &pen, next_char(&at), &last);
                 if (*here == ' ')
                         space = (size_t)(here - s);
                 else if (here > s && w > width + 0.02f)

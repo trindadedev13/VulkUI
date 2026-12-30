@@ -25,8 +25,10 @@ add_library(vulkui STATIC
   src/layout.c
   src/pager.c
   src/path.c
+  src/popup.c
   src/spring.c
-  src/text.c)
+  src/text.c
+  src/typing.c)
 add_library(vulkui::vulkui ALIAS vulkui)
 vulkui_library(vulkui)
 target_include_directories(vulkui PUBLIC
@@ -49,6 +51,7 @@ if(VULKUI_APP)
     add_library(vulkui_app STATIC
       src/app/app.c
       src/app/android/activity.c
+      src/app/android/clipboard.c
       src/app/android/events.c
       src/app/android/float.c
       src/app/android/font.c
@@ -87,6 +90,9 @@ if(VULKUI_APP)
       src/app/desktop/font.c
       src/app/desktop/loop.c)
     target_link_libraries(vulkui_app PUBLIC glfw Threads::Threads)
+    if(WIN32)
+      target_link_libraries(vulkui_app PUBLIC shell32)
+    endif()
     if(APPLE)
       target_sources(vulkui_app PRIVATE src/app/desktop/macos.m)
       set_source_files_properties(src/app/desktop/macos.m

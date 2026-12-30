@@ -15,6 +15,7 @@
 #include <TargetConditionals.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "ios.h"
 
@@ -56,6 +57,17 @@ void vulkui_copy(VulkUIApp *app, const char *text)
                 dispatch_async(dispatch_get_main_queue(), ^{
                         UIPasteboard.generalPasteboard.string = copy;
                 });
+}
+
+/* not on the main thread, that may be waiting: see LEAVE_TIME */
+char *vulkui_os_paste(VulkUIApp *app)
+{
+        (void)app;
+        @autoreleasepool {
+                NSString *text = UIPasteboard.generalPasteboard.string;
+
+                return text ? strdup(text.UTF8String) : NULL;
+        }
 }
 
 VulkUIFile vulkui_ios_font(const char *section)

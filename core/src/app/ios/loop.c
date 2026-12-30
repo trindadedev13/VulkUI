@@ -228,6 +228,21 @@ void vulkui_os_back(VulkUIApp *app)
         (void)app;
 }
 
+/* ---- for the program ---- */
+
+void vulkui_set_title(VulkUIApp *app, const char *title)
+{
+        (void)app;
+        (void)title;
+}
+
+const char *const *vulkui_arguments(VulkUIApp *app, int *count)
+{
+        (void)app;
+        *count = 0;
+        return NULL;
+}
+
 /* ---- */
 
 int vulkui_ios_run(VulkUIIOS *s)

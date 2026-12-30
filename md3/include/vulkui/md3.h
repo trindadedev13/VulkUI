@@ -435,6 +435,11 @@ bool m3_list_item(VulkUI *, VulkUIID, VulkUIRect, const char *text,
 float m3_list_item_height(const VulkUI *, float width, const char *text,
                           const M3ListItem *);
 
+/* A bar that tells which part of a list is seen, and that moves it. Call it
+ * after the list, with a rectangle at its right or under it: the longest side
+ * tells the direction. Not drawn if everything fits. True while it is moved. */
+bool vulkui_scrollbar(VulkUI *, VulkUIID, VulkUIRect, VulkUIID list);
+
 /* ---- menus ---- */
 
 typedef struct M3Menu {

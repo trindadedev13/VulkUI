@@ -145,6 +145,10 @@ typedef struct VulkUIEdit {
         bool seen, taken; /* in this frame */
         bool reveal; /* has to be scrolled into sight */
         bool lines; /* Enter starts another line */
+        bool own_text; /* text is only what is near the cursor of a widget */
+        bool typed; /* there is something for vulkui_typed() */
+        VulkUITyped news;
+        char *news_text; /* allocated */
         int up; /* lines that the cursor still has to go up; or down */
         uint32_t revision;
 } VulkUIEdit;
@@ -157,6 +161,7 @@ typedef struct VulkUIEdit {
 /* where a layer goes, from the back to the front */
 enum {
         LEVEL_SCREEN,
+        LEVEL_POPUP = 5,
         LEVEL_SNACKBAR = 10,
         LEVEL_MODAL = 20,
         LEVEL_MENU = 30,
@@ -169,7 +174,8 @@ typedef enum VulkUIEntrance {
         ENTER_FROM_LEFT, /* drawers */
         ENTER_DIALOG,
         ENTER_GROWING, /* menus, tooltips and snackbars: from the pivot */
-        ENTER_FADING
+        ENTER_FADING,
+        ENTER_AT_ONCE /* without any animation */
 } VulkUIEntrance;
 
 /* What goes over the screen: it has a list of its own, that is put together
@@ -180,6 +186,7 @@ typedef struct VulkUILayer {
         VulkUIEntrance entrance;
         int level;
         bool modal; /* nothing behind it reacts */
+        bool covers; /* what is under the panel does not */
         float scrim; /* alpha of what covers the rest */
         VulkUIRect panel;
         float pivot_x, pivot_y;
@@ -236,6 +243,7 @@ struct VulkUI {
         int blocked_level; /* of the topmost modal layer of the last frame */
         uint32_t blocked_order;
         bool muted;
+        bool covered; /* there is a popup where the touch is */
 
         /* input.c */
         VulkUITouch real; /* what happened */
@@ -254,6 +262,7 @@ struct VulkUI {
         VulkUIRect pressed_rect;
         VulkUIID under; /* the list that scrolls where the finger went down */
         double press_time;
+        int clicks;
         float held_time; /* seconds */
         float press_x, press_y, last_x, last_y;
         struct {
@@ -270,6 +279,12 @@ struct VulkUI {
         VulkUIMotion *motions;
         size_t motion_count, motion_cap, motion_hint;
         bool still; /* no animations */
+
+        int key; /* pressed for this frame, or -1 */
+        unsigned key_mods;
+        VulkUIPointer pointer;
+        VulkUIClipboard clipboard;
+        char *copied; /* or pasted */
 
         VulkUIEdit edit;
         VulkUITextState *text;
@@ -345,6 +360,7 @@ void vulkui_images_free(VulkUI *);
 
 void vulkui_input_begin(VulkUI *, const VulkUITouch *);
 void vulkui_input_end(VulkUI *);
+bool vulkui_is_inside(VulkUIRect, float x, float y);
 /* while muted no widget reacts */
 void vulkui_input_mute(VulkUI *, bool);
 void vulkui_input_scroll(VulkUI *, VulkUIMemory *, VulkUIRect area, VulkUIAxis,
@@ -354,7 +370,6 @@ void vulkui_input_scroll(VulkUI *, VulkUIMemory *, VulkUIRect area, VulkUIAxis,
 void vulkui_edge_drag(VulkUI *, VulkUIMemory *, float d, float limit);
 /* goes back, in each frame without the finger */
 void vulkui_edge_release(VulkUI *, VulkUIMemory *);
-bool vulkui_touches(const VulkUI *, VulkUIRect);
 /* pixels per second */
 void vulkui_finger_speed(const VulkUI *, float *x, float *y);
 
@@ -378,6 +393,9 @@ bool vulkui_layer_is_old(const VulkUI *, VulkUIID);
 void vulkui_layers_compose(VulkUI *);
 void vulkui_layers_free(VulkUI *);
 
+/* something that covers what is behind it was in this place */
+bool vulkui_layers_cover(const VulkUI *, float x, float y);
+
 /* ---- spring.c ---- */
 
 void vulkui_spring_end(VulkUI *);
@@ -397,6 +415,12 @@ void vulkui_spring_put(VulkUI *, VulkUIID, int part, float value,
 void vulkui_edit_begin(VulkUI *, bool moved); /* moved: the screen changed */
 void vulkui_edit_end(VulkUI *);
 
+/* ---- typing.c ---- */
+
+/* vulkui_edit_set() and vulkui_edit_insert() when the text is not ours */
+void vulkui_typing_set(VulkUI *, const char *text, size_t cursor);
+void vulkui_typing_insert(VulkUI *, const char *text);
+
 /* ---- text.c ---- */
 
 bool vulkui_text_create(VulkUI *, const VulkUIConfig *);
@@ -414,8 +438,6 @@ size_t vulkui_next_line(const VulkUI *, VulkUIFont, float width, const char **s,
                         bool bold);
 /* the thickness of a border: Compose never leaves a part of a pixel in it */
 float vulkui_border(const VulkUI *, float dp);
-/* where the baseline of a line is, when it is in the middle of a space */
-float vulkui_baseline(const VulkUI *, VulkUIFont, float y, float height);
 /* at most this many lines; 0: all of them */
 float vulkui_lines(VulkUI *, VulkUIFont, VulkUIRect, VulkUIAlign, VulkUIColor,
                    const char *, bool bold, int max);

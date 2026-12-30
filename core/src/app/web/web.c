@@ -55,7 +55,8 @@ extern void vulkui_js_handle(VulkUIWeb *, float x, float y, float w, float h);
 extern void vulkui_js_focus(VulkUIWeb *);
 /* NULL closes it */
 extern void vulkui_js_keyboard(VulkUIWeb *, const char *text, int cursor,
-                               bool is_code);
+                               bool is_code, bool own_text);
+extern void vulkui_js_title(VulkUIWeb *, const char *);
 extern void vulkui_js_copy(const char *text);
 extern bool vulkui_js_is_dark(void);
 extern bool vulkui_js_is_still(void);
@@ -74,6 +75,7 @@ static WGPUInstance instance;
 static WGPUAdapter adapter;
 static WGPUDevice device;
 static int lost;
+static char *copied; /* allocated, or NULL */
 
 static double now(void)
 {
@@ -227,11 +229,19 @@ static void wake(VulkUIWeb *w)
 
 /* ---- what the page tells ---- */
 
-enum { DOWN = 1, PRESSED = 2, RELEASED = 4, CANCELLED = 8, HOVER = 16 };
+enum {
+        DOWN = 1,
+        PRESSED = 2,
+        RELEASED = 4,
+        CANCELLED = 8,
+        HOVER = 16,
+        RIGHT = 32,
+        MOUSE = 64
+};
 
 EMSCRIPTEN_KEEPALIVE void vulkui_web_touch(VulkUIWeb *w, float x, float y,
-                                           int what, float scroll_x,
-                                           float scroll)
+                                           int what, unsigned mods,
+                                           float scroll_x, float scroll)
 {
         vulkui_app_touch(&w->app,
                          &(VulkUITouch){ .x = x,
@@ -241,6 +251,9 @@ EMSCRIPTEN_KEEPALIVE void vulkui_web_touch(VulkUIWeb *w, float x, float y,
                                          .released = what & RELEASED,
                                          .cancelled = what & CANCELLED,
                                          .hover = what & HOVER,
+                                         .right = what & RIGHT,
+                                         .mouse = what & MOUSE,
+                                         .mods = mods,
                                          .scroll_x = scroll_x,
                                          .scroll = scroll });
 }
@@ -253,13 +266,18 @@ EMSCRIPTEN_KEEPALIVE void vulkui_web_text(VulkUIWeb *w, char *text, int cursor)
                                                  .cursor = (size_t)cursor });
 }
 
-EMSCRIPTEN_KEEPALIVE void vulkui_web_key(VulkUIWeb *w, int key)
+/* key: a character, or 256 and the place in KEYS of web.js */
+EMSCRIPTEN_KEEPALIVE void vulkui_web_key(VulkUIWeb *w, int key, unsigned mods)
 {
-        static const VulkUIKey keys[] = { VULKUI_KEY_ENTER, VULKUI_KEY_UP,
-                                          VULKUI_KEY_DOWN };
+        static const VulkUIKey keys[] = {
+                VULKUI_KEY_ENTER,     VULKUI_KEY_UP,     VULKUI_KEY_DOWN,
+                VULKUI_KEY_LEFT,      VULKUI_KEY_RIGHT,  VULKUI_KEY_HOME,
+                VULKUI_KEY_END,       VULKUI_KEY_DELETE, VULKUI_KEY_TAB,
+                VULKUI_KEY_BACKSPACE, VULKUI_KEY_ESCAPE, VULKUI_KEY_PAGE_UP,
+                VULKUI_KEY_PAGE_DOWN
+        };
 
-        vulkui_app_push(&w->app,
-                        &(VulkUIEvent){ .kind = EVENT_KEY, .key = keys[key] });
+        vulkui_app_key(&w->app, key < 256 ? key : (int)keys[key - 256], mods);
 }
 
 EMSCRIPTEN_KEEPALIVE void vulkui_web_event(VulkUIWeb *w, int what)
@@ -405,7 +423,15 @@ void vulkui_os_keyboard(VulkUIApp *app, const VulkUIEditing *e)
 {
         vulkui_js_keyboard((VulkUIWeb *)app, e ? e->text : NULL,
                            e ? (int)e->cursor : 0,
-                           e && e->kind == VULKUI_INPUT_CODE);
+                           e && e->kind != VULKUI_INPUT_TEXT,
+                           e && e->own_text);
+}
+
+/* the page can not read the others: they are typed in the field of web.js */
+char *vulkui_os_paste(VulkUIApp *app)
+{
+        (void)app;
+        return copied ? strdup(copied) : NULL;
 }
 
 /* it is the one of the page */
@@ -426,7 +452,21 @@ void vulkui_quit(VulkUIApp *app)
 void vulkui_copy(VulkUIApp *app, const char *text)
 {
         (void)app;
+        free(copied);
+        copied = strdup(text);
         vulkui_js_copy(text);
+}
+
+void vulkui_set_title(VulkUIApp *app, const char *title)
+{
+        vulkui_js_title((VulkUIWeb *)app, title);
+}
+
+const char *const *vulkui_arguments(VulkUIApp *app, int *count)
+{
+        (void)app;
+        *count = 0;
+        return NULL;
 }
 
 void vulkui_wake(VulkUIApp *app)

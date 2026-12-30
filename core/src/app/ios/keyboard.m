@@ -60,10 +60,12 @@ static size_t bytes(NSString *s)
 
 - (void)setInput:(VulkUIInput)input lines:(bool)lines
 {
-        bool code = input == VULKUI_INPUT_CODE;
+        bool code = input != VULKUI_INPUT_TEXT;
 
         _lines = lines;
         _text.autocapitalizationType =
+                input == VULKUI_INPUT_SOURCE ?
+                        UITextAutocapitalizationTypeNone :
                 code ? UITextAutocapitalizationTypeAllCharacters :
                        UITextAutocapitalizationTypeSentences;
         _text.autocorrectionType = code ? UITextAutocorrectionTypeNo :

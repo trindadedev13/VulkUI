@@ -13,10 +13,10 @@
 #define MAX_TOUCHES 64
 
 /* What is in the EditText. In C strings, cursor counts bytes. */
-typedef struct VulkUITyped {
+typedef struct VulkUIFieldText {
         char text[VULKUI_TEXT_MAX];
         size_t cursor;
-} VulkUITyped;
+} VulkUIFieldText;
 
 /* A window that floats. The main thread only, see float.c. */
 typedef struct VulkUIFloating {
@@ -69,7 +69,7 @@ struct VulkUIAndroid {
         bool quit, config_changed, resized, stopped;
         /* for the main thread: see keyboard.c */
         bool want_back, want_keyboard;
-        VulkUITyped want;
+        VulkUIFieldText want;
         VulkUIInput want_input;
         size_t want_max;
         uint32_t want_revision;
@@ -82,14 +82,16 @@ struct VulkUIAndroid {
         int32_t width, height; /* of a window that floats */
         bool finished; /* the thread will not touch this again */
         bool typed_changed, keyboard_closed;
-        VulkUITyped typed;
+        VulkUIFieldText typed;
         float keyboard_height;
 
         /* program thread only */
         bool dark, told_stop;
         float inset_bottom;
 
-        int32_t finger; /* the one that counts, for who reads the touches */
+        /* for who reads the touches */
+        int32_t finger; /* the one that counts; -1: none */
+        float fingers_x, fingers_y, fingers_apart; /* 0: there are not two */
 
         /* main thread only */
         int timer; /* wakes up keyboard.c */
@@ -97,7 +99,7 @@ struct VulkUIAndroid {
         bool typing, was_visible, keyboard_asked;
         VulkUIInput input;
         uint32_t revision;
-        VulkUITyped last;
+        VulkUIFieldText last;
         int waited;
         VulkUIFloating floating;
 };

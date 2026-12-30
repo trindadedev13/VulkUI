@@ -76,6 +76,19 @@ bool vulkui_os_surface(VulkUIApp *app, VulkUISurface *surface)
 
 /* ---- frames ---- */
 
+static void update_pointer(VulkUIDesktop *d)
+{
+        VulkUIPointer p = vulkui_pointer(d->app.ui);
+        bool changed;
+
+        lock(&vulkui_desktop_lock);
+        changed = p != d->want_pointer;
+        d->want_pointer = p;
+        unlock(&vulkui_desktop_lock);
+        if (changed)
+                vulkui_desktop_tell_main();
+}
+
 bool vulkui_os_is_visible(VulkUIApp *app)
 {
         VulkUIDesktop *d = (VulkUIDesktop *)app;
@@ -120,6 +133,7 @@ void vulkui_os_poll(VulkUIApp *app, float wait)
                 if (vulkui_is_attached(app->ui) || app->quit)
                         wait = 0; /* it was asked before there was a surface */
         }
+        update_pointer(d);
         vulkui_desktop_wake_main(); /* see there */
 
         lock(&vulkui_desktop_lock);
@@ -171,7 +185,16 @@ void vulkui_os_keyboard(VulkUIApp *app, const VulkUIEditing *e)
 {
         lock(&vulkui_desktop_lock);
         ((VulkUIDesktop *)app)->typing = e != NULL;
+        ((VulkUIDesktop *)app)->own_text = e && e->own_text;
         unlock(&vulkui_desktop_lock);
+}
+
+char *vulkui_os_paste(VulkUIApp *app)
+{
+        VulkUIDesktop *d = (VulkUIDesktop *)app;
+
+        vulkui_desktop_ask(d, JOB_PASTE);
+        return d->pasted;
 }
 
 /* Esc does not close a window */
