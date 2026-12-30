@@ -153,6 +153,15 @@ VulkUIRect glass_group(VulkUI *, VulkUIColumn *, const char *header, int rows);
 bool glass_row(VulkUI *, VulkUIID, VulkUIRect group, int i, int rows,
                const GlassRow *);
 
+/* The card of a person, the first one in the settings of iOS. */
+typedef struct GlassAccount {
+        const char *name, *text; /* text goes below, smaller */
+        const char *initials; /* without an image */
+        VulkUIImage image;
+} GlassAccount;
+
+bool glass_account(VulkUI *, VulkUIID, VulkUIColumn *, const GlassAccount *);
+
 /* ---- typing ---- */
 
 typedef struct GlassField {

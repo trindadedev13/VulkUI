@@ -30,6 +30,7 @@ enum {
         ID_MODE,
         ID_WIFI,
         ID_AIRPLANE,
+        ID_ACCOUNT,
         ID_ROWS = 100,
         ID_COLORS = 200
 };
@@ -227,6 +228,7 @@ static void draw_controls(Demo *d, VulkUI *ui, VulkUIRect area)
         glass_field(ui, ID_SEARCH, r, d->search, sizeof d->search,
                     &(GlassField){ .placeholder = "Search",
                                    .icon = VULKUI_ICON_SEARCH,
+                                   .end = VULKUI_ICON_MIC,
                                    .flat = true });
         if (d->wants_search)
                 vulkui_focus(ui, ID_SEARCH);
@@ -286,6 +288,12 @@ static void draw_settings(Demo *d, VulkUI *ui, VulkUIRect area)
         VulkUIColumn c = list_begin(ui, area, TAB_SETTINGS, "Settings");
         VulkUIRect r, group;
         int i, k;
+
+        if (glass_account(ui, ID_ACCOUNT, &c,
+                          &(GlassAccount){ .name = "Ada Lovelace",
+                                           .text = "Account, backup and more",
+                                           .initials = "AL" }))
+                d->sheet = true;
 
         r = vulkui_next(&c, vulkui_dp(ui, 36));
         glass_segments(ui, ID_MODE, r, modes, 3, &d->mode);

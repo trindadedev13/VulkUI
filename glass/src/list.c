@@ -32,17 +32,44 @@ static void draw_square(VulkUI *ui, VulkUIRect r, VulkUIColor c)
                            vulkui_blend(c, vulkui_rgb(0x000000), 0.05f));
 }
 
+/* after another group there is more space */
+static void begin_group(VulkUI *ui, VulkUIColumn *c, float space)
+{
+        GlassState *s = glass_state(ui);
+
+        if (s && s->group_time == ui->frame.time && s->group_x == c->x &&
+            s->group_end == c->y)
+                c->y += fmaxf(0, vulkui_dp(ui, space) - c->gap);
+}
+
+static void end_group(VulkUI *ui, const VulkUIColumn *c)
+{
+        GlassState *s = glass_state(ui);
+
+        if (!s)
+                return;
+        s->group_time = ui->frame.time;
+        s->group_x = c->x;
+        s->group_end = c->y;
+}
+
+/* returns how much it takes from the right */
+static float draw_arrow(VulkUI *ui, float right, float y)
+{
+        float size = vulkui_dp(ui, 22);
+
+        vulkui_icon_at(ui, VULKUI_ICON_CHEVRON_RIGHT, right - size * 0.42f, y,
+                       size, 0, glass_theme(ui)->tertiary);
+        return size;
+}
+
 VulkUIRect glass_group(VulkUI *ui, VulkUIColumn *c, const char *header,
                        int rows)
 {
         const GlassTheme *t = glass_theme(ui);
-        GlassState *s = glass_state(ui);
         VulkUIRect r;
 
-        /* right after another one */
-        if (s && s->group_time == ui->frame.time && s->group_x == c->x &&
-            s->group_end == c->y)
-                c->y += fmaxf(0, vulkui_dp(ui, header ? 20 : SECTION) - c->gap);
+        begin_group(ui, c, header ? 20 : SECTION);
         if (header) {
                 r = vulkui_next(c, vulkui_dp(ui, 32));
                 r.x += vulkui_dp(ui, SIDE);
@@ -53,11 +80,7 @@ VulkUIRect glass_group(VulkUI *ui, VulkUIColumn *c, const char *header,
         }
         r = vulkui_next(c, vulkui_dp(ui, ROW) * (float)rows);
         draw_card(ui, r, true, true, t->group);
-        if (s) {
-                s->group_time = ui->frame.time;
-                s->group_x = c->x;
-                s->group_end = c->y;
-        }
+        end_group(ui, c);
         return r;
 }
 
@@ -95,14 +118,8 @@ bool glass_row(VulkUI *ui, VulkUIID id, VulkUIRect group, int i, int rows,
                         ui, (VulkUIRect){ in.x, r.y + h - thin, in.w, thin }, 0,
                         t->separator);
         }
-        if (o->arrow) {
-                float size = vulkui_dp(ui, 22);
-
-                vulkui_icon_at(ui, VULKUI_ICON_CHEVRON_RIGHT,
-                               in.x + in.w - size * 0.42f, r.y + h / 2, size, 0,
-                               t->tertiary);
-                in.w -= size;
-        }
+        if (o->arrow)
+                in.w -= draw_arrow(ui, in.x + in.w, r.y + h / 2);
         if (o->end)
                 *o->end = (VulkUIRect){
                         in.x + in.w - vulkui_dp(ui, GLASS_SWITCH_WIDTH), r.y,
@@ -124,5 +141,52 @@ bool glass_row(VulkUI *ui, VulkUIID id, VulkUIRect group, int i, int rows,
                 vulkui_label(ui, VULKUI_GLASS_BODY, in, VULKUI_LEFT,
                              o->destructive ? t->red : t->label, o->title,
                              false);
+        return clicked;
+}
+
+bool glass_account(VulkUI *ui, VulkUIID id, VulkUIColumn *c,
+                   const GlassAccount *o)
+{
+        const GlassTheme *t = glass_theme(ui);
+        float size = vulkui_dp(ui, 64), side = vulkui_dp(ui, 21), held, y;
+        float name = vulkui_line_height(ui, VULKUI_GLASS_TITLE_3);
+        float text = o->text ? vulkui_line_height(ui, VULKUI_GLASS_FOOTNOTE) :
+                               0;
+        float radii[4] = { size / 2, size / 2, size / 2, size / 2 };
+        VulkUIRect r, at;
+        bool clicked;
+
+        begin_group(ui, c, SECTION);
+        r = vulkui_next(c, vulkui_dp(ui, 95));
+        end_group(ui, c);
+        clicked = vulkui_clicked(ui, id, r);
+        held = vulkui_spring(ui, id, PART_PRESS, vulkui_is_held(ui, id) ? 1 : 0,
+                             VULKUI_SPRING_FLAT);
+        draw_card(ui, r, true, true, t->group);
+        if (held > 0.01f)
+                draw_card(ui, r, true, true, vulkui_faded(t->fill, held));
+
+        at = (VulkUIRect){ r.x + side, r.y + (r.h - size) / 2, size, size };
+        if (o->image) {
+                vulkui_draw_image(ui, o->image, at, size / 2);
+        } else {
+                vulkui_draw_smooth(ui, at, radii, vulkui_rgb(0xAEC4E0),
+                                   vulkui_rgb(0x757FB8));
+                if (o->initials)
+                        vulkui_label(ui, VULKUI_GLASS_TITLE, at, VULKUI_CENTER,
+                                     vulkui_rgb(0xFFFFFF), o->initials, true);
+        }
+        at.x += size + vulkui_dp(ui, 9);
+        at.w = r.x + r.w - vulkui_dp(ui, END) - at.x;
+        at.w -= draw_arrow(ui, at.x + at.w, r.y + r.h / 2);
+        y = r.y + (r.h - name - text) / 2;
+        if (o->name)
+                vulkui_label(ui, VULKUI_GLASS_TITLE_3,
+                             (VulkUIRect){ at.x, y, at.w, name }, VULKUI_LEFT,
+                             t->label, o->name, true);
+        if (o->text)
+                vulkui_label(ui, VULKUI_GLASS_FOOTNOTE,
+                             (VulkUIRect){ at.x, y + name, at.w, text },
+                             VULKUI_LEFT, t->secondary, o->text, false);
         return clicked;
 }
