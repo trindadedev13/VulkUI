@@ -122,6 +122,23 @@ async function floating() {
   assert.deepStrictEqual(problems, []);
 }
 
+async function glass() {
+  const problems = [];
+  const { browser, page } = await open("examples/glass/glass.html", GPU, problems);
+
+  await until("draws the glass", async () => (await look(page)).colors > 1000);
+  await page.mouse.click(120, 720); // Controls
+  await until("goes to another tab", async () => (await look(page, 5, 400)).at[0] > 230);
+  await page.mouse.move(80, 720); // the lens, that goes with the finger
+  await page.mouse.down();
+  await page.mouse.move(200, 720, { steps: 5 });
+  await page.waitForTimeout(1000);
+  if (process.env.PICTURE) await page.screenshot({ path: process.env.PICTURE });
+  await page.mouse.up();
+  await browser.close();
+  assert.deepStrictEqual(problems, []);
+}
+
 async function docs() {
   const problems = [];
   const { browser, page } = await open("docs/index.html", GPU, problems);
@@ -162,7 +179,7 @@ async function without() {
 
 server.listen(0, async () => {
   try {
-    await Promise.all([gallery(), floating(), docs(), without()]);
+    await Promise.all([gallery(), floating(), glass(), docs(), without()]);
   } catch (e) {
     console.error(e);
     process.exitCode = 1;
