@@ -1,10 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Shared by app.c and the part of each system: android/ or desktop/. */
+/* Shared by app.c and the part of each system: android/, desktop/ or web/. */
 #ifndef VULKUI_APP_INTERNAL_H
 #define VULKUI_APP_INTERNAL_H
 
 #include <vulkui/app.h>
+#ifdef __EMSCRIPTEN__
+#include <vulkui/webgpu.h>
+#else
 #include <vulkui/vulkan.h>
+#endif
 
 #define MAX_PATH_SIZE 1024
 

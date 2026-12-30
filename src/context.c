@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "internal.h"
-#include <vulkui/vulkan.h>
+#include <vulkui/surface.h>
 
 VulkUI *vulkui_create(const VulkUIConfig *config)
 {

@@ -18,6 +18,9 @@ if(ANDROID)
 else()
   add_executable(floating WIN32 main.c)
 endif()
+if(EMSCRIPTEN) # a page, not only a script
+  set_target_properties(floating PROPERTIES SUFFIX .html)
+endif()
 target_link_libraries(floating PRIVATE vulkui::app)
 set_target_properties(floating PROPERTIES C_STANDARD 11)
 if(MSVC) # for stdatomic.h

@@ -7,7 +7,7 @@
 
 #define VULKUI_PI 3.14159265358979f
 
-/* must match shaders/ui.frag */
+/* must match shaders/ui.frag and ui.wgsl */
 typedef enum VulkUIMode {
         MODE_SHAPE, /* params: border, or 0 to fill it */
         MODE_TEXT,
@@ -337,6 +337,13 @@ void vulkui_shapes_free(VulkUI *);
 
 /* ---- image.c ---- */
 
+/* every GPU with Vulkan or WebGPU accepts at least this */
+#define MAX_TEXTURE_SIZE 4096
+#define MAX_LEVELS 13
+/* of a side, in the next smaller version of a picture */
+uint32_t vulkui_half(uint32_t size);
+/* writes that version */
+void vulkui_shrink(const uint8_t *from, uint32_t w, uint32_t h, uint8_t *to);
 void vulkui_images_free(VulkUI *);
 
 /* ---- input.c ---- */

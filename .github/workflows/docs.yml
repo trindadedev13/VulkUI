@@ -17,7 +17,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      EMSDK_VERSION: 7.0.5 # the same as in vulkui.yml
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,11 +31,21 @@ jobs:
           sudo apt-get install -yq --no-install-recommends libvulkan-dev \
             mesa-vulkan-drivers vulkan-validationlayers fonts-roboto-unhinted
 
+      - name: Build what runs in the page
+        run: |
+          git clone -q --depth 1 -b "$EMSDK_VERSION" \
+            https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DVULKUI_DOCS=ON
+          cmake --build build-web --parallel
+
       - name: Make the site
         run: |
           font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
           cmake -S . -B build -DVULKUI_APP=OFF -DVULKUI_DOCS=ON \
-            -DVULKUI_DOCS_FONTS="$(dirname "$font")"
+            -DVULKUI_DOCS_FONTS="$(dirname "$font")" -DVULKUI_DOCS_WEB=build-web/docs/web
           cmake --build build --parallel --target docs
 
       - uses: actions/upload-pages-artifact@v5

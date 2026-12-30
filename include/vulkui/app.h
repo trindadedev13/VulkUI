@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Runs a program on Android, Windows, Linux and macOS: window, Vulkan, touch or
- * mouse, keyboard and font. The program writes vulkui_main() instead of main(),
+/* Runs a program on Android, Windows, Linux, macOS and in a browser: window, GPU,
+ * touch or mouse, keyboard and font. The program writes vulkui_main() instead of main(),
  * and it is the same on all of them:
  *
  *      int vulkui_main(VulkUIApp *app)
@@ -42,7 +42,8 @@ typedef struct VulkUIAppConfig {
         float text_sizes[VULKUI_FONT_COUNT]; /* the same */
 } VulkUIAppConfig;
 
-/* Written by the program. It runs in a thread of its own, not in the main one; in
+/* Written by the program. It runs in a thread of its own, not in the main one,
+ * except in a browser, where it only stops in vulkui_next_frame(); in
  * Android it is attached to the JVM, and may run again in the same process: for
  * example, when Android makes a new activity to switch between light and dark. */
 int vulkui_main(VulkUIApp *);
@@ -73,12 +74,14 @@ void vulkui_quit(VulkUIApp *);
 void vulkui_wake(VulkUIApp *);
 
 /* ANativeActivity * in Android, or NULL in a window that floats; GLFWwindow * in
- * the others, only for the functions of GLFW that any thread can call */
+ * computers, only for the functions of GLFW that any thread can call; in a browser,
+ * the CSS selector of the canvas */
 void *vulkui_native_handle(VulkUIApp *);
 
 /* ---- more windows ----
  *
- * On a computer they are windows as any other. In Android they float over the
+ * On a computer they are windows as any other. In a browser they are over the
+ * page, or in its canvas with data-vulkui-window="ID". In Android they float over the
  * other apps, as the ones of a Service.
  *
  *      // notes is the function of the window; the size is in dp

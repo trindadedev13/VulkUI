@@ -10,33 +10,13 @@
 
 #include "gallery.h"
 #include "headless.h"
+#include "table.h"
 
 #define DENSITY 2
 #define WIDTH 392 /* dp */
-#define SEED 0xC8102E /* of the colors of the site */
-#define STYLE VULKUI_VIBRANT
-
-/* page is a column inside of the picture, and area all of it */
-#define EXAMPLE(name, height)                                             \
-        enum { name##_height = height };                                 \
-        static void example_##name(VulkUI *ui, VulkUIColumn page,         \
-                                   VulkUIRect area)
-#include "examples.h"
-#undef EXAMPLE
-
-typedef void (*Example)(VulkUI *, VulkUIColumn, VulkUIRect);
-
-static const struct {
-        const char *name;
-        Example draw;
-        int height;
-} examples[] = {
-#define EXAMPLE_ROW(name) { #name, example_##name, name##_height },
-#include "examples_list.h" /* written by CMake */
-};
 
 static const char *fonts, *out;
-static Example example;
+static const Example *example;
 static Gallery gallery;
 
 static void fail(const char *what)
@@ -57,18 +37,10 @@ static VulkUIFile font(const char *name)
 
 static void draw(VulkUI *ui, const VulkUIFrame *f)
 {
-        float gap = vulkui_dp(ui, 16);
-        VulkUIRect area = { 0, 0, f->width, f->height };
-        VulkUIColumn page = { gap, gap, f->width - 2 * gap, gap };
-        VulkUITheme theme;
-
-        if (!example) {
+        if (example)
+                draw_example(ui, f, example);
+        else
                 gallery_draw(&gallery, ui);
-                return;
-        }
-        theme = vulkui_theme_from_color(f->dark, SEED, STYLE);
-        vulkui_set_theme(ui, &theme);
-        example(ui, page, area);
 }
 
 static void picture(const char *name, const char *suffix, int height, bool dark)
@@ -202,7 +174,7 @@ int main(int argc, char **argv)
         write_theme();
         phones();
         for (i = 0; i < sizeof examples / sizeof *examples; ++i) {
-                example = examples[i].draw;
+                example = &examples[i];
                 picture(examples[i].name, "", examples[i].height, false);
                 picture(examples[i].name, "_dark", examples[i].height, true);
         }

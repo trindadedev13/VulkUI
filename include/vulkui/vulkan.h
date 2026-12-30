@@ -6,7 +6,7 @@
 
 #include <vulkan/vulkan.h>
 
-#include <vulkui/vulkui.h>
+#include <vulkui/surface.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,24 +33,6 @@ typedef struct VulkUISurface {
 
 /* Creates the device and everything else. On failure the ui stays detached. */
 bool vulkui_attach(VulkUI *, const VulkUISurface *);
-/* Before the surface goes away. Does nothing if it is not attached. */
-void vulkui_detach(VulkUI *);
-bool vulkui_is_attached(const VulkUI *);
-
-/* size of the surface, for VulkUIFrame */
-void vulkui_surface_size(const VulkUI *, uint32_t *width, uint32_t *height);
-/* The surface may have another size now. Both 0: keeps the ones it was told
- * when attached. */
-void vulkui_surface_changed(VulkUI *, uint32_t width, uint32_t height);
-
-typedef enum VulkUIResult {
-        VULKUI_OK,
-        VULKUI_RETRY, /* the size may have changed: make the frame again */
-        VULKUI_FAILED /* detach and attach again */
-} VulkUIResult;
-
-/* Shows the last frame. */
-VulkUIResult vulkui_present(VulkUI *);
 
 /* RGBA pixels of the last presented frame, or NULL; free() them. */
 uint8_t *vulkui_capture(VulkUI *, uint32_t *width, uint32_t *height);
