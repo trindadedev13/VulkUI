@@ -1,0 +1,133 @@
+name: VulkUI
+
+on:
+  push:
+    paths: ["**", ".github/workflows/vulkui.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GALLERY: examples/gallery
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, package: vulkui-linux-x86_64 }
+          - { os: windows-latest, package: vulkui-windows-x64 }
+          - { os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the Vulkan driver and the libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libglfw3-dev \
+            libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers fonts-roboto-unhinted
+
+      - name: Build
+        shell: bash
+        run: |
+          tests=
+          if [ "$RUNNER_OS" = Linux ]; then
+            font=$(fc-list : file | grep -m1 'Roboto-Regular\.ttf' | cut -d: -f1)
+            tests="-DVULKUI_TESTS=ON -DVULKUI_TEST_FONT=$font"
+          fi
+          cmake -S libs/vulkui -B build -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON $tests
+          cmake --build build --config Release --parallel
+
+      - name: Test
+        if: runner.os == 'Linux'
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Make the package, and build the gallery with it
+        shell: bash
+        run: |
+          cmake --install build --config Release --prefix package
+          cmake -S "$GALLERY" -B build-gallery -DCMAKE_BUILD_TYPE=Release \
+            -DGALLERY_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
+          cmake --build build-gallery --config Release
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.package
+        with:
+          name: ${{ matrix.package }}
+          path: package
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: # the same as in build.yml
+      VAPK_COMMIT: 5be899a2ba82ce0d3193fe594650b287a2f95454
+      BUILD_TOOLS: 34.0.0
+      NDK: 27.2.12479018
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the Android SDK and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdkmanager" --install "platforms;android-34" \
+            "build-tools;$BUILD_TOOLS" "ndk;$NDK" > /dev/null
+          echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+
+      - name: Build vapk
+        run: |
+          git init -q "$RUNNER_TEMP/vapk"
+          cd "$RUNNER_TEMP/vapk"
+          git fetch -q --depth 1 https://github.com/trindadedev13/vapk "$VAPK_COMMIT"
+          git checkout -q FETCH_HEAD
+          # vapk is written for Android's libc. In glibc, struct DIR is called
+          # __dirstream, and fcntl.h has to be included.
+          CFLAGS="-D__dirstream=DIR -include fcntl.h" ruby make.rb
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Make the package, and build the gallery with it
+        run: |
+          toolchain="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            android="-DCMAKE_TOOLCHAIN_FILE=$toolchain -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26"
+            cmake -S libs/vulkui -B "build/$abi" $android \
+              -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR="lib/$abi"
+            cmake --build "build/$abi" --parallel
+            cmake --install "build/$abi" --prefix package
+            cmake -S "$GALLERY" -B "build-gallery/$abi" $android \
+              -DCMAKE_BUILD_TYPE=Release -DGALLERY_FIND_VULKUI=ON \
+              -Dvulkui_DIR="$PWD/package/lib/$abi/cmake/vulkui"
+            cmake --build "build-gallery/$abi"
+          done
+
+      - name: Build Gallery.apk
+        run: |
+          cd "$GALLERY"
+          # only an example: a new key each time, so uninstall the old one first
+          keytool -genkeypair -keystore gallery.keystore -alias gallery \
+            -storepass android -dname CN=gallery -keyalg RSA -validity 9999
+          vapk run .
+          apksigner verify .build/signed.apk
+          mv .build/signed.apk "$GITHUB_WORKSPACE/Gallery.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vulkui-android
+          path: package
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Gallery
+          path: Gallery.apk
+          if-no-files-found: error
