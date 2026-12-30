@@ -9,7 +9,7 @@ bool glass_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, bool *on)
         VulkUIID drag = vulkui_sub_id(id, 1);
         VulkUIMemory *m = vulkui_remember(ui, id);
         float pad = vulkui_dp(ui, 2), way, at, press, delta, speed;
-        bool old = *on, held;
+        bool old = *on, held, tapped, dragged, shown;
         VulkUIRect track, knob, big;
 
         track = vulkui_middle(r, vulkui_dp(ui, 63), vulkui_dp(ui, 28));
@@ -29,22 +29,24 @@ bool glass_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, bool *on)
                 m->i[0] = 0;
                 *on = m->f[0] > 0.5f;
         }
-        if (vulkui_clicked(ui, id, r))
+        tapped = vulkui_clicked(ui, id, r);
+        if (tapped)
                 *on = !*on;
-        held = vulkui_is_held(ui, id) || (m && m->i[0]);
-        at = m && m->i[0] ?
+        dragged = m && m->i[0];
+        shown = dragged ? m->f[0] > 0.5f : *on;
+        held = vulkui_is_held(ui, id) || dragged;
+        at = dragged ?
                      m->f[0] :
                      vulkui_spring(ui, id, PART_ON, *on ? 1 : 0, VULKUI_SPRING);
-        press = glass_held(ui, id, held);
+        /* m may not be valid after this */
+        press = glass_moved(ui, id, held, tapped,
+                            held ? 0 : at - (*on ? 1 : 0));
 
-        vulkui_draw_rect(
-                ui, track, track.h / 2,
-                vulkui_blend(t->fill, t->green,
-                             vulkui_spring(
-                                     ui, id, PART_COLOR,
-                                     (m && m->i[0] ? m->f[0] > 0.5f : *on) ? 1 :
-                                                                             0,
-                                     VULKUI_SPRING_FLAT_SLOW)));
+        vulkui_draw_rect(ui, track, track.h / 2,
+                         vulkui_blend(t->fill, t->green,
+                                      vulkui_spring(ui, id, PART_COLOR,
+                                                    shown ? 1 : 0,
+                                                    VULKUI_SPRING_FLAT_SLOW)));
         knob.x += way * at;
         big = vulkui_middle(knob, knob.w + vulkui_dp_exact(ui, 18) * press,
                             knob.h + vulkui_dp_exact(ui, 14) * press);

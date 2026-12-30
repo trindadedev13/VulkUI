@@ -124,6 +124,23 @@ float glass_held(VulkUI *ui, VulkUIID id, bool held)
         return vulkui_spring(ui, id, PART_PRESS, held ? 1 : 0, VULKUI_SPRING);
 }
 
+float glass_moved(VulkUI *ui, VulkUIID id, bool held, bool tapped, float left)
+{
+        VulkUIMemory *m = vulkui_remember(ui, vulkui_sub_id(id, 2));
+        float press;
+
+        if (!m)
+                return glass_held(ui, id, held);
+        if (tapped)
+                m->i[0] = 1;
+        press = glass_held(ui, id, held || m->i[0]);
+        if (m->i[0] && press > 0.95f && fabsf(left) < 0.05f)
+                m->i[0] = 0;
+        if (m->i[0])
+                vulkui_animate(ui);
+        return press;
+}
+
 void glass_give(VulkUI *ui, VulkUIID id, VulkUIMark mark, VulkUIRect r)
 {
         bool held = vulkui_is_held(ui, id);

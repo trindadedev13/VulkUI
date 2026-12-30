@@ -8,6 +8,7 @@
 
 #include "demo.h"
 #include "headless.h"
+#include "internal.h"
 
 static VulkUI *ui;
 static Demo demo;
@@ -139,6 +140,58 @@ static void lift(float x, float y)
 {
         finger(x, y, false, true);
         settle();
+}
+
+/* how much a knob grows after a very short tap, from 0 to 1 */
+static float tap_grows(VulkUIID id, float x, float y)
+{
+        float most = 0;
+        size_t k;
+        int i;
+
+        finger(x, y, true, false);
+        finger(x, y, false, true);
+        for (i = 0; i < 300 && vulkui_is_animating(ui); ++i) {
+                run(NULL);
+                for (k = 0; k < ui->motion_count; ++k)
+                        if (ui->motions[k].id == id &&
+                            ui->motions[k].part == PART_PRESS)
+                                most = fmaxf(most, ui->motions[k].value);
+        }
+        check(i < 300, "and it stops");
+        return most;
+}
+
+static bool wifi;
+static int segment;
+
+static void draw_knobs(VulkUI *u)
+{
+        static const char *const labels[] = { "A", "B", "C" };
+        const GlassItem items[] = { { .label = "D" }, { .label = "E" } };
+        static int tab;
+        VulkUIColumn c =
+                vulkui_scroll_begin(u, 1, (VulkUIRect){ 0, 0, 1080, 2340 }, 0);
+
+        glass_switch(u, 2, vulkui_next(&c, 200), &wifi);
+        glass_segments(u, 3, vulkui_next(&c, 200), labels, 3, &segment);
+        vulkui_next(&c, 4000);
+        vulkui_scroll_end(u, 1, &c);
+        glass_tab_bar(u, 4, &(GlassTabBar){ .items = items, .n = 2 }, &tab);
+}
+
+/* in a list, that first waits to see if the finger scrolls */
+static void test_taps(void)
+{
+        program = draw_knobs;
+        settle();
+        check(tap_grows(2, 540, 100) > 0.9f && wifi,
+              "a short tap makes the knob of a switch grow");
+        check(tap_grows(3, 900, 300) > 0.9f && segment == 2,
+              "the one of the segments");
+        check(tap_grows(4, 660, 2340 - 60 - 35 * 3) > 0.9f,
+              "and the one of the tab bar");
+        program = draw_demo;
 }
 
 /* ---- the example ---- */
@@ -357,6 +410,7 @@ int main(int argc, char **argv)
         }
         demo = demo_start();
         test_demo();
+        test_taps();
         test_pixels();
         test_transparent();
         vulkui_destroy(ui);

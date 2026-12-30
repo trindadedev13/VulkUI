@@ -25,6 +25,10 @@ void glass_piece(VulkUI *, VulkUIRect, float radius, GlassKind, VulkUIColor);
 void glass_lens(VulkUI *, VulkUIRect, float amount);
 /* 0 to 1, as the finger holds it */
 float glass_held(VulkUI *, VulkUIID, bool held);
+/* The same for a knob that goes to another place: after a tap, however short it
+ * was, it grows all the way, and only gets small again when it is there. left is
+ * how much of the way is missing, from 0 to 1. */
+float glass_moved(VulkUI *, VulkUIID, bool held, bool tapped, float left);
 /* What was drawn since the mark grows under the finger, and goes a bit with it. */
 void glass_give(VulkUI *, VulkUIID, VulkUIMark, VulkUIRect);
 /* the light around the finger */

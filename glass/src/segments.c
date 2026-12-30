@@ -9,7 +9,8 @@ bool glass_segments(VulkUI *ui, VulkUIID id, VulkUIRect r,
         const GlassTheme *t = glass_theme(ui);
         float pad = vulkui_dp(ui, 2), x, y, at, press, one;
         VulkUIRect in = vulkui_inset(r, pad), pill;
-        bool held = vulkui_dragged(ui, id, r, &x, &y), changed = false;
+        bool held = vulkui_dragged(ui, id, r, &x, &y), changed = false,
+             tapped = false;
         int i;
 
         if (n <= 0)
@@ -25,10 +26,12 @@ bool glass_segments(VulkUI *ui, VulkUIID id, VulkUIRect r,
                         *selected = i;
                         at = (float)i;
                         held = false;
+                        tapped = true;
                 }
         }
         at = vulkui_spring(ui, id, PART_ON, at, VULKUI_SPRING);
-        press = glass_held(ui, id, held);
+        press = glass_moved(ui, id, held, tapped,
+                            held ? 0 : at - (float)*selected);
 
         vulkui_draw_rect(ui, r, r.h / 2, t->fill);
         pill = (VulkUIRect){ in.x + at * one, in.y, one, in.h };

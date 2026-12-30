@@ -50,7 +50,7 @@ bool glass_tab_bar(VulkUI *ui, VulkUIID id, const GlassTabBar *o, int *selected)
         VulkUIRect bar = { (f->width - w - action) / 2,
                            f->height - bottom_of(ui) - h, w, h };
         VulkUIRect in = vulkui_inset(bar, pad), pill;
-        bool held, changed = false;
+        bool held, changed = false, tapped = false;
         VulkUIID button = vulkui_sub_id(id, 1);
         int i;
 
@@ -72,10 +72,12 @@ bool glass_tab_bar(VulkUI *ui, VulkUIID id, const GlassTabBar *o, int *selected)
                         *selected = i;
                         at = (float)i;
                         held = false;
+                        tapped = true;
                 }
         }
         at = vulkui_spring(ui, id, PART_ON, at, VULKUI_SPRING);
-        press = glass_held(ui, id, held);
+        press = glass_moved(ui, id, held, tapped,
+                            held ? 0 : at - (float)*selected);
 
         glass_surface(ui, bar, h / 2, GLASS_REGULAR);
         if (o->action) {

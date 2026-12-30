@@ -30,6 +30,6 @@ endif()
 
 if(VULKUI_GLASS)
   add_executable(glass_test glass_test.c ../examples/glass/demo.c)
-  target_include_directories(glass_test PRIVATE ../examples/glass)
+  target_include_directories(glass_test PRIVATE ../examples/glass ../core/src)
   vulkui_add_test(glass glass_test vulkui::glass)
 endif()
