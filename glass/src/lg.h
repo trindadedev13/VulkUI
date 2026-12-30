@@ -17,6 +17,8 @@ typedef struct GlassState {
         double group_time;
 } GlassState;
 
+#define GLASS_SWITCH_WIDTH 67 /* dp */
+
 /* module.c */
 GlassState *glass_state(VulkUI *); /* NULL without memory */
 VulkUIColor glass_mode_color(VulkUI *, uint32_t light, uint32_t dark);

@@ -104,8 +104,10 @@ bool glass_row(VulkUI *ui, VulkUIID id, VulkUIRect group, int i, int rows,
                 in.w -= size;
         }
         if (o->end)
-                *o->end = (VulkUIRect){ in.x + in.w - vulkui_dp(ui, 63), r.y,
-                                        vulkui_dp(ui, 63), h };
+                *o->end = (VulkUIRect){
+                        in.x + in.w - vulkui_dp(ui, GLASS_SWITCH_WIDTH), r.y,
+                        vulkui_dp(ui, GLASS_SWITCH_WIDTH), h
+                };
         if (o->detail) {
                 float w = fminf(
                         vulkui_text_width(ui, VULKUI_GLASS_BODY, o->detail) + 1,
@@ -117,7 +119,7 @@ bool glass_row(VulkUI *ui, VulkUIID id, VulkUIRect group, int i, int rows,
                 in.w -= w + vulkui_dp(ui, 8);
         }
         if (o->end)
-                in.w -= vulkui_dp(ui, 63 + 8);
+                in.w -= vulkui_dp(ui, GLASS_SWITCH_WIDTH + 8);
         if (o->title)
                 vulkui_label(ui, VULKUI_GLASS_BODY, in, VULKUI_LEFT,
                              o->destructive ? t->red : t->label, o->title,

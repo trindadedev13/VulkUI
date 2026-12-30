@@ -10,9 +10,12 @@ bool glass_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, bool *on)
         VulkUIMemory *m = vulkui_remember(ui, id);
         float pad = vulkui_dp(ui, 2), way, at, press, delta, speed;
         bool old = *on, held, tapped, dragged, shown;
+        VulkUIColor off = vulkui_with_alpha(vulkui_rgb(0x787880),
+                                            t->dark ? 0.67f : 0.16f);
         VulkUIRect track, knob, big;
 
-        track = vulkui_middle(r, vulkui_dp(ui, 63), vulkui_dp(ui, 28));
+        track = vulkui_middle(r, vulkui_dp(ui, GLASS_SWITCH_WIDTH),
+                              vulkui_dp(ui, 29));
         knob = vulkui_inset(track, pad);
         knob.w = vulkui_dp(ui, 39);
         way = track.w - 2 * pad - knob.w;
@@ -43,7 +46,7 @@ bool glass_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, bool *on)
                             held ? 0 : at - (*on ? 1 : 0));
 
         vulkui_draw_rect(ui, track, track.h / 2,
-                         vulkui_blend(t->fill, t->green,
+                         vulkui_blend(off, t->green,
                                       vulkui_spring(ui, id, PART_COLOR,
                                                     shown ? 1 : 0,
                                                     VULKUI_SPRING_FLAT_SLOW)));

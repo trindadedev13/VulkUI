@@ -96,7 +96,7 @@ int glass_button_group(VulkUI *, VulkUIID, VulkUIRect, const GlassItem *,
 
 /* All of these change the value, and return true when they do. */
 
-/* in the middle of the rectangle; it takes 63 x 28 dp */
+/* in the middle of the rectangle; it takes 67 x 29 dp */
 bool glass_switch(VulkUI *, VulkUIID, VulkUIRect, bool *on);
 /* value from 0 to 1 */
 bool glass_slider(VulkUI *, VulkUIID, VulkUIRect, float *value);
