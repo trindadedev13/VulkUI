@@ -58,7 +58,8 @@ typedef struct VulkUIRect {
 /* ---- life cycle ---- */
 
 /* The styles of text. The first five are for anything; the others have the sizes
- * of the type scale of Material 3. vulkui_set_text_style() changes them. */
+ * of the type scale of Material 3, and then of the one of Apple.
+ * vulkui_set_text_style() changes them. */
 typedef enum VulkUIFont {
         VULKUI_FONT_TITLE,
         VULKUI_FONT_HEADING,
@@ -84,6 +85,17 @@ typedef enum VulkUIFont {
         VULKUI_LABEL_SMALL,
 
         VULKUI_CODE, /* with VulkUIConfig.mono, if there is one */
+
+        VULKUI_GLASS_LARGE_TITLE,
+        VULKUI_GLASS_TITLE,
+        VULKUI_GLASS_TITLE_2,
+        VULKUI_GLASS_TITLE_3,
+        VULKUI_GLASS_BODY, /* the headline is the same, in bold */
+        VULKUI_GLASS_CALLOUT,
+        VULKUI_GLASS_SUBHEADLINE,
+        VULKUI_GLASS_FOOTNOTE,
+        VULKUI_GLASS_CAPTION,
+        VULKUI_GLASS_CAPTION_2,
         VULKUI_STYLE_COUNT
 } VulkUIFont;
 
@@ -468,6 +480,33 @@ void vulkui_draw_circle_part(VulkUI *, float x, float y, float radius,
 /* all colors with a certain hue, and all hues */
 void vulkui_draw_shades(VulkUI *, VulkUIRect, float radius, float hue);
 void vulkui_draw_hues(VulkUI *, VulkUIRect, float radius);
+
+/* ---- glass ---- */
+
+/* A piece of glass over what was already drawn, that is seen through it: blurred,
+ * and bent near the edges as in a lens. All of it in pixels; 0 is nothing.
+ * glass.h has widgets made of it. */
+typedef struct VulkUIGlass {
+        VulkUIColor tint; /* its alpha is how much of it: 1 covers all */
+        float blur; /* how far the colors spread */
+        float bevel; /* how far from the edge the glass is curved */
+        float refraction; /* how far what is seen at the edge comes from */
+        float dispersion; /* the colors separate there; from 0 to 1 */
+        float saturation; /* of what is behind; 1, or 0, is how it was */
+        float shine; /* the light on the edge; from 0 to 1 */
+        float shadow; /* how far it goes */
+        float shadow_alpha;
+        /* A second piece, optional: when it is closer than this to the first
+         * one, they melt together, as two drops. */
+        VulkUIRect other;
+        float other_radius;
+        float melt;
+} VulkUIGlass;
+
+/* Each piece only sees what is behind it, so what goes on it is drawn after.
+ * Copying what is behind has a cost: the pieces that do not cover each other, with
+ * nothing new under them, share a copy. */
+void vulkui_draw_glass(VulkUI *, VulkUIRect, float radius, const VulkUIGlass *);
 
 /* ---- text in a grid ---- */
 

@@ -76,6 +76,8 @@
         X(CmdPipelineBarrier) \
         X(CmdCopyBufferToImage) \
         X(CmdCopyImageToBuffer) \
+        X(CmdCopyImage) \
+        X(CmdBlitImage) \
         X(CmdBeginRenderPass) \
         X(CmdEndRenderPass) \
         X(CmdBindPipeline) \

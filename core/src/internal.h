@@ -17,7 +17,8 @@ typedef enum VulkUIMode {
         MODE_SHADOW, /* params: how far it goes outside, and inside */
         MODE_RIPPLE, /* params: radius, center x and y, grain */
         MODE_IMAGE, /* params: the part of the image, from 0 to 1 */
-        MODE_ARC /* params: half thickness, start, sweep; radii[0]: radius */
+        MODE_ARC, /* params: half thickness, start, sweep; radii[0]: radius */
+        MODE_GLASS /* what it is made of is in VulkUIDraw.lens */
 } VulkUIMode;
 
 typedef struct VulkUIVertex {
@@ -37,11 +38,24 @@ typedef struct VulkUIClip {
         float radii[4];
 } VulkUIClip;
 
+/* the glass of a draw; goes to the shader as it is */
+typedef struct VulkUILens {
+        float first[4], second[4]; /* center and half size; pixels */
+        float form[4]; /* radius of each one, how much they melt, bevel */
+        float optics[4]; /* refraction, dispersion, blur, saturation */
+        float light[4]; /* shine, size and alpha of the shadow, tint */
+} VulkUILens;
+
 /* consecutive triangles with the same clip and image */
 typedef struct VulkUIDraw {
         uint32_t first, count; /* indices */
         VulkUIClip clip;
         VulkUIImage image;
+        bool glass; /* has a lens, and what is behind it instead of an image */
+        VulkUILens lens;
+        /* What is behind the glass has to be copied before this draw: only this
+         * part of it. No width: the last copy is still good. backdrop.c */
+        VulkUIRect behind;
 } VulkUIDraw;
 
 /* a text that was drawn, for vulkui_find_text() */
@@ -214,14 +228,17 @@ typedef struct VulkUIModule {
         void (*free)(VulkUI *);
 } VulkUIModule;
 
+/* the ones of this library, that may be used at the same time */
+enum { MODULE_MD3, MODULE_GLASS, MODULE_COUNT };
+
 struct VulkUI {
         VulkUIFrame frame;
         VulkUIColor background, shadow;
         VulkUIColor scrim; /* what covers what is behind a dialog */
         bool has_background; /* somebody chose it */
         bool calm; /* springs without bounces */
-        const VulkUIModule *module; /* NULL until it is used */
-        void *module_data;
+        const VulkUIModule *modules[MODULE_COUNT]; /* NULL until it is used */
+        void *module_data[MODULE_COUNT];
         float density;
         double last_time;
         float dt; /* seconds since the previous frame */
@@ -336,6 +353,16 @@ void vulkui_mesh_vertex(VulkUIVertex *, float x, float y, float cover,
 VulkUIColor vulkui_faded(VulkUIColor, float alpha);
 /* like vulkui_mix(), also for the transparency */
 VulkUIColor vulkui_blend(VulkUIColor, VulkUIColor, float t);
+
+/* ---- backdrop.c ---- */
+
+/* Every smaller version of what is behind has half of the size of the previous
+ * one; the copies start and end in a pixel of the last. */
+#define BACKDROP_LEVELS 7
+
+/* Chooses where what is behind the glasses has to be copied, after the list of
+ * the frame is complete. Returns whether there is any glass. */
+bool vulkui_plan_backdrops(VulkUI *);
 
 /* ---- path.c ---- */
 

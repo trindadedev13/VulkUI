@@ -5,8 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* usage: besides being written and read */
 static bool create_image(VulkUIGPU *vk, VulkUITexture *t, VkFormat format,
-                         uint32_t levels)
+                         uint32_t levels, VkImageUsageFlags usage)
 {
         VkImageCreateInfo info = { .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
                                    .imageType = VK_IMAGE_TYPE_2D,
@@ -16,7 +17,7 @@ static bool create_image(VulkUIGPU *vk, VulkUITexture *t, VkFormat format,
                                    .arrayLayers = 1,
                                    .samples = VK_SAMPLE_COUNT_1_BIT,
                                    .tiling = VK_IMAGE_TILING_OPTIMAL,
-                                   .usage = VK_IMAGE_USAGE_SAMPLED_BIT |
+                                   .usage = usage | VK_IMAGE_USAGE_SAMPLED_BIT |
                                             VK_IMAGE_USAGE_TRANSFER_DST_BIT };
         VkMemoryRequirements req;
         VkMemoryAllocateInfo alloc = {
@@ -116,7 +117,7 @@ static bool create_atlas(VulkUIGPU *vk, const VulkUIAtlas *a)
         destroy(vk, &vk->atlas);
         vk->atlas.width = a->width;
         vk->atlas.height = a->height;
-        return create_image(vk, &vk->atlas, VK_FORMAT_R8_UNORM, 1) &&
+        return create_image(vk, &vk->atlas, VK_FORMAT_R8_UNORM, 1, 0) &&
                create_set(vk, &vk->atlas);
 }
 
@@ -199,7 +200,7 @@ static bool create_picture(VulkUIGPU *vk, VulkUITexture *t,
                 h = vulkui_half(h);
         }
         size = at + (size_t)w * h * 4;
-        ok = create_image(vk, t, VK_FORMAT_R8G8B8A8_UNORM, levels) &&
+        ok = create_image(vk, t, VK_FORMAT_R8G8B8A8_UNORM, levels, 0) &&
              create_set(vk, t) &&
              vulkui_gpu_create_buffer(vk, &staging, size,
                                       VK_BUFFER_USAGE_TRANSFER_SRC_BIT) &&
@@ -247,6 +248,33 @@ bool vulkui_gpu_update_textures(VulkUIGPU *vk, const VulkUI *ui)
         return true;
 }
 
+/* ---- what is behind the glasses ---- */
+
+/* the GPU has to be idle */
+bool vulkui_gpu_create_backdrop(VulkUIGPU *vk)
+{
+        VulkUITexture *t = &vk->backdrop;
+
+        if (t->image && t->width == vk->extent.width &&
+            t->height == vk->extent.height)
+                return true;
+        destroy(vk, t);
+        t->width = vk->extent.width;
+        t->height = vk->extent.height;
+        vk->backdrop_levels = 1;
+        while (vk->backdrop_levels < BACKDROP_LEVELS &&
+               (t->width | t->height) >> vk->backdrop_levels)
+                ++vk->backdrop_levels;
+        return create_image(vk, t, vk->format.format, vk->backdrop_levels,
+                            VK_IMAGE_USAGE_TRANSFER_SRC_BIT) &&
+               create_set(vk, t);
+}
+
+void vulkui_gpu_destroy_backdrop(VulkUIGPU *vk)
+{
+        destroy(vk, &vk->backdrop);
+}
+
 /* ---- life cycle ---- */
 
 bool vulkui_gpu_create_textures(VulkUIGPU *vk)
@@ -262,10 +290,10 @@ bool vulkui_gpu_create_textures(VulkUIGPU *vk)
                 .maxLod = MAX_LEVELS
         };
         VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                                      MAX_PICTURES + 1 };
+                                      MAX_PICTURES + 2 };
         VkDescriptorPoolCreateInfo pi = {
                 .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-                .maxSets = MAX_PICTURES + 1,
+                .maxSets = MAX_PICTURES + 2,
                 .poolSizeCount = 1,
                 .pPoolSizes = &size
         };
@@ -282,6 +310,7 @@ void vulkui_gpu_destroy_textures(VulkUIGPU *vk)
         int i;
 
         destroy(vk, &vk->atlas);
+        destroy(vk, &vk->backdrop);
         for (i = 0; i < MAX_PICTURES; ++i)
                 destroy(vk, &vk->pictures[i]);
         vk->DestroyDescriptorPool(vk->dev, vk->dpool, NULL);

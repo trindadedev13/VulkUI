@@ -17,12 +17,12 @@ static void end(VulkUI *ui)
 
 static void release(VulkUI *ui)
 {
-        M3State *m = ui->module_data;
+        M3State *m = ui->module_data[MODULE_MD3];
 
         m3_shapes_free(m->shapes);
         free(m);
-        ui->module_data = NULL;
-        ui->module = NULL;
+        ui->module_data[MODULE_MD3] = NULL;
+        ui->modules[MODULE_MD3] = NULL;
 }
 
 static const VulkUIModule module = { pressed, end, release };
@@ -40,7 +40,7 @@ M3State *m3_state(const VulkUI *known)
         /* Asking for the theme does not change what is seen of it, but the first
          * time has to make it. */
         VulkUI *ui = (VulkUI *)known;
-        M3State *m = ui->module_data;
+        M3State *m = ui->module_data[MODULE_MD3];
 
         if (m)
                 return m;
@@ -48,8 +48,8 @@ M3State *m3_state(const VulkUI *known)
         if (!m)
                 return NULL;
         m->theme = vulkui_baseline_theme(false);
-        ui->module_data = m;
-        ui->module = &module;
+        ui->module_data[MODULE_MD3] = m;
+        ui->modules[MODULE_MD3] = &module;
         use_colors(ui, &m->theme);
         if (!ui->has_background)
                 ui->background = m->theme.background;

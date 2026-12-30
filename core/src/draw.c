@@ -58,6 +58,8 @@ static void next_draw(VulkUI *ui, VulkUIImage image)
         d->count = 0;
         d->clip = *current_clip(ui);
         d->image = image;
+        d->glass = false;
+        d->behind = (VulkUIRect){ 0 };
 }
 
 void vulkui_draw_begin(VulkUI *ui)
@@ -378,6 +380,81 @@ void vulkui_draw_image(VulkUI *ui, VulkUIImage image, VulkUIRect r,
         next_draw(ui, 0);
 }
 
+/* ---- glass ---- */
+
+static void center_of(VulkUIRect r, float out[4])
+{
+        out[0] = r.x + r.w / 2;
+        out[1] = r.y + r.h / 2;
+        out[2] = r.w / 2;
+        out[3] = r.h / 2;
+}
+
+void vulkui_draw_glass(VulkUI *ui, VulkUIRect r, float radius,
+                       const VulkUIGlass *g)
+{
+        VulkUIVertex v = { .color = g->tint | 0xff000000u, .mode = MODE_GLASS };
+        const VulkUIRect b = g->other;
+        const bool two = b.w > 0 && b.h > 0;
+        const float zero[4] = { 0 };
+        VulkUIList *l = ui->out;
+        VulkUIRect all = r;
+        VulkUIDraw *d;
+        VulkUILens *lens;
+
+        if (r.w <= 0 || r.h <= 0)
+                return;
+        next_draw(ui, 0);
+        if (l->draw_count == 0)
+                return;
+        d = &l->draws[l->draw_count - 1];
+        lens = &d->lens;
+        memset(lens, 0, sizeof *lens);
+        d->glass = true;
+        center_of(r, lens->first);
+        lens->form[0] = vulkui_clamp(radius, 0, fminf(r.w, r.h) / 2);
+        lens->form[3] = vulkui_clamp(g->bevel, 1, fminf(r.w, r.h) / 2);
+        if (two) {
+                center_of(b, lens->second);
+                lens->form[1] =
+                        vulkui_clamp(g->other_radius, 0, fminf(b.w, b.h) / 2);
+                lens->form[2] = g->melt;
+                all.x = fminf(r.x, b.x);
+                all.y = fminf(r.y, b.y);
+                all.w = fmaxf(r.x + r.w, b.x + b.w) - all.x;
+                all.h = fmaxf(r.y + r.h, b.y + b.h) - all.y;
+        }
+        lens->optics[0] = g->refraction;
+        lens->optics[1] = g->dispersion;
+        lens->optics[2] = g->blur;
+        lens->optics[3] = g->saturation > 0 ? g->saturation : 1;
+        lens->light[0] = g->shine;
+        lens->light[1] = g->shadow;
+        lens->light[2] = g->shadow_alpha;
+        lens->light[3] = (float)(g->tint >> 24) / 255;
+        quad(ui, vulkui_inset(all, -2 - g->shadow * 1.25f - lens->form[2] / 4),
+             zero, v);
+        next_draw(ui, 0);
+}
+
+static void change_lens(VulkUILens *l, const VulkUIChange *c, float sx,
+                        float sy)
+{
+        float *both[] = { l->first, l->second }, k = fminf(sx, sy);
+        int i;
+
+        for (i = 0; i < 2; ++i) {
+                both[i][0] = c->x + (both[i][0] - c->x) * sx + c->dx;
+                both[i][1] = c->y + (both[i][1] - c->y) * sy + c->dy;
+                both[i][2] *= sx;
+                both[i][3] *= sy;
+        }
+        for (i = 0; i < 4; ++i)
+                l->form[i] *= k;
+        l->optics[0] *= k;
+        l->light[1] *= k;
+}
+
 /* ---- shadows ---- */
 
 /* The two shadows of Android, as Skia draws them. The light is a disc over the
@@ -497,7 +574,7 @@ static void change_rect(VulkUIRect *r, const VulkUIChange *c, float sx,
         r->h *= sy;
 }
 
-/* clips do not turn */
+/* clips and glasses do not turn */
 void vulkui_change(VulkUI *ui, VulkUIMark from, const VulkUIChange *c)
 {
         VulkUIList *l = ui->out;
@@ -511,6 +588,8 @@ void vulkui_change(VulkUI *ui, VulkUIMark from, const VulkUIChange *c)
         for (i = from.draw; i < l->draw_count; ++i) {
                 VulkUIClip *clip = &l->draws[i].clip;
 
+                if (l->draws[i].glass)
+                        change_lens(&l->draws[i].lens, c, sx, sy);
                 /* the clips from before do not move with it */
                 if (memcmp(&clip->rect, &current_clip(ui)->rect,
                            sizeof clip->rect) != 0)

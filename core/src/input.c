@@ -126,9 +126,13 @@ void vulkui_input_begin(VulkUI *ui, const VulkUITouch *t)
 
 static void look_pressed(VulkUI *ui)
 {
+        int i;
+
         ui->waiting = false;
-        if (ui->module && ui->module->pressed)
-                ui->module->pressed(ui, ui->pressed, ui->pressed_rect);
+        for (i = 0; i < MODULE_COUNT; ++i)
+                if (ui->modules[i] && ui->modules[i]->pressed)
+                        ui->modules[i]->pressed(ui, ui->pressed,
+                                                ui->pressed_rect);
 }
 
 void vulkui_input_end(VulkUI *ui)

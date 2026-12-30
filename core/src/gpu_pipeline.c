@@ -16,17 +16,21 @@ static bool create_shader(VulkUIGPU *vk, const uint32_t *code, size_t size,
         return true;
 }
 
-static bool create_render_pass(VulkUIGPU *vk)
+static bool create_render_pass(VulkUIGPU *vk, bool resumes, bool stops)
 {
         VkAttachmentDescription at = {
                 .format = vk->format.format,
                 .samples = VK_SAMPLE_COUNT_1_BIT,
-                .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+                .loadOp = resumes ? VK_ATTACHMENT_LOAD_OP_LOAD :
+                                    VK_ATTACHMENT_LOAD_OP_CLEAR,
                 .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
                 .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
                 .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
-                .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-                .finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
+                .initialLayout = resumes ?
+                                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL :
+                                         VK_IMAGE_LAYOUT_UNDEFINED,
+                .finalLayout = stops ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL :
+                                       VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
         };
         VkAttachmentReference ref = {
                 0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
@@ -35,11 +39,20 @@ static bool create_render_pass(VulkUIGPU *vk)
                                              VK_PIPELINE_BIND_POINT_GRAPHICS,
                                      .colorAttachmentCount = 1,
                                      .pColorAttachments = &ref };
-        VkSubpassDependency dep = {
-                .srcSubpass = VK_SUBPASS_EXTERNAL,
-                .srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                .dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                .dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+        /* the same in all of them, for the pipeline to accept any */
+        VkSubpassDependency deps[2] = {
+                { .srcSubpass = VK_SUBPASS_EXTERNAL,
+                  .srcStageMask =
+                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                          VK_PIPELINE_STAGE_TRANSFER_BIT,
+                  .dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                  .dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                                   VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT },
+                { .dstSubpass = VK_SUBPASS_EXTERNAL,
+                  .srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                  .dstStageMask = VK_PIPELINE_STAGE_TRANSFER_BIT,
+                  .srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                  .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT }
         };
         VkRenderPassCreateInfo info = {
                 .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
@@ -47,10 +60,11 @@ static bool create_render_pass(VulkUIGPU *vk)
                 .pAttachments = &at,
                 .subpassCount = 1,
                 .pSubpasses = &sub,
-                .dependencyCount = 1,
-                .pDependencies = &dep
+                .dependencyCount = 2,
+                .pDependencies = deps
         };
-        VK_TRY(vk->CreateRenderPass(vk->dev, &info, NULL, &vk->render_pass),
+        VK_TRY(vk->CreateRenderPass(vk->dev, &info, NULL,
+                                    &vk->render_passes[resumes][stops]),
                "vkCreateRenderPass");
         return true;
 }
@@ -176,7 +190,7 @@ static bool create_pipeline(VulkUIGPU *vk)
                 stages[0].module = sv;
                 stages[1].module = sf;
                 gi.layout = vk->layout;
-                gi.renderPass = vk->render_pass;
+                gi.renderPass = vk->render_passes[0][0];
                 r = vk->CreateGraphicsPipelines(vk->dev, VK_NULL_HANDLE, 1, &gi,
                                                 NULL, &vk->pipeline);
         }
@@ -188,5 +202,8 @@ static bool create_pipeline(VulkUIGPU *vk)
 
 bool vulkui_gpu_create_pipeline(VulkUIGPU *vk)
 {
-        return create_render_pass(vk) && create_pipeline(vk);
+        return create_render_pass(vk, false, false) &&
+               create_render_pass(vk, false, true) &&
+               create_render_pass(vk, true, false) &&
+               create_render_pass(vk, true, true) && create_pipeline(vk);
 }

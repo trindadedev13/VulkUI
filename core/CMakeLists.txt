@@ -3,6 +3,7 @@ if(EMSCRIPTEN) # a browser has WebGPU, not Vulkan
   set(RENDERER src/webgpu.c)
 else()
   set(RENDERER
+    src/gpu_backdrop.c
     src/gpu_capture.c
     src/gpu_commands.c
     src/gpu_device.c
@@ -14,6 +15,7 @@ else()
 endif()
 add_library(vulkui STATIC
   ${RENDERER}
+  src/backdrop.c
   src/color.c
   src/context.c
   src/draw.c

@@ -28,12 +28,15 @@ VulkUI *vulkui_create(const VulkUIConfig *config)
 
 void vulkui_destroy(VulkUI *ui)
 {
+        int i;
+
         if (!ui)
                 return;
         vulkui_detach(ui);
         vulkui_text_destroy(ui);
-        if (ui->module && ui->module->free)
-                ui->module->free(ui);
+        for (i = 0; i < MODULE_COUNT; ++i)
+                if (ui->modules[i] && ui->modules[i]->free)
+                        ui->modules[i]->free(ui);
         vulkui_images_free(ui);
         vulkui_layers_free(ui);
         vulkui_list_free(&ui->screen);
@@ -97,6 +100,8 @@ void vulkui_begin(VulkUI *ui, const VulkUIFrame *frame)
 
 void vulkui_end(VulkUI *ui)
 {
+        int i;
+
         while (ui->layer >= 0) /* someone forgot it */
                 vulkui_layer_end(ui);
         ui->clip_count = 0;
@@ -105,8 +110,9 @@ void vulkui_end(VulkUI *ui)
         vulkui_spring_end(ui);
         vulkui_input_end(ui);
         ui->key = -1; /* nobody wanted it */
-        if (ui->module && ui->module->end)
-                ui->module->end(ui);
+        for (i = 0; i < MODULE_COUNT; ++i)
+                if (ui->modules[i] && ui->modules[i]->end)
+                        ui->modules[i]->end(ui);
 }
 
 bool vulkui_back_pressed(VulkUI *ui)
