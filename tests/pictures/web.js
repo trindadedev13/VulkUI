@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// node tests/pictures/web.js BUILD FOLDER: as take.sh, for the gallery in Chrome.
+// node tests/pictures/web.js BUILD FOLDER COMMAND...: as take.sh, for the gallery
+// in Chrome, that needs a screen: see desktop.sh.
 // Needs the same as tests/web.js.
 "use strict";
+const { execFileSync } = require("child_process");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const playwright = require("playwright-core");
 
-const [, , ROOT, OUT] = process.argv;
+const [, , ROOT, OUT, ...COMMAND] = process.argv;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
 const GPU = ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--enable-features=Vulkan",
              "--use-vulkan=swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"];
@@ -24,10 +26,14 @@ server.listen(0, async () => {
   let news = Date.now(), last = "", taken = 0;
 
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await playwright.chromium.launch({ args: GPU, executablePath: process.env.CHROME || undefined });
-  const page = await browser.newPage({ viewport: { width: 392, height: 800 } });
+  const browser = await playwright.chromium.launch({
+    headless: false,
+    args: [...GPU, "--window-position=0,30", "--window-size=500,820", "--test-type"],
+    executablePath: process.env.CHROME || undefined,
+  });
+  const page = await browser.newPage({ viewport: null });
   page.on("pageerror", (e) => console.log(e.stack));
-  page.on("console", async (message) => {
+  page.on("console", (message) => {
     const view = message.text();
 
     if (!view.startsWith("view ")) return console.log(view);
@@ -37,11 +43,7 @@ server.listen(0, async () => {
       console.log(taken, "pictures");
       process.exit(0);
     }
-    await page.screenshot({ path: path.join(OUT, view.slice(5) + ".png") });
-    if (last !== view) {
-      console.log("FAIL it was gone before its picture:", view);
-      process.exit(1);
-    }
+    execFileSync(COMMAND[0], [...COMMAND.slice(1), path.join(OUT, view.slice(5) + ".png")], { stdio: "inherit" });
     ++taken;
     console.log("ok", view.slice(5));
   });
