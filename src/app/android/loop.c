@@ -338,7 +338,7 @@ static void wait_for_the_end(VulkUIAndroid *a)
 static void *run(void *arg)
 {
         VulkUIAndroid *a = arg;
-        const VulkUIFloat *f = &a->floating.config;
+        const VulkUIWindow *f = &a->floating.config;
         JavaVM *vm = a->vm;
         JNIEnv *env;
 

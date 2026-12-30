@@ -482,7 +482,7 @@ static bool may_float(VulkUIAndroid *a, JNIEnv *env)
                 a->context);
 }
 
-bool vulkui_float_allowed(VulkUIApp *app)
+bool vulkui_window_allowed(VulkUIApp *app)
 {
         VulkUIAndroid *a = (VulkUIAndroid *)app;
         JNIEnv *env = vulkui_android_env(a);
@@ -505,7 +505,7 @@ static void start_activity(VulkUIAndroid *a, JNIEnv *env, jobject intent)
         vulkui_jni_failed(env);
 }
 
-void vulkui_float_ask(VulkUIApp *app)
+void vulkui_window_ask(VulkUIApp *app)
 {
         VulkUIAndroid *a = (VulkUIAndroid *)app;
         JNIEnv *env = vulkui_android_env(a);
@@ -535,7 +535,7 @@ void vulkui_float_ask(VulkUIApp *app)
         (*env)->PopLocalFrame(env, NULL);
 }
 
-void vulkui_show_screen(VulkUIApp *app)
+void vulkui_show_main(VulkUIApp *app)
 {
         VulkUIAndroid *a = (VulkUIAndroid *)app;
         JNIEnv *env = vulkui_android_env(a);
@@ -556,7 +556,7 @@ void vulkui_show_screen(VulkUIApp *app)
 
 /* with the lock of the windows */
 static bool open_float(VulkUIAndroid *from, JNIEnv *env, VulkUIID id,
-                       const VulkUIFloat *config)
+                       const VulkUIWindow *config)
 {
         VulkUIAndroid *a = calloc(1, sizeof *a);
         jobject assets;
@@ -594,7 +594,7 @@ static bool open_float(VulkUIAndroid *from, JNIEnv *env, VulkUIID id,
         return false;
 }
 
-bool vulkui_float_open(VulkUIApp *app, VulkUIID id, const VulkUIFloat *config)
+bool vulkui_window_open(VulkUIApp *app, VulkUIID id, const VulkUIWindow *config)
 {
         VulkUIAndroid *from = (VulkUIAndroid *)app;
         JNIEnv *env = vulkui_android_env(from);
@@ -609,7 +609,7 @@ bool vulkui_float_open(VulkUIApp *app, VulkUIID id, const VulkUIFloat *config)
         return ok;
 }
 
-bool vulkui_float_is_open(VulkUIApp *app, VulkUIID id)
+bool vulkui_window_is_open(VulkUIApp *app, VulkUIID id)
 {
         bool open;
 
@@ -620,7 +620,7 @@ bool vulkui_float_is_open(VulkUIApp *app, VulkUIID id)
         return open;
 }
 
-void vulkui_float_close(VulkUIApp *app, VulkUIID id)
+void vulkui_window_close(VulkUIApp *app, VulkUIID id)
 {
         VulkUIAndroid *a;
 
@@ -636,7 +636,7 @@ void vulkui_float_close(VulkUIApp *app, VulkUIID id)
         vulkui_windows_unlock();
 }
 
-void vulkui_float_handle(VulkUIApp *app, VulkUIRect r)
+void vulkui_window_handle(VulkUIApp *app, VulkUIRect r)
 {
         VulkUIAndroid *a = (VulkUIAndroid *)app;
 
@@ -645,7 +645,7 @@ void vulkui_float_handle(VulkUIApp *app, VulkUIRect r)
         pthread_mutex_unlock(&a->lock);
 }
 
-void vulkui_float_move(VulkUIApp *app, float x, float y)
+void vulkui_window_move(VulkUIApp *app, float x, float y)
 {
         VulkUIAndroid *a = (VulkUIAndroid *)app;
 
@@ -659,7 +659,7 @@ void vulkui_float_move(VulkUIApp *app, float x, float y)
         pthread_mutex_unlock(&a->lock);
 }
 
-void vulkui_float_resize(VulkUIApp *app, float width, float height)
+void vulkui_window_resize(VulkUIApp *app, float width, float height)
 {
         VulkUIAndroid *a = (VulkUIAndroid *)app;
 

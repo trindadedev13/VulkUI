@@ -16,7 +16,7 @@ void vulkui_gpu_destroy_images(VulkUIGPU *vk)
 }
 
 static VkCompositeAlphaFlagBitsKHR
-pick_alpha(const VulkUIGPU *vk, VkCompositeAlphaFlagsKHR supported)
+pick_alpha(VulkUIGPU *vk, VkCompositeAlphaFlagsKHR supported)
 {
         VkCompositeAlphaFlagBitsKHR wanted =
                 vk->transparent ? VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR :
@@ -27,6 +27,7 @@ pick_alpha(const VulkUIGPU *vk, VkCompositeAlphaFlagsKHR supported)
         /* in Android the window decides */
         if (supported & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR)
                 return VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+        vk->transparent = false; /* it would be black */
         return VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
 }
 

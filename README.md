@@ -11,7 +11,7 @@ Android, Linux, Windows and macOS.
 - Lists that scroll, cards that grow with what is in them, sheets and dialogs.
 - The keyboard of the system, with its accents, suggestions and corrections.
 - Text with any TrueType font, variable ones too, and 200 icons.
-- Windows that float over the other apps, in Android, next to the one on the screen.
+- As many windows as you want; in Android, they float over the other apps.
 - No global variables in the interface, no Java, and it only draws when something changes.
 
 ## A whole program
@@ -117,10 +117,11 @@ Windows is a Release build.
 If CMake does not find GLFW or the Vulkan headers, it downloads them. `libvulkan` is
 loaded when the program runs.
 
-## Windows that float
+## More windows
 
-In Android, a program can have windows over the other apps, as the ones of a floating
-`Service`, and still have its own on the whole screen:
+A program can open as many as it wants. On Linux, Windows and macOS they are windows as
+any other; in Android they float over the other apps, as the ones of a floating
+`Service`, next to the one on the whole screen:
 
 ```c
 static int bubble(VulkUIApp *app, void *data)
@@ -131,23 +132,27 @@ static int bubble(VulkUIApp *app, void *data)
                 const VulkUIFrame *f = vulkui_current_frame(ui);
                 VulkUIRect all = { 0, 0, f->width, f->height };
 
-                vulkui_float_handle(app, all); /* dragging it moves the window */
+                vulkui_window_handle(app, all); /* dragging it moves the window */
                 if (m3_fab(ui, 1, all, VULKUI_ICON_ADD, &(M3Fab){ .margin = 8 }))
-                        vulkui_show_screen(app);
+                        vulkui_show_main(app);
         }
         return 0;
 }
 
 /* in vulkui_main() */
-vulkui_float_open(app, ID_BUBBLE, &(VulkUIFloat){ .run = bubble, .width = 72,
-                                                  .height = 72, .transparent = true });
+vulkui_window_open(app, ID_BUBBLE, &(VulkUIWindow){ .run = bubble,
+                   .width = 72, .height = 72,
+                   .transparent = true, .frameless = true, .on_top = true });
 ```
 
 <img src="docs/floating.png" width="300" alt="The bubble of one program over the gallery, which is another one">
 
-Each one has its own loop, in its own thread, and stays when the activity is closed.
-It needs no Java, no service and no other activity, only a permission in the manifest,
-which the user also has to allow (`vulkui_float_ask()`):
+Each one has its own loop, in its own thread, and stays when the main one is closed.
+Without `.frameless` it has the title and the borders of the system. X11 does not make
+them transparent, and Wayland does not let a program move its own windows.
+
+In Android it needs no Java, no service and no other activity, only a permission in the
+manifest, which the user also has to allow (`vulkui_window_ask()`):
 
 ```xml
 <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -287,8 +292,8 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 - One finger. No selection of text yet.
 - No screen reader support.
 - On computers the theme starts light: GLFW does not tell which one the system uses.
-- Windows that float are only for Android. They end with the process: Android keeps it
-  while one is visible, but "force stop" and some manufacturers do not.
+- In Android the windows that float end with the process: it is kept while one is visible,
+  but not by "force stop" nor by some manufacturers.
 - No iOS.
 - Version 0.3: the API may still change.
 
@@ -340,7 +345,7 @@ the screen with `vulkui_find_text()`.
 | `src/spring.c` | animations |
 | `src/gpu_*.c` | the Vulkan renderer |
 | `src/app/app.c` | the loop, the same for all systems |
-| `src/app/android/`, `src/app/desktop/` | what is different in each one |
+| `src/app/android/`, `src/app/desktop/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own |
 | `shaders/` | run `build.sh` after changing one (uses `glslangValidator`) |
 | `icons/` | `build.py` makes the font of icons from the names in `names.txt` |
 
