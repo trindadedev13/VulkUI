@@ -1,11 +1,12 @@
 # VulkUI
 
 A small immediate-mode UI library in C, drawn with Vulkan, or with WebGPU in a
-browser. The same program runs on Android, Linux, Windows, macOS and the web:
-[try it](https://trindadedev13.github.io/VulkUI/gallery/).
+browser. The same program runs on Android, Linux, Windows, macOS and the web.
+
+**[Try the gallery in your browser](https://trindadedev13.github.io/VulkUI/gallery/)**
 
 **[Documentation](https://trindadedev13.github.io/VulkUI/)**: a guide, every component
-with its picture and code, the reference and the icons.
+running next to its code, the reference and the icons.
 
 ![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/gallery.png)
 
@@ -16,6 +17,7 @@ with its picture and code, the reference and the icons.
 - The keyboard of the system, with its accents, suggestions and corrections.
 - Text with any TrueType font, variable ones too, and 200 icons.
 - As many windows as you want; in Android, they float over the other apps.
+- The same program in a browser, as a page or in a canvas of yours.
 - No global variables in the interface, no Java, and it only draws when something changes.
 
 ## A whole program
@@ -57,7 +59,8 @@ The program owns the loop, so what it has to remember can be in local variables.
 touch, a key, an animation. Inside the loop, the whole interface is described again. A
 widget function draws the widget, looks at the touch and returns what happened.
 
-[`examples/gallery`](examples/gallery) uses everything.
+[`examples/gallery`](examples/gallery) uses everything, and also
+[runs in a browser](https://trindadedev13.github.io/VulkUI/gallery/).
 
 ## Components
 
@@ -114,8 +117,8 @@ the value, and `nullptr` is `NULL`. They need GCC 13, Clang 18 or newer. In a co
 without `auto`, write the type that the function returns, and everything else is the same.
 
 It can also be used already built. The VulkUI workflow on GitHub makes packages for
-Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon) and
-Android (all four ABIs), and
+Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon),
+Android (all four ABIs) and the web, and
 `cmake --install build --prefix DIR` makes one for your system. Then:
 
 ```cmake
@@ -124,7 +127,7 @@ target_link_libraries(my_app PRIVATE vulkui::app)
 ```
 
 For Android, use `-Dvulkui_DIR=/path/to/package/lib/${ANDROID_ABI}/cmake/vulkui`
-instead. The packages for Windows and macOS bring GLFW with them, and the one for
+instead, and for the web `-Dvulkui_DIR=/path/to/package/lib/cmake/vulkui`. The packages for Windows and macOS bring GLFW with them, and the one for
 Windows is a Release build.
 
 | System | What it needs |
@@ -142,7 +145,8 @@ loaded when the program runs.
 
 A program can open as many as it wants. On Linux, Windows and macOS they are windows as
 any other; in Android they float over the other apps, as the ones of a floating
-`Service`, next to the one on the whole screen:
+`Service`, next to the one on the whole screen, and in a browser
+[over the page](https://trindadedev13.github.io/VulkUI/floating/):
 
 ```c
 // The loop of the other window. data is the .data of VulkUIWindow.
@@ -172,7 +176,8 @@ vulkui_window_open(app, ID_BUBBLE, &(VulkUIWindow){ .run = bubble,
 
 <img src="docs/floating.png" width="300" alt="The bubble of one program over the gallery, which is another one">
 
-Each one has its own loop, in its own thread, and stays when the main one is closed.
+Each one has its own loop, in its own thread (not in a browser, that has a single one),
+and stays when the main one is closed.
 Without `.frameless` it has the title and the borders of the system. X11 does not make
 them transparent, and Wayland does not let a program move its own windows.
 
@@ -304,7 +309,8 @@ font has to be Roboto.
 auto size = vulkui_spring(ui, ID_HEART, 0, liked ? 32 : 24, VULKUI_SPRING_FAST);
 ```
 
-They are off if the user removed the animations in the settings of Android.
+They are off if the user removed the animations in the settings of Android, or asked a
+browser for less motion.
 
 ### New widgets
 
@@ -329,8 +335,14 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 
 ## In a browser
 
-With [Emscripten](https://emscripten.org) 7 the program becomes a page. Nothing in it
-changes, not even the loop:
+The same program, with the same loop, becomes a page. It is drawn with WebGPU, in a
+canvas. [The gallery](https://trindadedev13.github.io/VulkUI/gallery/) and
+[more windows](https://trindadedev13.github.io/VulkUI/floating/) run in the site, and so
+does each example of [the components](https://trindadedev13.github.io/VulkUI/components.html).
+
+### Building it
+
+With [Emscripten](https://emscripten.org) 7, that has to be active in the terminal:
 
 ```bash
 emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DVULKUI_EXAMPLES=ON
@@ -338,31 +350,65 @@ cmake --build build-web
 python3 -m http.server -d build-web/examples/gallery
 ```
 
-And <http://localhost:8000/gallery.html> has it. A browser only gives WebGPU to
-`https://` and to `localhost`. For your own program, in CMake:
+And <http://localhost:8000/gallery.html> has the gallery. For your own program, what is
+different is the name of what it makes:
 
 ```cmake
+add_executable(my_app main.c)
+target_link_libraries(my_app PRIVATE vulkui::app)
 if(EMSCRIPTEN)
-  set_target_properties(program PROPERTIES SUFFIX .html)
+  set_target_properties(my_app PROPERTIES SUFFIX .html) # a page, not only a .js
 endif()
 ```
 
-That page is only a canvas. To put it in one of yours, make the `.js` instead of the
-`.html`, and give it a canvas and what to do if there is no WebGPU:
+### Publishing it
+
+It is three files, `.html`, `.js` and `.wasm`, for any place that serves files, such as
+GitHub Pages: [`docs.yml`](.github/workflows/docs.yml) does it with the gallery. A
+browser only gives WebGPU to pages in `https://` or in `localhost`, so opening the
+`.html` from the disk does not work.
+
+### In a page of yours
+
+The page that it makes is only a canvas. To have the program in yours, leave out the
+`SUFFIX`, and add the canvas and the `.js`. The size is the one that the CSS gives to it:
 
 ```html
 <canvas id="canvas" style="width: 400px; height: 600px"></canvas>
 <script>
-  var Module = { onVulkUIFail: (why) => alert(why) };
+  var Module = {
+    // The browser has no WebGPU, or it could not be used.
+    onVulkUIFail: (why) => alert(why),
+    // Without this, the title of the page becomes the one of the program.
+    vulkuiKeepTitle: true,
+  };
 </script>
-<script src="program.js"></script>
+<script src="my_app.js"></script>
 ```
 
-- The other windows float over the page, or go in `<canvas data-vulkui-window="ID">`.
-- `data-vulkui-scroll="page"` in a canvas leaves the wheel, and the fingers that go up or
-  down, to the page.
-- A page can not read the fonts of the system: Roboto goes inside of the `.wasm`, and is
-  1 MB of it. `-DVULKUI_WEB_FONTS=/folder` uses the ones of a folder.
+`Module.canvas` can have another canvas. Without any, it makes one over the whole page.
+With `data-vulkui-scroll="page"` in the canvas, the wheel, and the fingers that go up or
+down, are for the page and not for the program.
+
+### More windows in the page
+
+`vulkui_window_open()` makes one that floats over the page, with a title and a button to
+close it, or without them if it is `.frameless`. If there is a
+`<canvas data-vulkui-window="ID">`, with the id of the window, it is drawn there instead.
+
+### What is different
+
+- There is a single thread for all the windows. They take turns in
+  `vulkui_next_frame()`, and a program that takes long in its loop stops the page.
+- A page can not read the fonts of the system. Roboto goes in the `.wasm`, and is 1 MB of
+  its 1.4 MB. `-DVULKUI_WEB_FONTS=/folder` takes `Roboto-Regular.ttf`, and the Medium and
+  Bold ones if they are there, from a folder instead of downloading them.
+- The files that it writes are in memory, and are lost with the page. To keep something,
+  use `localStorage` or IndexedDB, when `vulkui_is_leaving()` says so.
+- The theme follows the one of the browser, light or dark, and the animations are off if
+  the user asked for less motion.
+- The keyboard of a phone writes in a field that is not seen, so what is drawn is not
+  read by a screen reader.
 
 ## Limits
 
@@ -373,14 +419,14 @@ That page is only a canvas. To put it in one of yours, make the `.js` instead of
 - On computers the theme starts light: GLFW does not tell which one the system uses.
 - In Android the windows that float end with the process: it is kept while one is visible,
   but not by "force stop" nor by some manufacturers.
-- In a browser, without WebGPU it only says so: there is no version for WebGL. All the
-  windows share a thread, so a slow one stops the others.
+- In a browser it needs WebGPU: without it, it only says so. There is no version for
+  WebGL. It is only tested in Chrome.
 - No iOS.
 - Version 0.3: the API may still change.
 
-## Building the example
+## Building the examples
 
-On a computer:
+For a browser, see [In a browser](#in-a-browser). On a computer:
 
 ```bash
 cmake -B build -DVULKUI_EXAMPLES=ON
@@ -409,7 +455,14 @@ cmake --build build && ctest --test-dir build --output-on-failure
 On macOS, with the layers of Homebrew, put `DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib`
 before `ctest`: without it Vulkan does not find them.
 
-To test your own program in the same way, link `vulkui_headless` and look for what is on
+The version for the web is tested in Chrome or Chromium, with Node and Playwright:
+
+```bash
+npm install playwright-core
+CHROME=/path/to/chrome node tests/web.js build-web/examples
+```
+
+To test your own program without a screen, link `vulkui_headless` and look for what is on
 the screen with `vulkui_find_text()`.
 
 ## Code

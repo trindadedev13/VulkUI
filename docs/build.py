@@ -30,7 +30,7 @@ HEADERS = [
 ]
 # parts of the README that are not for who only uses the library, or that have a
 # page of their own
-NOT_IN_GUIDE = {"Components", "Code"}
+NOT_IN_GUIDE = {"Components", "Code", "In a browser"}
 
 esc = html.escape
 names = {}  # each name of the library, and where it is explained
@@ -286,6 +286,7 @@ def write_png(ppm, path):
 PAGES = [
     ("guide.html", "Guide"),
     ("components.html", "Components"),
+    ("web.html", "Web"),
     ("vulkui.html", "Reference"),
     ("icons.html", "Icons"),
 ]
@@ -364,9 +365,14 @@ def write_reference(parsed):
         page(f"{name}.html", title, "".join(body), f"The reference of vulkui/{name}.h: {what}.", "".join(side))
 
 
+def readme():
+    """where a link to a part of it is one to a page of its own, it goes there"""
+    return read("README.md").replace("](#in-a-browser)", "](web.html)")
+
+
 def write_guide():
     body, side = ["<h1>Guide</h1>"], []
-    for part in re.split(r"^## ", read("README.md"), flags=re.M)[1:]:
+    for part in re.split(r"^## ", readme(), flags=re.M)[1:]:
         title, text = part.split("\n", 1)
         if title in NOT_IN_GUIDE:
             continue
@@ -378,6 +384,38 @@ def write_guide():
             found.append((sub, "guide", f"guide.html#{slug(sub)}"))
         body.append(f'<section><h2 id="{at}">{esc(title)}</h2>{markdown(text)}</section>')
     page("guide.html", "Guide", "".join(body), "How to add VulkUI to a project and use it.", "".join(side))
+
+
+def demo(folder, title, what, picture, w, h):
+    """it only starts when asked: it is large, and takes the wheel for itself"""
+    return (
+        f'<figure class="demo"><div class="stage" data-src="{folder}/index.html" data-title="{title}" style="max-width:{w}px;aspect-ratio:{w}/{h}">'
+        f'<img src="img/{picture}" width="{w}" height="{h}" alt=""><button class="run">Run it here</button></div>'
+        f'<figcaption><b>{title}</b><br>{what} <a href="{folder}/index.html">Open it alone</a></figcaption></figure>'
+    )
+
+
+def write_web():
+    text = re.search(r"^## In a browser\n(.*?)^## ", readme(), re.M | re.S).group(1)
+    first, *rest = re.split(r"^### ", text, flags=re.M)
+    demos = ""
+    if WEB:
+        shutil.copy(os.path.join(HERE, "floating_web.png"), f"{OUT}/img")
+        demos = (
+            '<div class="demos">'
+            + demo("gallery", "The gallery", "All the components.", "phone0.png", 392, 800)
+            + demo("floating", "More windows", "A bubble and a window over the page.", "floating_web.png", 392, 800)
+            + "</div>"
+        )
+    body, side = [f"<h1>In a browser</h1><div class=intro>{markdown(first)}</div>{demos}"], []
+    found.append(("In a browser", "guide", "web.html"))
+    for part in rest:
+        title, text = part.split("\n", 1)
+        at = slug(title)
+        side.append(f'<a href="#{at}">{esc(title)}</a>')
+        found.append((title, "guide", f"web.html#{at}"))
+        body.append(f'<section><h2 id="{at}">{esc(title)}</h2>{markdown(text)}</section>')
+    page("web.html", "In a browser", "".join(body), "How to run a program made with VulkUI in a web page.", "".join(side))
 
 
 EXAMPLE = re.compile(
@@ -510,17 +548,17 @@ def write_index():
     for i, alt in enumerate(alts):
         w, h = write_png(f"{PICTURES}/phone{i}.ppm", f"{OUT}/img/phone{i}.png")
         phones += f'<img src="img/phone{i}.png" width="{w // 2}" height="{h // 2}" alt="{alt}">'
-    readme = read("README.md")
-    program = re.search(r"## A whole program\n\n```c\n(.*?)\n```\n\n(.*?)\n\n\[", readme, re.S)
-    features = re.search(r"^((?:- .*\n(?:  .*\n)*)+)", readme, re.M).group(1)
-    demo = '<a class="button quiet" href="gallery/index.html">Try it here</a>' if WEB else ""
-    systems = re.search(r"(\| System .*?)\n\n", readme, re.S).group(1).replace("](#", "](guide.html#")
+    text = readme()
+    program = re.search(r"## A whole program\n\n```c\n(.*?)\n```\n\n(.*?)\n\n\[", text, re.S)
+    features = re.search(r"^((?:- .*\n(?:  .*\n)*)+)", text, re.M).group(1)
+    try_it = '<a class="button quiet" href="web.html">Run it here</a>' if WEB else ""
+    systems = re.search(r"(\| System .*?)\n\n", text, re.S).group(1).replace("](#", "](guide.html#")
     page(
         "index.html",
         "VulkUI",
         f"""<div class="hero"><div><h1>Material 3 interfaces in&nbsp;C, drawn with Vulkan or WebGPU</h1>
 <p>A small immediate-mode library. The same program runs on Android, Linux, Windows, macOS and in a browser.</p>
-<p class="actions"><a class="button" href="guide.html">Read the guide</a><a class="button quiet" href="components.html">See the components</a>{demo}</p></div>
+<p class="actions"><a class="button" href="guide.html">Read the guide</a><a class="button quiet" href="components.html">See the components</a>{try_it}</p></div>
 <div class="phones">{phones}</div></div>
 <section class="band split"><div><h2>A whole program</h2>{markdown(program.group(2))}</div>{code_block(program.group(1))}</section>
 <section class="band tint"><h2>What it has</h2><div class="features">{markdown(features)}</div></section>
@@ -538,13 +576,14 @@ def main():
     write_components()
     write_icons()
     write_index()
+    write_web()
     for file in "style.css", "site.js", "live.js", "icons.js", "icon.svg":
         shutil.copy(os.path.join(HERE, "web", file), OUT)
     shutil.copy(f"{PICTURES}/theme.css", OUT)
     shutil.copy(os.path.join(HERE, "floating.png"), f"{OUT}/img")
     if WEB:
-        shutil.copytree(os.path.join(WEB, "live"), f"{OUT}/live", dirs_exist_ok=True)
-        shutil.copytree(os.path.join(WEB, "gallery"), f"{OUT}/gallery", dirs_exist_ok=True)
+        for folder in "live", "gallery", "floating":
+            shutil.copytree(os.path.join(WEB, folder), f"{OUT}/{folder}", dirs_exist_ok=True)
     with open(f"{OUT}/search.js", "w", encoding="utf-8") as f:
         f.write("const FOUND = " + json.dumps(found, separators=(",", ":")) + ";\n")
     check()
