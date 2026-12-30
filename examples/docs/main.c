@@ -16,9 +16,17 @@ static const char *const tab_names[TAB_COUNT] = { "Guide", "Components", "Web",
 /* the place with that address, or that at least ends like it, or the first */
 static int find_place(const char *address)
 {
-        const char *end = strrchr(address, '/');
+        static const char old[] = "reference/material"; /* it was md3.h */
+        const char *end;
+        char now[64];
         int i;
 
+        if (strncmp(address, old, sizeof old - 1) == 0) {
+                snprintf(now, sizeof now, "reference/md3%s",
+                         address + sizeof old - 1);
+                address = now;
+        }
+        end = strrchr(address, '/');
         for (i = 0; i < docs_place_count; ++i)
                 if (strcmp(docs_places[i].address, address) == 0)
                         return i;

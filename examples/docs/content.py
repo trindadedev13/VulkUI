@@ -178,7 +178,7 @@ def add_reference(parsed):
 
 
 def add_icons():
-    icons = [x for x in re.findall(r"#define VULKUI_ICON_(\w+) 0x", source.read("include", "vulkui", "icons.h")) if x != "FILLED"]
+    icons = [x for x in re.findall(r"#define VULKUI_ICON_(\w+) 0x", source.read("core", "include", "vulkui", "icons.h")) if x != "FILLED"]
     about = source.markdown_words(
         f"The {len(icons)} that come with the library, from Material Symbols. Click one to copy its name, for"
         " `vulkui_icon()` or any `.icon`; add `VULKUI_ICON_FILLED` to have it filled."

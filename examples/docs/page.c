@@ -56,8 +56,9 @@ float draw_row(App *a, const Block *rows, int n, int i, VulkUIRect r, bool draw,
 
 static float tabs(App *a, VulkUIRect r, bool draw)
 {
-        static const char *const names[] = { "Core",   "Material", "App",
-                                             "Vulkan", "WebGPU",   "Surface" };
+        static const char *const names[] = {
+                "Core", "Material 3", "App", "Vulkan", "WebGPU", "Surface"
+        };
         const int first = docs_places[a->place].page;
         VulkUIRow row = { r.x - vulkui_dp(a->ui, 14), r.y, vulkui_dp(a->ui, 40),
                           vulkui_dp(a->ui, 4), r.w + vulkui_dp(a->ui, 14), 0 };

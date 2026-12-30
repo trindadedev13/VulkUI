@@ -5,7 +5,7 @@
 #include <stdio.h>
 
 #include <vulkui/app.h>
-#include <vulkui/material.h>
+#include <vulkui/md3.h>
 
 enum { ID_BUBBLE = 1, ID_PLAIN }; /* of the windows */
 enum { ID_ADD = 1, ID_FLOAT, ID_WINDOW, ID_OPEN, ID_CLOSE, ID_SHRINK, ID_NOTE };

@@ -12,7 +12,7 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPO = "https://github.com/trindadedev13/VulkUI"
-HEADERS = ["vulkui", "material", "app", "vulkan", "webgpu", "surface"]
+HEADERS = ["vulkui", "md3", "app", "vulkan", "webgpu", "surface"]
 # parts of the README that are not for who only uses the library
 NOT_IN_GUIDE = {"Components", "Code", "In a browser"}
 
@@ -114,7 +114,7 @@ def comment_html(text):
 
 def parse_header(name):
     """[(title, comment, [(comment, code, names)])], and the first comment"""
-    text = read("include", "vulkui", name + ".h")
+    text = read("md3" if name == "md3" else "core", "include", "vulkui", name + ".h")
     about = [comment_text(m) for m in re.findall(r"/\*.*?\*/", text, re.S)[:2]]
     if "SPDX" in about[0]:
         about[0] = about[0].split("\n", 1)[1].strip("\n") if "\n" in about[0] else ""
@@ -179,7 +179,7 @@ def markdown_words(text):
         return f"\0{len(codes) - 1}\0"
 
     def go(m):
-        header = re.fullmatch(r"include/vulkui/(\w+)\.h", m.group(2))
+        header = re.fullmatch(r"\w+/include/vulkui/(\w+)\.h", m.group(2))
         url = m.group(2)
         if header:
             url = f"{header.group(1)}.html"
@@ -249,7 +249,7 @@ def make_reference():
             for _, _, defined in blocks:
                 for n in defined:
                     names.setdefault(n, f"{name}.html#{n}")
-    for n in re.findall(r"#define (VULKUI_ICON_\w+)", read("include", "vulkui", "icons.h")):
+    for n in re.findall(r"#define (VULKUI_ICON_\w+)", read("core", "include", "vulkui", "icons.h")):
         names[n] = f"icons.html#icon-{n[12:].lower()}"
     return parsed
 

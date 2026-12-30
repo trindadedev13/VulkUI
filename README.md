@@ -14,6 +14,7 @@ VulkUI: [`examples/docs`](examples/docs).
 - All the components of Material 3 Expressive, with the sizes, colors, shapes and
   animations that they have in Jetpack Compose.
 - A theme from any color, the way Material You makes it, or your own.
+- Material 3 is a module: without it, there is a core to draw your own widgets.
 - Lists that scroll, cards that grow with what is in them, sheets and dialogs.
 - The keyboard of the system, with its accents, suggestions and corrections.
 - Text with any TrueType font, variable ones too, and 200 icons.
@@ -27,6 +28,7 @@ VulkUI: [`examples/docs`](examples/docs).
 #include <stdio.h>
 
 #include <vulkui/app.h>
+#include <vulkui/md3.h>
 
 // Each widget that can be touched has a number.
 enum { ID_BUTTON = 1 };
@@ -67,7 +69,7 @@ and as a program for Android or a computer it works without internet.
 
 ## Components
 
-They are in [`vulkui/material.h`](include/vulkui/material.h). The last parameter is a
+They are in [`vulkui/md3.h`](md3/include/vulkui/md3.h). The last parameter is a
 struct with what is optional, and may be null:
 
 ```c
@@ -92,8 +94,8 @@ m3_checkbox(ui, ID_WIFI, r, &only_wifi, NULL);
 | Progress | lines and circles, wavy or not, the loading shape, pull to refresh |
 | Others | badges, dividers, swipe to dismiss, the 35 shapes and how one becomes another |
 
-The simple ones in `vulkui/vulkui.h` (`vulkui_button()`, `vulkui_switch()`...) are the
-same components with fewer choices.
+The simple ones at the end of it (`vulkui_button()`, `vulkui_switch()`...) are the same
+components with fewer choices.
 
 ## Adding it to a project
 
@@ -107,8 +109,14 @@ if(ANDROID)
 else()
   add_executable(my_app WIN32 main.c)
 endif()
-target_link_libraries(my_app PRIVATE vulkui::app)
+target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 ```
+
+| Library | What it has |
+| --- | --- |
+| `vulkui::vulkui` | the core, which the other two bring with them |
+| `vulkui::app` | the window and the loop |
+| `vulkui::md3` | Material 3; leave it out to [use only the core](#without-material) |
 
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
 
@@ -119,7 +127,7 @@ Android (all four ABIs) and the web, and
 
 ```cmake
 find_package(vulkui REQUIRED) # with -DCMAKE_PREFIX_PATH=/path/to/package
-target_link_libraries(my_app PRIVATE vulkui::app)
+target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 ```
 
 For Android, use `-Dvulkui_DIR=/path/to/package/lib/${ANDROID_ABI}/cmake/vulkui`
@@ -136,6 +144,32 @@ Windows is a Release build.
 
 If CMake does not find GLFW or the Vulkan headers, it downloads them. `libvulkan` is
 loaded when the program runs.
+
+## Without Material
+
+`vulkui/vulkui.h` has no widgets and no theme: only touch, layout, text, drawing and
+animations. With `vulkui::app` alone, how everything looks is up to the program:
+
+```c
+#include <vulkui/app.h>
+
+// A button that is only of this program.
+static bool button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label)
+{
+        // Goes from 0 to 1 while a finger is on it.
+        float held = vulkui_spring(ui, id, 0, vulkui_is_held(ui, id) ? 1 : 0,
+                                   VULKUI_SPRING_FAST);
+        VulkUIColor color = vulkui_mix(vulkui_rgb(0x2060C0), vulkui_rgb(0x103060), held);
+
+        vulkui_draw_rect(ui, r, vulkui_dp(ui, 6), color);
+        vulkui_text_center(ui, VULKUI_FONT_BUTTON, r, vulkui_rgb(0xFFFFFF), label, false);
+        return vulkui_clicked(ui, id, r);
+}
+```
+
+`vulkui_editor()` is a text field without its box, and `vulkui_set_background()` changes
+what is behind everything, that is white. `-DVULKUI_MD3=OFF` does not even build
+Material 3. It can also be added later: the two work in the same window.
 
 ## More windows
 
@@ -193,15 +227,15 @@ The headers are the documentation:
 
 | Header | What it is for |
 | --- | --- |
-| [`vulkui/vulkui.h`](include/vulkui/vulkui.h) | layout, text, drawing, themes, animations and simple widgets |
-| [`vulkui/material.h`](include/vulkui/material.h) | the components of Material 3 |
-| [`vulkui/icons.h`](include/vulkui/icons.h) | the names of the icons |
-| [`vulkui/app.h`](include/vulkui/app.h) | the window and the loop, in every system |
-| [`vulkui/vulkan.h`](include/vulkui/vulkan.h) | for who already has a Vulkan surface and a loop; link only `vulkui::vulkui` |
-| [`vulkui/webgpu.h`](include/vulkui/webgpu.h) | the same with a WebGPU surface, when built with Emscripten |
+| [`vulkui/vulkui.h`](core/include/vulkui/vulkui.h) | the core: touch, layout, text, drawing and animations |
+| [`vulkui/md3.h`](md3/include/vulkui/md3.h) | Material 3: themes, shapes and components; link `vulkui::md3` |
+| [`vulkui/icons.h`](core/include/vulkui/icons.h) | the names of the icons |
+| [`vulkui/app.h`](core/include/vulkui/app.h) | the window and the loop, in every system |
+| [`vulkui/vulkan.h`](core/include/vulkui/vulkan.h) | for who already has a Vulkan surface and a loop; link only `vulkui::vulkui` |
+| [`vulkui/webgpu.h`](core/include/vulkui/webgpu.h) | the same with a WebGPU surface, when built with Emscripten |
 
 Types are called `VulkUISomething`, functions `vulkui_something()` and constants
-`VULKUI_SOMETHING`. The ones of `material.h` start with `M3` and `m3_`.
+`VULKUI_SOMETHING`. The components of `md3.h` start with `M3` and `m3_`.
 
 ### Ids
 
@@ -277,6 +311,8 @@ does, the system takes care of it.
 
 ### Theme
 
+It is part of `md3.h`, as the dialogs and the cards.
+
 ```c
 // Light or dark, the color as 0xRRGGBB, and the style.
 VulkUITheme theme = vulkui_theme_from_color(dark, 0x7C5CFF, VULKUI_TONAL_SPOT);
@@ -351,7 +387,7 @@ different is the name of what it makes:
 
 ```cmake
 add_executable(my_app main.c)
-target_link_libraries(my_app PRIVATE vulkui::app)
+target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 if(EMSCRIPTEN)
   set_target_properties(my_app PROPERTIES SUFFIX .html) # a page, not only a .js
 endif()
@@ -468,18 +504,21 @@ the screen with `vulkui_find_text()`.
 
 | Where | What it has |
 | --- | --- |
-| `src/context.c` | life cycle, frames and theme |
-| `src/draw.c`, `path.c`, `shapes.c`, `layer.c` | rectangles, lines, the shapes of Material and what goes over the rest |
-| `src/font.c`, `text.c`, `image.c` | glyphs, text and images |
-| `src/color.c`, `hct.c`, `theme.c` | colors and themes |
-| `src/input.c`, `layout.c`, `pager.c`, `modal.c`, `edit.c` | touch, scrolling, cards, sheets, dialogs and typing |
-| `src/m3/` | the components of Material 3 |
-| `src/widgets.c`, `color_picker.c` | the simple widgets |
-| `src/spring.c` | animations |
-| `src/gpu_*.c` | the Vulkan renderer |
-| `src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
-| `src/app/app.c` | the loop, the same for all systems |
-| `src/app/android/`, `src/app/desktop/`, `src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; in a browser each window is a fiber |
+| `core/` | what the others are made of: `include/`, `src/` and its `CMakeLists.txt`, as in `md3/` |
+| `core/src/context.c` | life cycle and frames |
+| `core/src/draw.c`, `path.c`, `layer.c` | rectangles, lines and what goes over the rest |
+| `core/src/font.c`, `text.c`, `image.c` | glyphs, text and images |
+| `core/src/color.c` | colors |
+| `core/src/input.c`, `layout.c`, `pager.c`, `edit.c` | touch, scrolling, pages and typing |
+| `core/src/spring.c` | animations |
+| `md3/` | all of Material 3: a file for each group of components, and the ones below. The core never includes anything of it |
+| `md3/src/module.c` | what joins it to the core, and what it remembers |
+| `md3/src/theme.c`, `hct.c`, `shapes.c`, `state.c` | the themes, their colors, the shapes, and how what is touched looks |
+| `md3/src/modal.c`, `widgets.c`, `color_picker.c` | sheets, dialogs and the simple widgets |
+| `core/src/gpu_*.c` | the Vulkan renderer |
+| `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
+| `core/src/app/app.c` | the loop, the same for all systems |
+| `core/src/app/android/`, `core/src/app/desktop/`, `core/src/app/web/` | what is different in each one; on computers, the main thread is for GLFW and each window has its own; in a browser each window is a fiber |
 | `examples/docs/` | the documentation: `content.py` takes what it shows out of this file, the headers and `examples.h` |
 | `docs/` | puts the examples together in the site |
 | `shaders/` | the same shader in GLSL and WGSL; run `build.sh` after changing one (uses `glslangValidator`) |
@@ -494,9 +533,9 @@ python3 -m http.server -d build-web/site
 ```
 
 The only class that is not from Android, 768 bytes that hear the touches of a window that
-floats, is written by `src/app/android/listener.py`, without Java.
+floats, is written by `core/src/app/android/listener.py`, without Java.
 
-To add a system, write the functions at the end of `src/app/app_internal.h`.
+To add a system, write the functions at the end of `core/src/app/app_internal.h`.
 
 ## License
 
@@ -505,6 +544,6 @@ distributed.
 
 - `third_party/stb_truetype.h` is by Sean Barrett (public domain or MIT).
 - Under the [Apache License 2.0](LICENSE-APACHE): the icons are some of Google's
-  Material Symbols; `src/hct.c` is a port of material-color-utilities and `src/shapes.c`
+  Material Symbols; `md3/src/hct.c` is a port of material-color-utilities and `md3/src/shapes.c`
   of graphics-shapes and the shapes of Compose Material 3; the components follow the
   measures and animations of Compose Material 3.

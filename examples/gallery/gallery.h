@@ -2,7 +2,7 @@
 #ifndef GALLERY_H
 #define GALLERY_H
 
-#include <vulkui/material.h>
+#include <vulkui/md3.h>
 
 typedef enum GalleryPage {
         PAGE_BASICS,

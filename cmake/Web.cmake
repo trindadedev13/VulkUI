@@ -12,7 +12,7 @@ function(vulkui_web_library target)
 endfunction()
 
 function(vulkui_web_app target)
-  set(web ${PROJECT_SOURCE_DIR}/src/app/web)
+  set(web ${PROJECT_SOURCE_DIR}/core/src/app/web)
   set(fonts ${VULKUI_WEB_FONTS})
   if(NOT fonts) # a page can not use the ones of the system
     FetchContent_Declare(roboto
