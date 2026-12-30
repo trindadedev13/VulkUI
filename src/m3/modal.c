@@ -2,7 +2,7 @@
 /* Sheets and dialogs. */
 #include <math.h>
 
-#include "internal.h"
+#include "m3.h"
 
 #define MODAL_RADIUS 28
 #define SCRIM 0.32f
@@ -117,15 +117,15 @@ bool vulkui_panel_begin(VulkUI *ui, VulkUIID id, VulkUIModal kind, float margin,
         if (sheet)
                 l->moved = drag_sheet(ui, id, panel, &thrown);
         vulkui_draw_corners(ui, panel, radii,
-                            sheet ? ui->theme.surface_container_low :
-                                    ui->theme.surface_container_high);
+                            sheet ? vulkui_theme(ui)->surface_container_low :
+                                    vulkui_theme(ui)->surface_container_high);
         if (sheet) {
                 VulkUIRect handle = { panel.x + panel.w / 2 - vulkui_dp(ui, 16),
                                       panel.y + vulkui_dp(ui, 22),
                                       vulkui_dp(ui, 32), vulkui_dp(ui, 4) };
 
                 vulkui_draw_rect(ui, handle, handle.h / 2,
-                                 ui->theme.on_surface_variant);
+                                 vulkui_theme(ui)->on_surface_variant);
         }
         touched = panel;
         touched.y += l->moved;

@@ -16,8 +16,8 @@ typedef struct Look {
 
 static Look look_of(const VulkUI *ui, const M3Progress *o)
 {
-        Look l = { o->color ? o->color : ui->theme.primary,
-                   o->track ? o->track : ui->theme.secondary_container,
+        Look l = { o->color ? o->color : vulkui_theme(ui)->primary,
+                   o->track ? o->track : vulkui_theme(ui)->secondary_container,
                    vulkui_dp_exact(ui, o->thickness > 0 ? o->thickness : 4) };
 
         return l;

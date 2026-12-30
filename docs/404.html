@@ -12,5 +12,6 @@ const to = {
   web: "web/" + id,
   icons: "icons",
 }[file] || (/^(vulkui|material|app|vulkan|webgpu|surface)$/.test(file) ? `reference/${file}/${id}` : "");
-location.replace("/VulkUI/" + (to && "#" + to.replace(/\/$/, "")));
+const now = to.replace(/^reference\/material/, "reference/md3");
+location.replace("/VulkUI/" + (now && "#" + now.replace(/\/$/, "")));
 </script>

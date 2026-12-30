@@ -399,12 +399,12 @@ void vulkui_draw_corner_shadow(VulkUI *ui, VulkUIRect r, const float radii[4],
         float ambient[4] = { outside, fmaxf(falloff - outside, 0.01f), 0, 0 };
         float spot[4] = { blur, blur, 0, 0 }, round[4];
         VulkUIRect s = { 0, 0, r.w * scale, r.h * scale };
-        VulkUIColor color = ui->theme.shadow;
+        VulkUIColor color = ui->shadow;
         int i;
 
         if (z < 0.05f)
                 return;
-        /* transparent colors, so that the theme can change it */
+        /* transparent colors, so that a theme can change it */
         shape(ui, r, radii, vulkui_with_alpha(color, AMBIENT), MODE_SHADOW,
               ambient, outside);
         s.x = cx + ratio * (cx - ui->frame.width / 2) - s.w / 2;

@@ -175,9 +175,10 @@ static void draw_handle(const Track *t, float at, const M3Slider *o, bool held)
                 r.h = length;
         }
         vulkui_draw_rect(ui, r, thin / 2,
-                         o->disabled ? vulkui_faded(ui->theme.on_surface,
-                                                    M3_DISABLED) :
-                                       ui->theme.primary);
+                         o->disabled ?
+                                 vulkui_faded(vulkui_theme(ui)->on_surface,
+                                              M3_DISABLED) :
+                                 vulkui_theme(ui)->primary);
         if (held && o->label && !t->vertical)
                 m3_bubble(ui, vulkui_sub_id(ui->held, 9), r.x + r.w / 2,
                           r.y - vulkui_dp(ui, 4), VULKUI_LABEL_LARGE, 0, 44,
@@ -188,7 +189,7 @@ static void draw_handle(const Track *t, float at, const M3Slider *o, bool held)
 static Track track_of(VulkUI *ui, VulkUIRect r, const M3Slider *o, bool first,
                       bool last)
 {
-        const VulkUITheme *c = &ui->theme;
+        const VulkUITheme *c = vulkui_theme(ui);
         float before = handle_width(ui, first), after = handle_width(ui, last);
         float less = floorf((before + after) / 2);
         float thickness = vulkui_dp(ui, thickness_of(o));

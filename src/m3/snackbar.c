@@ -8,7 +8,7 @@ M3Answer m3_snackbar(VulkUI *ui, VulkUIID id, VulkUIRect area, const char *text,
                      const M3Snackbar *o)
 {
         static const M3Snackbar plain;
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUILayer what = { .id = id,
                              .entrance = ENTER_GROWING,
                              .level = LEVEL_SNACKBAR };

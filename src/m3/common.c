@@ -111,7 +111,7 @@ float m3_phase(VulkUI *ui, VulkUIID id, int k, float seconds)
 void m3_bubble(VulkUI *ui, VulkUIID id, float x, float y, VulkUIFont font,
                float radius, float height, const char *text)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float edge = vulkui_dp(ui, 8);
         VulkUILayer what = { .id = id,
                              .entrance = ENTER_GROWING,

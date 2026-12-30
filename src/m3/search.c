@@ -8,7 +8,7 @@
 static bool draw_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
                        size_t size, const M3Search *o, bool open)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIIcon icon = o->icon ? o->icon : VULKUI_ICON_SEARCH;
         float side = vulkui_dp(ui, 48), space = vulkui_dp(ui, 4);
         VulkUIID button = vulkui_sub_id(id, 1), end = vulkui_sub_id(id, 2);
@@ -74,7 +74,7 @@ bool m3_search_begin(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
                      VulkUIRect *results)
 {
         static const M3Search plain;
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         const VulkUIFrame *f = &ui->frame;
         VulkUIID layer = vulkui_sub_id(id, 4);
         VulkUIMemory *m;

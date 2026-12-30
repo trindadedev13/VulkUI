@@ -205,7 +205,7 @@ static bool submit(VulkUIGPU *vk, VulkUI *ui, uint32_t image)
         VkCommandBuffer cmd = vk->cmds[vk->frame];
         VkPipelineStageFlags wait_stage =
                 VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        VulkUIColor bg = ui->theme.background;
+        VulkUIColor bg = ui->background;
         VkClearValue clear = {
                 .color = { .float32 = { (float)(bg & 255) / 255.f,
                                         (float)(bg >> 8 & 255) / 255.f,

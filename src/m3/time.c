@@ -30,14 +30,14 @@ static void draw_colon(VulkUI *ui, VulkUIRect r)
 {
         r.y -= vulkui_dp(ui, 4);
         vulkui_label(ui, VULKUI_DISPLAY_LARGE, r, VULKUI_CENTER,
-                     ui->theme.on_surface, ":", false);
+                     vulkui_theme(ui)->on_surface, ":", false);
 }
 
 /* AM and PM, one over the other; true when it changed */
 static bool draw_period(VulkUI *ui, VulkUIID id, VulkUIRect r, M3Time *time,
                         const M3TimePicker *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float gap = vulkui_dp(ui, 4);
         bool changed = false;
         int i;
@@ -75,7 +75,7 @@ static bool draw_period(VulkUI *ui, VulkUIID id, VulkUIRect r, M3Time *time,
 static bool draw_display(VulkUI *ui, VulkUIID id, VulkUIRect r, M3Time *time,
                          bool *minutes, const M3TimePicker *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float w = vulkui_dp(ui, o->hours24 ? 114 : 96);
         float colon = vulkui_dp(ui, 24), gap = vulkui_dp(ui, 4);
         float period = o->hours24 ? 0 : vulkui_dp(ui, 52) + gap;
@@ -171,7 +171,7 @@ static void point(M3Time *time, bool minutes, const M3TimePicker *o,
 static bool draw_clock(VulkUI *ui, VulkUIID id, VulkUIRect r, M3Time *time,
                        bool *minutes, const M3TimePicker *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIID dial = vulkui_sub_id(id, 1);
         float scale = r.w / DIAL, x = r.x + r.w / 2, y = r.y + r.h / 2;
         float knob = scale * 24, tx, ty, angle, far, hx, hy, on, line[4];
@@ -301,7 +301,7 @@ typedef struct Limits {
 static bool draw_number_field(VulkUI *ui, VulkUIID id, VulkUIRect r, int *value,
                               Limits in, const char *label, bool *done)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIMemory *m = vulkui_remember(ui, id);
         bool on = ui->edit.id == id, valid, changed;
         VulkUIEditor editor = { .font = VULKUI_DISPLAY_MEDIUM,
@@ -406,7 +406,7 @@ M3Answer m3_time_dialog(VulkUI *ui, VulkUIID id, M3Time *time,
 {
         VulkUIID kept = vulkui_sub_id(id, 1), picker = vulkui_sub_id(id, 2);
         VulkUIMemory *m = vulkui_remember(ui, kept);
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float size = vulkui_dp(ui, 40), content, wide, h, x, y;
         M3Answer answer = M3_WAITING;
         VulkUIRect r, at;

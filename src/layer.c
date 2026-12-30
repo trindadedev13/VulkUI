@@ -158,7 +158,7 @@ static bool compose(VulkUI *ui, VulkUILayer *l)
                 return false;
         if (l->scrim > 0)
                 vulkui_draw_rect(ui, all, 0,
-                                 vulkui_with_alpha(ui->theme.scrim,
+                                 vulkui_with_alpha(ui->scrim,
                                                    l->scrim * scrim));
         mark = vulkui_mark(ui);
         vulkui_list_append(ui, &l->list);

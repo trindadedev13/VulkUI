@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "internal.h"
+#include "m3.h"
 
 #define EPSILON 1e-4f
 #define ANGLE_EPSILON 1e-6f
@@ -50,7 +50,7 @@ typedef struct Morph {
         uint32_t used;
 } Morph;
 
-struct VulkUIShapes {
+struct M3Shapes {
         Polygon polygons[VULKUI_SHAPE_COUNT];
         Morph morphs[MAX_MORPHS];
         uint32_t clock;
@@ -864,16 +864,18 @@ static bool match(Morph *out, const Polygon *a, const Polygon *b)
 
 /* ---- drawing ---- */
 
-static VulkUIShapes *shapes(VulkUI *ui)
+static M3Shapes *shapes(VulkUI *ui)
 {
-        if (!ui->shapes)
-                ui->shapes = calloc(1, sizeof *ui->shapes);
-        return ui->shapes;
+        M3State *m = m3_state(ui);
+
+        if (m && !m->shapes)
+                m->shapes = calloc(1, sizeof *m->shapes);
+        return m ? m->shapes : NULL;
 }
 
 static const Polygon *polygon(VulkUI *ui, VulkUIShape shape)
 {
-        VulkUIShapes *s = shapes(ui);
+        M3Shapes *s = shapes(ui);
         Polygon *p = s && (unsigned)shape < VULKUI_SHAPE_COUNT ?
                              &s->polygons[shape] :
                              NULL;
@@ -893,7 +895,7 @@ float vulkui_shape_fit(VulkUI *ui, VulkUIShape shape)
 static const Morph *morph(VulkUI *ui, VulkUIShape from, VulkUIShape to)
 {
         const Polygon *a = polygon(ui, from), *b = polygon(ui, to);
-        VulkUIShapes *s = shapes(ui);
+        M3Shapes *s = shapes(ui);
         Morph *m = NULL;
         int i;
 
@@ -922,20 +924,19 @@ static const Morph *morph(VulkUI *ui, VulkUIShape from, VulkUIShape to)
         return m;
 }
 
-void vulkui_shapes_free(VulkUI *ui)
+void m3_shapes_free(M3Shapes *s)
 {
         int i;
 
-        for (i = 0; ui->shapes && i < VULKUI_SHAPE_COUNT; ++i) {
-                free(ui->shapes->polygons[i].cubics);
-                free(ui->shapes->polygons[i].corners);
+        for (i = 0; s && i < VULKUI_SHAPE_COUNT; ++i) {
+                free(s->polygons[i].cubics);
+                free(s->polygons[i].corners);
         }
-        for (i = 0; ui->shapes && i < MAX_MORPHS; ++i) {
-                free(ui->shapes->morphs[i].a);
-                free(ui->shapes->morphs[i].b);
+        for (i = 0; s && i < MAX_MORPHS; ++i) {
+                free(s->morphs[i].a);
+                free(s->morphs[i].b);
         }
-        free(ui->shapes);
-        ui->shapes = NULL;
+        free(s);
 }
 
 #define MAX_POINTS 2048

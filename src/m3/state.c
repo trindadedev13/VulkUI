@@ -4,7 +4,7 @@
 #include <math.h>
 #include <string.h>
 
-#include "internal.h"
+#include "m3.h"
 
 /* alpha of the layers */
 #define HOVER 0.08f
@@ -16,15 +16,19 @@
 #define RIPPLE_ENTER 0.45f
 #define RIPPLE_EXIT 0.375f
 
-void vulkui_ripple_start(VulkUI *ui, VulkUIID id, VulkUIRect r)
+void m3_ripple_start(VulkUI *ui, VulkUIID id, VulkUIRect r)
 {
-        VulkUIRipple *best = &ui->ripples[0];
+        M3State *m = m3_state(ui);
+        M3Ripple *best;
         int i;
 
+        if (!m)
+                return;
+        best = &m->ripples[0];
         /* a free one, or else the oldest */
         for (i = 1; i < MAX_RIPPLES && best->id; ++i)
-                if (!ui->ripples[i].id || ui->ripples[i].age > best->age)
-                        best = &ui->ripples[i];
+                if (!m->ripples[i].id || m->ripples[i].age > best->age)
+                        best = &m->ripples[i];
         best->id = id;
         best->x = ui->press_x - r.x - r.w / 2;
         best->y = ui->press_y - r.y - r.h / 2;
@@ -41,7 +45,7 @@ static float part(float from, float to, float t)
 
 /* The wave grows from the finger to the center, and fades out after the finger
  * is lifted. Only the second half of the way depends on that. */
-static void draw_ripple(VulkUI *ui, const VulkUIRipple *w, VulkUIRect r,
+static void draw_ripple(VulkUI *ui, const M3Ripple *w, VulkUIRect r,
                         const float radii[4], float reach, VulkUIColor color)
 {
         float p =
@@ -71,6 +75,7 @@ static void draw_ripple(VulkUI *ui, const VulkUIRipple *w, VulkUIRect r,
 static void draw(VulkUI *ui, VulkUIID id, VulkUIRect r, const float radii[4],
                  VulkUIColor color)
 {
+        const M3State *m = m3_state(ui);
         float hover = 0, reach = sqrtf(r.w * r.w + r.h * r.h) / 2;
         int i;
 
@@ -80,10 +85,9 @@ static void draw(VulkUI *ui, VulkUIID id, VulkUIRect r, const float radii[4],
                                           0.015f, VULKUI_LINEAR);
         if (hover > 0)
                 vulkui_draw_corners(ui, r, radii, vulkui_faded(color, hover));
-        for (i = 0; i < MAX_RIPPLES; ++i)
-                if (ui->ripples[i].id == id)
-                        draw_ripple(ui, &ui->ripples[i], r, radii, reach,
-                                    color);
+        for (i = 0; m && i < MAX_RIPPLES; ++i)
+                if (m->ripples[i].id == id)
+                        draw_ripple(ui, &m->ripples[i], r, radii, reach, color);
 }
 
 void vulkui_draw_state_corners(VulkUI *ui, VulkUIID id, VulkUIRect r,
@@ -109,12 +113,13 @@ void vulkui_draw_state_circle(VulkUI *ui, VulkUIID id, float x, float y,
         vulkui_draw_state(ui, id, r, radius, color);
 }
 
-void vulkui_state_end(VulkUI *ui)
+void m3_ripples_end(VulkUI *ui)
 {
+        M3State *m = m3_state(ui);
         int i;
 
-        for (i = 0; i < MAX_RIPPLES; ++i) {
-                VulkUIRipple *w = &ui->ripples[i];
+        for (i = 0; m && i < MAX_RIPPLES; ++i) {
+                M3Ripple *w = &m->ripples[i];
 
                 if (!w->id)
                         continue;

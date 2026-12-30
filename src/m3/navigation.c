@@ -20,7 +20,7 @@ typedef struct Look {
 static void draw_item(VulkUI *ui, VulkUIID id, VulkUIRect touch, const Look *l,
                       const M3Item *item, bool on, VulkUISpring grows)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float chosen = m3_fraction(ui, id, PART_ON, on, VULKUI_SPRING_FLAT);
         float wide = vulkui_spring(ui, id, PART_SIZE, on ? 1 : 0, grows);
         float size = vulkui_dp(ui, 24);
@@ -98,7 +98,7 @@ int m3_navigation_bar(VulkUI *ui, VulkUIID id, VulkUIRect area,
         bar.h = h + ui->frame.inset_bottom;
         bar.y = area.y + area.h - bar.h;
         vulkui_clicked(ui, id, bar); /* nothing goes through it */
-        vulkui_draw_rect(ui, bar, 0, ui->theme.surface_container);
+        vulkui_draw_rect(ui, bar, 0, vulkui_theme(ui)->surface_container);
         bar.h = h;
         space = vulkui_dp(ui, o->compact || o->sideways ? 0 : 8);
         /* where the icon starts when there is a label under it */
@@ -184,7 +184,7 @@ int m3_navigation_rail(VulkUI *ui, VulkUIID id, VulkUIRect area,
         o = o ? o : &plain_rail;
         open = expanded(ui, id, o);
         area.w = m3_navigation_rail_width(ui, id, items, n, o);
-        vulkui_draw_rect(ui, area, 0, ui->theme.surface);
+        vulkui_draw_rect(ui, area, 0, vulkui_theme(ui)->surface);
         center = vulkui_dp(ui, o->wide ? 48 : 40);
         y = area.y + ui->frame.inset_top + vulkui_dp(ui, o->wide ? 44 : 4);
         if (o->menu) {

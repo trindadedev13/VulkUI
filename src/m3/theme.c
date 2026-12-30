@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 #include "hct.h"
-#include "internal.h"
+#include "m3.h"
 
 /* each palette is one hue and one chroma, in all the tones */
 enum {
@@ -225,14 +225,4 @@ VulkUITheme vulkui_baseline_theme(bool dark)
                          baseline_tone(roles[i].palette,
                                        dark ? roles[i].dark : roles[i].light));
         return t;
-}
-
-void vulkui_set_theme(VulkUI *ui, const VulkUITheme *t)
-{
-        ui->theme = *t;
-}
-
-const VulkUITheme *vulkui_theme(const VulkUI *ui)
-{
-        return &ui->theme;
 }

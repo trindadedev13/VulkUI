@@ -30,7 +30,7 @@ void m3_tooltip(VulkUI *ui, VulkUIID widget, VulkUIRect anchor,
                 const char *text)
 {
         VulkUIID id = vulkui_sub_id(widget, 77);
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUILayer what = { .id = id,
                              .entrance = ENTER_GROWING,
                              .level = LEVEL_TOOLTIP };
@@ -60,7 +60,7 @@ void m3_tooltip(VulkUI *ui, VulkUIID widget, VulkUIRect anchor,
 bool m3_rich_tooltip(VulkUI *ui, VulkUIID id, VulkUIRect anchor,
                      const M3RichTooltip *o, bool *open)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUILayer what = { .id = id,
                              .entrance = ENTER_GROWING,
                              .level = LEVEL_TOOLTIP };

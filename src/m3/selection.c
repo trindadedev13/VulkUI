@@ -91,7 +91,7 @@ static float mark_of(VulkUI *ui, VulkUIID id, M3Check state, float *flat)
 bool m3_tristate_checkbox(VulkUI *ui, VulkUIID id, VulkUIRect r, M3Check state,
                           const M3Toggle *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float size = vulkui_dp(ui, 20), line = floorf(vulkui_dp_exact(ui, 2));
         float radius = vulkui_dp_exact(ui, 2), on, check, flat;
         VulkUIColor box = t->primary, border = t->on_surface_variant;
@@ -148,7 +148,7 @@ bool m3_checkbox(VulkUI *ui, VulkUIID id, VulkUIRect r, bool *on,
 bool m3_radio_button(VulkUI *ui, VulkUIID id, VulkUIRect r, bool on,
                      const M3Toggle *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIColor color;
         VulkUIRect b;
         float x, y, dot, line = vulkui_dp_exact(ui, 2);
@@ -222,7 +222,7 @@ bool m3_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, bool *on,
                 *on = !*on;
         held = vulkui_is_held(ui, id) && !o->disabled && !changed;
         track = vulkui_middle(r, vulkui_dp(ui, 52), vulkui_dp(ui, 32));
-        l = switch_look(&ui->theme, *on, o->disabled);
+        l = switch_look(vulkui_theme(ui), *on, o->disabled);
         icon = *on ? o->icon : o->off_icon;
 
         /* where the thumb goes, and how big it is there */
@@ -248,8 +248,8 @@ bool m3_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, bool *on,
         vulkui_draw_circle(ui, x, y, size / 2, l.thumb);
         if (!o->disabled)
                 vulkui_draw_state_circle(ui, id, x, y, vulkui_dp(ui, 20),
-                                         *on ? ui->theme.primary :
-                                               ui->theme.on_surface);
+                                         *on ? vulkui_theme(ui)->primary :
+                                               vulkui_theme(ui)->on_surface);
         if (icon)
                 vulkui_icon_at(ui, icon, x, y, vulkui_dp(ui, 16), 0, l.icon);
         return changed;

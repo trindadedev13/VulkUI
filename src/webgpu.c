@@ -575,7 +575,7 @@ static void record(VulkUIGPU *gpu, WGPURenderPassEncoder pass, const VulkUI *ui)
 
 static void draw(VulkUIGPU *gpu, const VulkUI *ui, WGPUTextureView view)
 {
-        VulkUIColor bg = ui->theme.background;
+        VulkUIColor bg = ui->background;
         WGPURenderPassColorAttachment target = {
                 .view = view,
                 .depthSlice = WGPU_DEPTH_SLICE_UNDEFINED,

@@ -4,12 +4,60 @@
 #ifndef VULKUI_M3_H
 #define VULKUI_M3_H
 
-#include <vulkui/material.h>
+#include <vulkui/md3.h>
 
 #include "../internal.h"
 
 #define M3_DISABLED 0.38f /* alpha of what is written */
 #define M3_DISABLED_CONTAINER 0.1f
+
+typedef struct M3Shapes M3Shapes; /* shapes.c */
+
+/* the wave of a touch; see state.c */
+typedef struct M3Ripple {
+        VulkUIID id;
+        float x, y; /* from the center of the widget */
+        float age; /* seconds */
+        float left; /* age when the finger was lifted, or -1 */
+} M3Ripple;
+
+#define MAX_RIPPLES 8
+
+/* What this module remembers of a VulkUI. The first time that something of it is
+ * used makes it, with the baseline theme: see module.c. */
+typedef struct M3State {
+        VulkUITheme theme;
+        M3Ripple ripples[MAX_RIPPLES];
+        M3Shapes *shapes;
+} M3State;
+
+/* NULL without memory */
+M3State *m3_state(const VulkUI *);
+
+/* ---- shapes.c ---- */
+
+/* how much of the circle around it a shape fills, from 0 to 1 */
+float vulkui_shape_fit(VulkUI *, VulkUIShape);
+void m3_shapes_free(M3Shapes *);
+
+/* ---- state.c ---- */
+
+void vulkui_draw_state_corners(VulkUI *, VulkUIID, VulkUIRect,
+                               const float radii[4], VulkUIColor);
+/* around a widget without background, as a checkbox */
+void vulkui_draw_state_circle(VulkUI *, VulkUIID, float x, float y,
+                              float radius, VulkUIColor);
+void m3_ripple_start(VulkUI *, VulkUIID, VulkUIRect);
+void m3_ripples_end(VulkUI *);
+
+/* ---- modal.c ---- */
+
+/* vulkui_modal_begin() with other margins around the contents, in dp */
+bool vulkui_panel_begin(VulkUI *, VulkUIID, VulkUIModal, float margin,
+                        float pad, float max_width, float height,
+                        VulkUIRect *content);
+
+/* ---- common.c ---- */
 
 /* what is behind the contents of a component */
 typedef struct M3Surface {

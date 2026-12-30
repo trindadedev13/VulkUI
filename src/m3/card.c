@@ -7,7 +7,7 @@
 bool m3_card(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3Card *o)
 {
         static const M3Card plain;
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         M3Surface s = { .container = t->surface_container_highest,
                         .content = t->on_surface };
         float radius, normal = 0;
@@ -56,5 +56,40 @@ void m3_divider(VulkUI *ui, VulkUIRect r)
                 r = vulkui_middle(r, line, r.h);
                 r.w = real;
         }
-        vulkui_draw_rect(ui, r, 0, ui->theme.outline_variant);
+        vulkui_draw_rect(ui, r, 0, vulkui_theme(ui)->outline_variant);
+}
+
+/* ---- one that grows with what is in it ---- */
+
+#define CARD_RADIUS 28
+#define CARD_PADDING 16
+
+VulkUIColumn vulkui_card_begin(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
+                               float gap)
+{
+        const VulkUIMemory *m = vulkui_remember(ui, id);
+        float pad = vulkui_dp(ui, CARD_PADDING);
+        VulkUIRect r = { parent->x, parent->y, parent->w, m ? m->height : 0 };
+        VulkUIColumn inner = { r.x + pad, r.y + pad, r.w - 2 * pad, gap };
+
+        if (r.h > 0)
+                vulkui_draw_rect(ui, r, vulkui_dp(ui, CARD_RADIUS),
+                                 vulkui_theme(ui)->surface_container);
+        else /* the next frame knows the height */
+                vulkui_animate(ui);
+        return inner;
+}
+
+void vulkui_card_end(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
+                     const VulkUIColumn *card)
+{
+        VulkUIMemory *m = vulkui_remember(ui, id);
+        float height =
+                card->y - card->gap + vulkui_dp(ui, CARD_PADDING) - parent->y;
+
+        if (m && m->height != height) {
+                m->height = height;
+                vulkui_animate(ui);
+        }
+        vulkui_next(parent, height);
 }

@@ -27,7 +27,7 @@ static float morph_at(float seconds)
 void m3_loading(VulkUI *ui, VulkUIID id, VulkUIRect r, float value,
                 bool contained)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIColor color = contained ? t->on_primary_container : t->primary;
         VulkUIShape from = VULKUI_CIRCLE, to = VULKUI_SOFT_BURST;
         float size, k, angle, fit = 1;

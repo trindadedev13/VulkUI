@@ -77,7 +77,7 @@ int m3_floating_toolbar(VulkUI *ui, VulkUIID id, VulkUIRect area,
         Colors c;
 
         o = o ? o : &plain;
-        c = colors(&ui->theme, o->vibrant);
+        c = colors(vulkui_theme(ui), o->vibrant);
         open = vulkui_spring(ui, id, PART_OPEN, o->collapsed ? 0 : 1,
                              VULKUI_SPRING_FAST);
         shown = fmaxf(open, 0);

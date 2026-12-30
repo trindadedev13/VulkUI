@@ -82,41 +82,6 @@ VulkUIMemory *vulkui_remember(VulkUI *ui, VulkUIID id)
         return m;
 }
 
-/* ---- cards ---- */
-
-#define CARD_RADIUS 28
-#define CARD_PADDING 16
-
-VulkUIColumn vulkui_card_begin(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
-                               float gap)
-{
-        const VulkUIMemory *m = vulkui_remember(ui, id);
-        float pad = vulkui_dp(ui, CARD_PADDING);
-        VulkUIRect r = { parent->x, parent->y, parent->w, m ? m->height : 0 };
-        VulkUIColumn inner = { r.x + pad, r.y + pad, r.w - 2 * pad, gap };
-
-        if (r.h > 0)
-                vulkui_draw_rect(ui, r, vulkui_dp(ui, CARD_RADIUS),
-                                 ui->theme.surface_container);
-        else /* the next frame knows the height */
-                vulkui_animate(ui);
-        return inner;
-}
-
-void vulkui_card_end(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
-                     const VulkUIColumn *card)
-{
-        VulkUIMemory *m = vulkui_remember(ui, id);
-        float height =
-                card->y - card->gap + vulkui_dp(ui, CARD_PADDING) - parent->y;
-
-        if (m && m->height != height) {
-                m->height = height;
-                vulkui_animate(ui);
-        }
-        vulkui_next(parent, height);
-}
-
 /* ---- scrolling ---- */
 
 /* dp: how much of the shadows and margins at the sides of a list is seen */

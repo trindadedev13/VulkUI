@@ -3,7 +3,7 @@
 #define DOCS_H
 
 #include <vulkui/app.h>
-#include <vulkui/material.h>
+#include <vulkui/md3.h>
 
 /* ---- what is shown: content.c, from what content.py writes ---- */
 

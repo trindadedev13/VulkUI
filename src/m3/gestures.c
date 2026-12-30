@@ -69,8 +69,8 @@ static void draw_arrow(VulkUI *ui, VulkUIID id, float x, float y, float pulled,
         float shown = vulkui_spring(ui, id, PART_COLOR, pulled >= 1 ? 1 : 0.3f,
                                     VULKUI_SPRING_FLAT);
         float w = vulkui_dp(ui, 10) * part, h = vulkui_dp(ui, 5) * part;
-        VulkUIColor color =
-                vulkui_faded(ui->theme.on_surface_variant, alpha * shown);
+        VulkUIColor color = vulkui_faded(vulkui_theme(ui)->on_surface_variant,
+                                         alpha * shown);
         float p[6], arc[2 * ARC], c, s, turned;
         int i;
 
@@ -107,7 +107,7 @@ bool m3_pull_to_refresh(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIID list,
                         bool *refreshing, const M3Pull *o)
 {
         static const M3Pull plain;
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float pixels, threshold = vulkui_dp(ui, THRESHOLD), pulled, busy, size;
         VulkUIID spinner = vulkui_sub_id(id, 1);
         bool let_go, asked = false;

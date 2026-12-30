@@ -415,7 +415,8 @@ bool vulkui_editor(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
                    size_t size, const VulkUIEditor *o)
 {
         VulkUIEdit *e = &ui->edit;
-        bool clicked = vulkui_clicked(ui, id, o->touch) && !o->disabled;
+        const VulkUIRect box = o->touch.w > 0 ? o->touch : r;
+        bool clicked = vulkui_clicked(ui, id, box) && !o->disabled;
         bool changed = false;
         Shown w;
 
@@ -444,7 +445,7 @@ bool vulkui_editor(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
         e->seen = true;
         if (e->reveal) {
                 e->reveal = false;
-                vulkui_reveal(ui, o->touch);
+                vulkui_reveal(ui, box);
         }
         show(ui, &w, e->text, e->cursor, r.w, o);
         draw_focused(ui, &w, r, clicked, o);

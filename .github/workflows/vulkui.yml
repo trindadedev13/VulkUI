@@ -92,6 +92,12 @@ jobs:
             -DGALLERY_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
           cmake --build build-gallery --config Release
 
+      - name: Build it without Material 3
+        shell: bash
+        run: |
+          cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release -DVULKUI_MD3=OFF
+          cmake --build build-core --config Release --parallel
+
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.package }}

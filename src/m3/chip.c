@@ -64,7 +64,7 @@ typedef struct Colors {
 
 static Colors colors(VulkUI *ui, VulkUIID id, const M3Chip *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         bool input = o->style == M3_CHIP_INPUT;
         bool on = o->on && (input || o->style == M3_CHIP_FILTER);
         Colors c = { .surface = { .content = t->on_surface_variant,
@@ -157,7 +157,7 @@ bool m3_chip(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
 
 void m3_badge(VulkUI *ui, VulkUIRect icon, const char *text)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIRect r = { icon.x + icon.w, icon.y, 0, 0 };
 
         if (!text || !text[0]) {

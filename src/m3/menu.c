@@ -257,7 +257,7 @@ int m3_menu(VulkUI *ui, VulkUIID id, VulkUIRect anchor, const M3Item *items,
         if (!*open)
                 return -1;
         o = o ? o : &plain;
-        s = style_of(&ui->theme, o);
+        s = style_of(vulkui_theme(ui), o);
         for (i = 0; i < n; ++i)
                 w = fmaxf(w, item_width(ui, &s, &items[i]));
         w = fminf(w, vulkui_dp(ui, 280));

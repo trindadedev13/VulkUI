@@ -561,7 +561,7 @@ bool m3_next_slide(VulkUI *ui, M3Slides *s)
         if (s->i >= 0) {
                 vulkui_draw_state(ui, m3_item(s->id, s->i), s->seen,
                                   fminf(s->radius, s->seen.w / 2),
-                                  ui->theme.on_surface);
+                                  vulkui_theme(ui)->on_surface);
                 vulkui_pop_clip(ui);
         }
         while (++s->i < s->n) {

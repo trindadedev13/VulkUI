@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "internal.h"
+#include "m3.h"
 
 void vulkui_color_picker_set(VulkUIColorPicker *p, uint32_t color)
 {
@@ -71,7 +71,7 @@ static bool parse_hex(const char *s, uint32_t *color)
 
 static bool hex_row(VulkUI *ui, VulkUIColorPicker *p, VulkUIID id, VulkUIRect r)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float line = vulkui_line_height(ui, VULKUI_BODY_LARGE);
         VulkUIRect sample = { r.x + vulkui_dp(ui, 6), r.y + vulkui_dp(ui, 6),
                               vulkui_dp(ui, 36), vulkui_dp(ui, 36) };

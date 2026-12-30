@@ -65,7 +65,7 @@ bool m3_drawer_begin(VulkUI *ui, VulkUIID id, bool *open, VulkUIColumn *content)
         what.panel.x -= what.panel.w;
         what.panel.w *= 2;
         vulkui_draw_corners(ui, what.panel, radii,
-                            ui->theme.surface_container_low);
+                            vulkui_theme(ui)->surface_container_low);
         content->x = vulkui_dp(ui, 12);
         content->y = ui->frame.inset_top + vulkui_dp(ui, 12);
         content->w = what.panel.w / 2 - vulkui_dp(ui, 24);
@@ -83,12 +83,12 @@ void m3_drawer_title(VulkUI *ui, VulkUIRect r, const char *text)
         r.x += vulkui_dp(ui, 16);
         r.w -= vulkui_dp(ui, 32);
         vulkui_label(ui, VULKUI_TITLE_SMALL, r, VULKUI_LEFT,
-                     ui->theme.on_surface_variant, text, false);
+                     vulkui_theme(ui)->on_surface_variant, text, false);
 }
 
 bool m3_drawer_item(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3Item *item)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float icon = vulkui_dp(ui, 24);
         VulkUIColor color;
         VulkUIRect at;

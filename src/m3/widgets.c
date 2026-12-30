@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The short way to the most common components of Material 3: with a label, and
  * nothing to choose. */
-#include "m3/m3.h"
+#include "m3.h"
 
 bool vulkui_button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
                    VulkUIButtonKind kind, bool enabled)
@@ -11,8 +11,8 @@ bool vulkui_button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
                           .disabled = !enabled };
 
         if (kind == VULKUI_DANGER) {
-                look.container = ui->theme.error_container;
-                look.content = ui->theme.on_error_container;
+                look.container = vulkui_theme(ui)->error_container;
+                look.content = vulkui_theme(ui)->on_error_container;
         }
         return m3_button(ui, id, r, label, &look);
 }
@@ -56,7 +56,7 @@ float vulkui_option_height(VulkUI *ui, float width, const char *description)
 bool vulkui_option(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *title,
                    const char *description, bool selected, bool enabled)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         bool clicked = vulkui_clicked(ui, id, r) && enabled, muted = ui->muted;
         float pad = vulkui_dp(ui, OPTION_PADDING);
         float mark = vulkui_dp(ui, OPTION_MARK), w = option_text_width(ui, r.w);
@@ -97,7 +97,7 @@ bool vulkui_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
 
         text.w -= w + vulkui_dp(ui, 16);
         vulkui_label(ui, VULKUI_BODY_LARGE, text, VULKUI_LEFT,
-                     ui->theme.on_surface, label, false);
+                     vulkui_theme(ui)->on_surface, label, false);
         return m3_switch(ui, id, track, on, &(M3Toggle){ .row = r });
 }
 

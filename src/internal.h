@@ -77,7 +77,6 @@ typedef struct VulkUIPicture {
 } VulkUIPicture;
 
 typedef struct VulkUITextState VulkUITextState; /* text.c */
-typedef struct VulkUIShapes VulkUIShapes; /* shapes.c */
 typedef struct VulkUIGPU VulkUIGPU; /* gpu.h */
 
 /* something was drawn from here on */
@@ -131,14 +130,6 @@ enum {
         PART_MORE /* the ones after it are free too */
 };
 
-/* the wave of a touch; see state.c */
-typedef struct VulkUIRipple {
-        VulkUIID id;
-        float x, y; /* from the center of the widget */
-        float age; /* seconds */
-        float left; /* age when the finger was lifted, or -1 */
-} VulkUIRipple;
-
 /* see edit.c */
 typedef struct VulkUIEdit {
         VulkUIID id; /* 0: nothing is being edited */
@@ -159,7 +150,6 @@ typedef struct VulkUIEdit {
 } VulkUIEdit;
 
 #define MAX_CLIPS 8
-#define MAX_RIPPLES 8
 #define MAX_LAYERS 16
 #define MAX_PICTURES 256
 #define MAX_SAMPLES 8
@@ -209,9 +199,22 @@ typedef struct VulkUILayer {
         bool muted;
 } VulkUILayer;
 
+/* What a module of widgets, as m3/, wants to know. All of them are optional. */
+typedef struct VulkUIModule {
+        /* a widget looks pressed from now on */
+        void (*pressed)(VulkUI *, VulkUIID, VulkUIRect);
+        void (*end)(VulkUI *); /* of a frame */
+        void (*free)(VulkUI *);
+} VulkUIModule;
+
 struct VulkUI {
         VulkUIFrame frame;
-        VulkUITheme theme;
+        VulkUIColor background, shadow;
+        VulkUIColor scrim; /* what covers what is behind a dialog */
+        bool has_background; /* somebody chose it */
+        bool calm; /* springs without bounces */
+        const VulkUIModule *module; /* NULL until it is used */
+        void *module_data;
         float density;
         double last_time;
         float dt; /* seconds since the previous frame */
@@ -258,7 +261,6 @@ struct VulkUI {
                 double time;
         } samples[MAX_SAMPLES]; /* of the finger */
         int sample_count;
-        VulkUIRipple ripples[MAX_RIPPLES];
 
         /* layout.c */
         VulkUIMemory *memory;
@@ -271,7 +273,6 @@ struct VulkUI {
 
         VulkUIEdit edit;
         VulkUITextState *text;
-        VulkUIShapes *shapes;
         VulkUIAtlas atlas;
         VulkUIPicture pictures[MAX_PICTURES];
         uint32_t picture_revision;
@@ -329,12 +330,6 @@ void vulkui_fill(VulkUI *, const float *points, size_t n, float cx, float cy,
 void vulkui_stroke(VulkUI *, const float *points, size_t n, float thickness,
                    bool round_ends, VulkUIColor);
 
-/* ---- shapes.c ---- */
-
-/* how much of the circle around it a shape fills, from 0 to 1 */
-float vulkui_shape_fit(VulkUI *, VulkUIShape);
-void vulkui_shapes_free(VulkUI *);
-
 /* ---- image.c ---- */
 
 /* every GPU with Vulkan or WebGPU accepts at least this */
@@ -383,13 +378,6 @@ bool vulkui_layer_is_old(const VulkUI *, VulkUIID);
 void vulkui_layers_compose(VulkUI *);
 void vulkui_layers_free(VulkUI *);
 
-/* ---- modal.c ---- */
-
-/* vulkui_modal_begin() with other margins around the contents, in dp */
-bool vulkui_panel_begin(VulkUI *, VulkUIID, VulkUIModal, float margin,
-                        float pad, float max_width, float height,
-                        VulkUIRect *content);
-
 /* ---- spring.c ---- */
 
 void vulkui_spring_end(VulkUI *);
@@ -404,33 +392,10 @@ float vulkui_tween_from(VulkUI *, VulkUIID, int part, float from, float target,
 void vulkui_spring_put(VulkUI *, VulkUIID, int part, float value,
                        float velocity);
 
-/* ---- state.c ---- */
-
-void vulkui_draw_state_corners(VulkUI *, VulkUIID, VulkUIRect,
-                               const float radii[4], VulkUIColor);
-/* around a widget without background, as a checkbox */
-void vulkui_draw_state_circle(VulkUI *, VulkUIID, float x, float y,
-                              float radius, VulkUIColor);
-void vulkui_ripple_start(VulkUI *, VulkUIID, VulkUIRect);
-void vulkui_state_end(VulkUI *);
-
 /* ---- edit.c ---- */
 
 void vulkui_edit_begin(VulkUI *, bool moved); /* moved: the screen changed */
 void vulkui_edit_end(VulkUI *);
-
-typedef struct VulkUIEditor {
-        VulkUIFont font;
-        VulkUIInput kind;
-        VulkUIColor color, cursor;
-        bool password, lines, disabled;
-        VulkUIRect touch; /* a tap here gives it the focus */
-} VulkUIEditor;
-
-/* A text field without its box, in the middle of the rectangle; or from its
- * top, if it has many lines. */
-bool vulkui_editor(VulkUI *, VulkUIID, VulkUIRect, char *text, size_t size,
-                   const VulkUIEditor *);
 
 /* ---- text.c ---- */
 

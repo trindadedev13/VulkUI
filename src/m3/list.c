@@ -96,7 +96,7 @@ static void corners(VulkUI *ui, VulkUIID id, const M3ListItem *o,
 static void draw_lead(VulkUI *ui, VulkUIRect r, const M3ListItem *o,
                       VulkUIColor color)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
 
         if (o->image) {
                 vulkui_draw_image(ui, o->image, r,
@@ -113,7 +113,7 @@ static void draw_lead(VulkUI *ui, VulkUIRect r, const M3ListItem *o,
 bool m3_list_item(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *text,
                   const M3ListItem *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIColor main = t->on_surface, other = t->on_surface_variant, back;
         float radii[4], on = 0, y;
         VulkUIRect at;

@@ -135,7 +135,7 @@ static void draw_weekdays(VulkUI *ui, VulkUIRect r, const M3DatePicker *o)
                 int day = (i + o->first_weekday) % 7;
 
                 vulkui_label(ui, VULKUI_BODY_LARGE, vulkui_split(r, i, 7, 0),
-                             VULKUI_CENTER, ui->theme.on_surface,
+                             VULKUI_CENTER, vulkui_theme(ui)->on_surface,
                              o->weekdays ? o->weekdays[day] : letters[day],
                              false);
         }
@@ -144,7 +144,7 @@ static void draw_weekdays(VulkUI *ui, VulkUIRect r, const M3DatePicker *o)
 static bool draw_day(VulkUI *ui, VulkUIID id, VulkUIRect cell, M3Date d,
                      const M3DatePicker *o, bool on, bool between)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float size = vulkui_dp(ui, 40), alpha;
         VulkUIRect r = vulkui_middle(cell, size, size);
         bool enabled = allowed(o, d), clicked, today = same(d, o->today);
@@ -198,7 +198,8 @@ static void draw_range(VulkUI *ui, VulkUIRect r, int before, int days,
                 bar.x = r.x + x;
                 bar.w = end - x;
                 bar.y = r.y + (float)row * h + pad;
-                vulkui_draw_rect(ui, bar, 0, ui->theme.secondary_container);
+                vulkui_draw_rect(ui, bar, 0,
+                                 vulkui_theme(ui)->secondary_container);
         }
 }
 
@@ -288,7 +289,7 @@ static bool draw_pages(VulkUI *ui, VulkUIID id, VulkUIRect r, int *month,
 static int draw_years(VulkUI *ui, VulkUIID id, VulkUIRect r, int year,
                       bool opened, const M3DatePicker *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIID list = vulkui_sub_id(id, 2);
         int first = first_year(o), n = month_count(o) / 12, rows = (n + 2) / 3;
         float h = vulkui_dp(ui, 36), gap = vulkui_dp(ui, 16), top;
@@ -450,7 +451,7 @@ static float draw_header(VulkUI *ui, VulkUIID id, VulkUIRect r,
                          const char *title, const char *headline,
                          const M3DatePicker *o, bool range, bool *input)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float h = vulkui_dp(ui, range ? 128 : 120), size = vulkui_dp(ui, 40);
         VulkUIFont font = range ? VULKUI_TITLE_LARGE : VULKUI_HEADLINE_LARGE;
         float left = vulkui_dp(ui, range ? 64 : 24);
@@ -494,7 +495,7 @@ static float draw_header(VulkUI *ui, VulkUIID id, VulkUIRect r,
 static void draw_navigation(VulkUI *ui, VulkUIID id, VulkUIRect r, int *month,
                             bool *years, const M3DatePicker *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIID button = vulkui_sub_id(id, 6);
         float icon = vulkui_dp(ui, 24), size = vulkui_dp(ui, 40), turned;
         float touch = vulkui_dp(ui, 48);
@@ -577,7 +578,8 @@ static bool draw_calendar(VulkUI *ui, VulkUIID id, VulkUIRect r, M3Date *date,
                 all.h = (cell * (WEEKS + 1)) * open;
                 vulkui_clicked(ui, vulkui_sub_id(id, 9), all);
                 vulkui_push_clip(ui, all);
-                vulkui_draw_rect(ui, all, 0, ui->theme.surface_container_high);
+                vulkui_draw_rect(ui, all, 0,
+                                 vulkui_theme(ui)->surface_container_high);
                 list.y = all.y;
                 list.h = cell * (WEEKS + 1) - vulkui_dp(ui, 1);
                 year = draw_years(ui, id, list, first_year(o) + *month / 12,
@@ -585,7 +587,8 @@ static bool draw_calendar(VulkUI *ui, VulkUIID id, VulkUIRect r, M3Date *date,
                 line.h = fmaxf(1, roundf(vulkui_dp(ui, 1)));
                 line.y = all.y + all.h - line.h;
                 line.h = m3_line(ui);
-                vulkui_draw_rect(ui, line, 0, ui->theme.outline_variant);
+                vulkui_draw_rect(ui, line, 0,
+                                 vulkui_theme(ui)->outline_variant);
                 vulkui_pop_clip(ui);
                 if (alpha < 1)
                         vulkui_change(ui, mark,
@@ -713,11 +716,13 @@ M3Answer m3_date_dialog(VulkUI *ui, VulkUIID id, M3Date *date,
         x = r.x + r.w - vulkui_dp(ui, 6);
         y = r.y + h - vulkui_dp(ui, 8 + 24);
         if (m3_text_button(ui, vulkui_sub_id(id, 3), &x, y,
-                           o->confirm ? o->confirm : "OK", ui->theme.primary))
+                           o->confirm ? o->confirm : "OK",
+                           vulkui_theme(ui)->primary))
                 answer = M3_CONFIRMED;
         x -= vulkui_dp(ui, 8);
         if (m3_text_button(ui, vulkui_sub_id(id, 4), &x, y,
-                           o->cancel ? o->cancel : "Cancel", ui->theme.primary))
+                           o->cancel ? o->cancel : "Cancel",
+                           vulkui_theme(ui)->primary))
                 answer = M3_DISMISSED;
         vulkui_pop_clip(ui);
         vulkui_modal_end(ui);
@@ -731,7 +736,7 @@ M3Answer m3_date_dialog(VulkUI *ui, VulkUIID id, M3Date *date,
 bool m3_date_range_picker(VulkUI *ui, VulkUIID id, VulkUIRect r, M3Date *start,
                           M3Date *end, const M3DatePicker *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIID list = vulkui_sub_id(id, 1);
         VulkUIMemory *m = vulkui_remember(ui, list);
         float cell = vulkui_dp(ui, CELL), side = vulkui_dp(ui, SIDE), top, one;

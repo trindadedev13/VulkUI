@@ -12,7 +12,7 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPO = "https://github.com/trindadedev13/VulkUI"
-HEADERS = ["vulkui", "material", "app", "vulkan", "webgpu", "surface"]
+HEADERS = ["vulkui", "md3", "app", "vulkan", "webgpu", "surface"]
 # parts of the README that are not for who only uses the library
 NOT_IN_GUIDE = {"Components", "Code", "In a browser"}
 

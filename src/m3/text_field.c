@@ -168,7 +168,7 @@ bool m3_text_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
 bool m3_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text, size_t size,
               const M3TextField *o, bool only_read, bool open)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIID trailing = vulkui_sub_id(id, 1);
         float radii[4] = { 0 }, pad = vulkui_dp(ui, 16), thick, up, alpha;
         float extra, middle, hint, line, label_y, start;

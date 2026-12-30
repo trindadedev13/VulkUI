@@ -47,7 +47,7 @@ float m3_button_width(const VulkUI *ui, const char *label, const M3Button *o)
 /* the colors of a style, as it is now */
 static M3Surface colors(VulkUI *ui, VulkUIID id, const M3Button *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         M3Surface s = { .disabled = o->disabled };
         bool off = o->toggle && !o->on, on = o->toggle && o->on;
 
@@ -326,7 +326,7 @@ bool m3_split_button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
 int m3_segmented_buttons(VulkUI *ui, VulkUIID id, VulkUIRect r,
                          const char *const *labels, int n, uint32_t on)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float line = vulkui_border(ui, 1);
         int i, clicked = -1;
 

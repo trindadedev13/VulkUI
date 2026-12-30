@@ -111,7 +111,7 @@ static VulkUIRect line_of(const VulkUI *ui, VulkUIRect tab, float content,
 int m3_tabs(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3Item *items, int n,
             int selected, const M3Tabs *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIID list = vulkui_sub_id(id, 1);
         VulkUIColor active, line = t->outline_variant;
         VulkUIRow row = { 0 };

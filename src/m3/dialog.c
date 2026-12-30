@@ -16,7 +16,7 @@ static float widest(const VulkUI *ui)
 
 M3Answer m3_alert(VulkUI *ui, VulkUIID id, const M3Alert *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float space = vulkui_dp(ui, 16), icon = vulkui_dp(ui, 24);
         float button = vulkui_dp(ui, 48), width = 0, confirm = 0, dismiss = 0;
         float gap = vulkui_dp(ui, 8), title = 0, text = 0, height, x, y;

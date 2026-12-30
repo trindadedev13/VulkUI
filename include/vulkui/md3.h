@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  *
- * The components of Material 3, with the shapes, colors and animations of the
- * ones of Jetpack Compose (Material 3 Expressive).
+ * Material 3: its theme, its shapes and its components, with the colors and the
+ * animations of the ones of Jetpack Compose (Material 3 Expressive). It is a
+ * module, vulkui::md3, for who wants it: vulkui.h works without it.
  *
- * - The last parameter of each one is a struct with what is optional. It may be
- *   NULL, and 0 in any of its fields is the usual value:
+ * - The last parameter of a component is a struct with what is optional. It may
+ *   be NULL, and 0 in any of its fields is the usual value:
  *
  *      m3_button(ui, ID_SAVE, r, "Save", NULL); // the usual one
  *      m3_button(ui, ID_SAVE, r, "Save",
@@ -16,8 +17,8 @@
  * - Each component takes a single id, even the ones with many parts.
  * - The colors are the ones of the theme: vulkui_set_theme().
  */
-#ifndef VULKUI_MATERIAL_H
-#define VULKUI_MATERIAL_H
+#ifndef VULKUI_MD3_H
+#define VULKUI_MD3_H
 
 #include <vulkui/icons.h>
 #include <vulkui/vulkui.h>
@@ -25,6 +26,126 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* ---- theme ---- */
+
+/* The color roles of Material 3. "on" is what is drawn over the other one. */
+typedef struct VulkUITheme {
+        bool dark;
+        /* motion without bounces: the "standard" scheme instead of the
+         * "expressive" one */
+        bool calm;
+
+        VulkUIColor background, on_background; /* the whole window */
+        VulkUIColor primary, on_primary;
+        VulkUIColor primary_container, on_primary_container;
+        VulkUIColor secondary, on_secondary;
+        VulkUIColor secondary_container, on_secondary_container;
+        VulkUIColor tertiary, on_tertiary;
+        VulkUIColor tertiary_container, on_tertiary_container;
+        VulkUIColor error, on_error;
+        VulkUIColor error_container, on_error_container;
+
+        VulkUIColor surface, on_surface;
+        VulkUIColor surface_variant, on_surface_variant;
+        VulkUIColor surface_dim, surface_bright;
+        VulkUIColor surface_container_lowest, surface_container_low;
+        VulkUIColor surface_container; /* cards, bars and menus */
+        VulkUIColor surface_container_high, surface_container_highest;
+        VulkUIColor inverse_surface, inverse_on_surface, inverse_primary;
+        VulkUIColor outline, outline_variant;
+        VulkUIColor scrim; /* behind sheets and dialogs */
+        VulkUIColor shadow;
+
+        /* the same in the light and in the dark theme */
+        VulkUIColor primary_fixed, primary_fixed_dim;
+        VulkUIColor on_primary_fixed, on_primary_fixed_variant;
+        VulkUIColor secondary_fixed, secondary_fixed_dim;
+        VulkUIColor on_secondary_fixed, on_secondary_fixed_variant;
+        VulkUIColor tertiary_fixed, tertiary_fixed_dim;
+        VulkUIColor on_tertiary_fixed, on_tertiary_fixed_variant;
+} VulkUITheme;
+
+/* How the palettes come out of one color, as in Material You. */
+typedef enum VulkUIVariant {
+        VULKUI_TONAL_SPOT, /* the usual one */
+        VULKUI_NEUTRAL, /* almost gray */
+        VULKUI_VIBRANT,
+        VULKUI_EXPRESSIVE, /* the hue of the color is not the main one */
+        VULKUI_RAINBOW,
+        VULKUI_FRUIT_SALAD,
+        VULKUI_MONOCHROME
+} VulkUIVariant;
+
+/* All the roles from one color, 0xRRGGBB. */
+VulkUITheme vulkui_theme_from_color(bool dark, uint32_t color, VulkUIVariant);
+/* vulkui_theme_from_color() with VULKUI_TONAL_SPOT */
+VulkUITheme vulkui_default_theme(bool dark, uint32_t accent);
+/* The purple one: lightColorScheme() and darkColorScheme() of Compose. */
+VulkUITheme vulkui_baseline_theme(bool dark);
+/* One tone, from 0 (black) to 100 (white), of the hue and chroma of a color:
+ * what the palettes are made of. 0xRRGGBB. */
+uint32_t vulkui_tone(uint32_t rgb, float tone);
+/* from now on; may be called in the middle of a frame */
+void vulkui_set_theme(VulkUI *, const VulkUITheme *);
+const VulkUITheme *vulkui_theme(const VulkUI *);
+
+/* ---- shapes ---- */
+
+/* The shapes of Material 3 Expressive. */
+typedef enum VulkUIShape {
+        VULKUI_CIRCLE,
+        VULKUI_SQUARE,
+        VULKUI_SLANTED,
+        VULKUI_ARCH,
+        VULKUI_FAN,
+        VULKUI_ARROW,
+        VULKUI_SEMI_CIRCLE,
+        VULKUI_OVAL,
+        VULKUI_PILL,
+        VULKUI_TRIANGLE,
+        VULKUI_DIAMOND,
+        VULKUI_CLAM_SHELL,
+        VULKUI_PENTAGON,
+        VULKUI_GEM,
+        VULKUI_SUNNY,
+        VULKUI_VERY_SUNNY,
+        VULKUI_COOKIE_4,
+        VULKUI_COOKIE_6,
+        VULKUI_COOKIE_7,
+        VULKUI_COOKIE_9,
+        VULKUI_COOKIE_12,
+        VULKUI_GHOSTISH,
+        VULKUI_CLOVER_4,
+        VULKUI_CLOVER_8,
+        VULKUI_BURST,
+        VULKUI_SOFT_BURST,
+        VULKUI_BOOM,
+        VULKUI_SOFT_BOOM,
+        VULKUI_FLOWER,
+        VULKUI_PUFFY,
+        VULKUI_PUFFY_DIAMOND,
+        VULKUI_PIXEL_CIRCLE,
+        VULKUI_PIXEL_TRIANGLE,
+        VULKUI_BUN,
+        VULKUI_HEART,
+        VULKUI_SHAPE_COUNT
+} VulkUIShape;
+
+/* t goes from 0 (the first shape) to 1 (the second one), and a bit beyond;
+ * angle in radians */
+void vulkui_draw_shape(VulkUI *, VulkUIRect, VulkUIShape, VulkUIShape, float t,
+                       float angle, VulkUIColor);
+
+/* ---- what is touched ---- */
+
+/* How the widgets show that they are being touched: a layer of the color of
+ * what is over them, stronger while a mouse is there, and the wave that starts
+ * at the finger. After the background, before the text. */
+void vulkui_draw_state(VulkUI *, VulkUIID, VulkUIRect, float radius,
+                       VulkUIColor);
+
+/* ---- sizes ---- */
 
 typedef enum M3Size {
         M3_SMALL, /* the usual one: buttons of 40 dp */
@@ -625,6 +746,97 @@ bool m3_time_input(VulkUI *, VulkUIID, VulkUIRect, M3Time *,
 /* In a dialog, with a button to go from one to the other. *time only changes
  * with M3_CONFIRMED. */
 M3Answer m3_time_dialog(VulkUI *, VulkUIID, M3Time *, const M3TimePicker *);
+
+/* ---- a box, sheets and dialogs of your own ---- */
+
+/* A rounded box around what is drawn until vulkui_card_end(). Its height is the
+ * one of the previous frame, so it does not have to be known. */
+VulkUIColumn vulkui_card_begin(VulkUI *, VulkUIID, VulkUIColumn *parent,
+                               float gap);
+void vulkui_card_end(VulkUI *, VulkUIID, VulkUIColumn *parent,
+                     const VulkUIColumn *card);
+
+typedef enum VulkUIModal {
+        VULKUI_SHEET, /* comes from the bottom of the screen */
+        VULKUI_DIALOG /* in the center */
+} VulkUIModal;
+
+/* Something that has to be answered before going on: while it is there, what is
+ * behind does not react. It goes over the rest of the frame wherever it is
+ * called, and one may be opened from another.
+ *
+ * height is the one of the contents, and content receives where to put them.
+ * Returns false when there was a tap outside, the back button, or the sheet was
+ * dragged down: then stop showing it, and do not call vulkui_modal_end(). */
+bool vulkui_modal_begin(VulkUI *, VulkUIID, VulkUIModal, float max_width,
+                        float height, VulkUIRect *content);
+void vulkui_modal_end(VulkUI *);
+
+/* ---- the short way ---- */
+
+/* To the most common components, with fewer choices. */
+
+#define VULKUI_BUTTON_HEIGHT 52 /* dp, a good one */
+
+typedef enum VulkUIButtonKind {
+        VULKUI_NORMAL,
+        VULKUI_PRIMARY,
+        VULKUI_DANGER
+} VulkUIButtonKind;
+
+/* true when clicked */
+bool vulkui_button(VulkUI *, VulkUIID, VulkUIRect, const char *label,
+                   VulkUIButtonKind, bool enabled);
+
+/* A few options side by side. Returns the selected one, which is another if it
+ * was clicked. */
+int vulkui_segmented(VulkUI *, VulkUIID, VulkUIRect, const char *const *labels,
+                     int n, int selected);
+
+/* One option of a list where only one can be selected, with a description that
+ * may be NULL. True when clicked. */
+bool vulkui_option(VulkUI *, VulkUIID, VulkUIRect, const char *title,
+                   const char *description, bool selected, bool enabled);
+float vulkui_option_height(VulkUI *, float width, const char *description);
+
+/* true when it changed */
+bool vulkui_switch(VulkUI *, VulkUIID, VulkUIRect, const char *label, bool *on);
+/* value goes from 0 to 1; true while it changes */
+bool vulkui_slider(VulkUI *, VulkUIID, VulkUIRect, float *value);
+
+#define VULKUI_COLOR_PICKER_HEIGHT 272 /* dp */
+
+typedef struct VulkUIColorPicker {
+        float h, s, v;
+        uint32_t color; /* 0xRRGGBB */
+        char hex[12]; /* being typed */
+} VulkUIColorPicker;
+
+/* Call before the first vulkui_color_picker(), or to change its color. */
+void vulkui_color_picker_set(VulkUIColorPicker *, uint32_t rgb);
+/* Takes 3 ids. True when the color changed. */
+bool vulkui_color_picker(VulkUI *, VulkUIID first, VulkUIRect,
+                         VulkUIColorPicker *);
+
+#define VULKUI_TEXT_FIELD_HEIGHT 56 /* dp, a good one */
+
+/* All of it is optional. */
+typedef struct VulkUITextField {
+        const char *label; /* goes to the top when there is a text */
+        const char *hint; /* shown while there is no text */
+        VulkUIInput input;
+        bool error; /* what is there is not valid */
+} VulkUITextField;
+
+/* A line of text. A tap on it opens the keyboard of the system. The text is
+ * changed in place; size is the one of the buffer, in bytes. True when it
+ * changed. The last parameter may be NULL.
+ *
+ *      vulkui_text_field(ui, ID_NAME, r, name, sizeof name,
+ *                        &(VulkUITextField){ .label = "Name" });
+ */
+bool vulkui_text_field(VulkUI *, VulkUIID, VulkUIRect, char *text, size_t size,
+                       const VulkUITextField *);
 
 #ifdef __cplusplus
 }

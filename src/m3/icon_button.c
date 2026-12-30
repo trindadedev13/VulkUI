@@ -27,7 +27,7 @@ float m3_icon_button_width(const VulkUI *ui, const M3IconButton *o)
 
 static M3Surface colors(const VulkUI *ui, const M3IconButton *o)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         M3Surface s = { .disabled = o->disabled };
         bool off = o->toggle && !o->on, on = o->toggle && o->on;
 

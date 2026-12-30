@@ -16,7 +16,8 @@ VulkUI *vulkui_create(const VulkUIConfig *config)
                 return NULL;
         ui->layer = -1;
         ui->wait = -1;
-        ui->theme = vulkui_baseline_theme(false);
+        ui->background = vulkui_rgb(0xFFFFFF);
+        ui->shadow = ui->scrim = vulkui_rgb(0);
         if (vulkui_text_create(ui, config) &&
             vulkui_set_density(ui, config->density > 0 ? config->density : 1))
                 return ui;
@@ -30,7 +31,8 @@ void vulkui_destroy(VulkUI *ui)
                 return;
         vulkui_detach(ui);
         vulkui_text_destroy(ui);
-        vulkui_shapes_free(ui);
+        if (ui->module && ui->module->free)
+                ui->module->free(ui);
         vulkui_images_free(ui);
         vulkui_layers_free(ui);
         vulkui_list_free(&ui->screen);
@@ -52,6 +54,12 @@ bool vulkui_set_density(VulkUI *ui, float density)
         }
         ui->density = density;
         return true;
+}
+
+void vulkui_set_background(VulkUI *ui, VulkUIColor color)
+{
+        ui->background = color;
+        ui->has_background = true;
 }
 
 const char *vulkui_error(const VulkUI *ui)
@@ -92,7 +100,8 @@ void vulkui_end(VulkUI *ui)
         vulkui_edit_end(ui);
         vulkui_spring_end(ui);
         vulkui_input_end(ui);
-        vulkui_state_end(ui);
+        if (ui->module && ui->module->end)
+                ui->module->end(ui);
 }
 
 bool vulkui_back_pressed(VulkUI *ui)

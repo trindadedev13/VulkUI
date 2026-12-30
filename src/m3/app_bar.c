@@ -136,7 +136,7 @@ static float hidden(VulkUI *ui, VulkUIID id, const M3AppBar *o, bool *under)
 static void draw_title(VulkUI *ui, VulkUIRect r, const char *title,
                        const M3AppBar *o, const Sizes *s, float alpha)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIAlign align = o->style == M3_BAR_CENTERED ? VULKUI_CENTER :
                                                           VULKUI_LEFT;
 
@@ -167,7 +167,7 @@ static int draw_icons(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3AppBar *o)
         int i, clicked = -1;
 
         if (o->icon) {
-                M3IconButton look = { .content = ui->theme.on_surface };
+                M3IconButton look = { .content = vulkui_theme(ui)->on_surface };
 
                 if (m3_icon_button(ui, vulkui_sub_id(id, 1),
                                    vulkui_middle(at, size, size), o->icon,
@@ -177,8 +177,10 @@ static int draw_icons(VulkUI *ui, VulkUIID id, VulkUIRect r, const M3AppBar *o)
         at.x = r.x + r.w - vulkui_dp(ui, 4) - (float)o->n * cell;
         for (i = 0; i < o->n; ++i) {
                 const M3Item *item = &o->actions[i];
-                M3IconButton look = { .content = ui->theme.on_surface_variant,
-                                      .disabled = item->disabled };
+                M3IconButton look = {
+                        .content = vulkui_theme(ui)->on_surface_variant,
+                        .disabled = item->disabled
+                };
                 VulkUIRect icon =
                         vulkui_middle(at, vulkui_dp(ui, 24), vulkui_dp(ui, 24));
 
@@ -200,7 +202,7 @@ int m3_app_bar(VulkUI *ui, VulkUIID id, VulkUIRect area, const char *title,
                const M3AppBar *o)
 {
         static const M3AppBar one_row;
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         float inset = ui->frame.inset_top, gone, part, top_alpha = 1, h;
         float row = vulkui_dp(ui, COLLAPSED), start, end;
         Sizes s, small = sizes_of(&one_row);
@@ -303,7 +305,7 @@ int m3_bottom_app_bar(VulkUI *ui, VulkUIID id, VulkUIRect area,
         bar.h = m3_bottom_app_bar_height(ui, o);
         bar.y = area.y + area.h - bar.h;
         vulkui_clicked(ui, id, bar);
-        vulkui_draw_rect(ui, bar, 0, ui->theme.surface_container);
+        vulkui_draw_rect(ui, bar, 0, vulkui_theme(ui)->surface_container);
         r = bar;
         r.h -= ui->frame.inset_bottom;
         if (o->flexible) {
@@ -334,9 +336,10 @@ int m3_bottom_app_bar(VulkUI *ui, VulkUIID id, VulkUIRect area,
         }
         if (o->fab) {
                 float fab = vulkui_dp(ui, 56), corner = vulkui_dp(ui, 16);
-                M3Surface look = { .container = ui->theme.secondary_container,
-                                   .content =
-                                           ui->theme.on_secondary_container };
+                M3Surface look = {
+                        .container = vulkui_theme(ui)->secondary_container,
+                        .content = vulkui_theme(ui)->on_secondary_container
+                };
                 VulkUIID button = vulkui_sub_id(id, 2);
 
                 r.w = r.h = fab;

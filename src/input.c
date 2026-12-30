@@ -101,10 +101,11 @@ void vulkui_input_begin(VulkUI *ui, const VulkUITouch *t)
                 vulkui_animate_after(ui, LONG_PRESS - ui->held_time);
 }
 
-static void start_ripple(VulkUI *ui)
+static void look_pressed(VulkUI *ui)
 {
         ui->waiting = false;
-        vulkui_ripple_start(ui, ui->pressed, ui->pressed_rect);
+        if (ui->module && ui->module->pressed)
+                ui->module->pressed(ui, ui->pressed, ui->pressed_rect);
 }
 
 void vulkui_input_end(VulkUI *ui)
@@ -116,10 +117,10 @@ void vulkui_input_end(VulkUI *ui)
                 if (ui->waiting)
                         vulkui_animate_after(ui, TAP_DELAY);
                 else
-                        start_ripple(ui);
+                        look_pressed(ui);
         } else if (ui->waiting) {
                 if (ui->held_time >= TAP_DELAY || ui->real.released)
-                        start_ripple(ui);
+                        look_pressed(ui);
                 else
                         vulkui_animate_after(ui, TAP_DELAY - ui->held_time);
         }

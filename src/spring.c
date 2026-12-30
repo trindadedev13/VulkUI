@@ -94,8 +94,8 @@ float vulkui_spring_from(VulkUI *ui, VulkUIID id, int part, float from,
         if (new_one)
                 m->value = from;
         else if (!m->seen) /* only once a frame */
-                move(m, target, springs[ui->theme.calm][kind].damping,
-                     springs[ui->theme.calm][kind].stiffness, ui->dt);
+                move(m, target, springs[ui->calm][kind].damping,
+                     springs[ui->calm][kind].stiffness, ui->dt);
         m->seen = true;
         if (ui->still || (fabsf(m->value - target) < CLOSE &&
                           fabsf(m->velocity) < CLOSE * 10)) {

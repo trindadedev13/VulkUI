@@ -89,7 +89,7 @@ bool m3_fab(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIIcon icon,
         if (seen <= 0)
                 return false;
         mark = vulkui_mark(ui);
-        s = colors(&ui->theme, o->color);
+        s = colors(vulkui_theme(ui), o->color);
         s.elevation = m3_elevation(ui, id, 6, 8);
         radius = vulkui_dp_exact(ui, sizes[o->size].radius);
         m3_round_surface(ui, id, r, radius, &s);
@@ -128,7 +128,7 @@ bool m3_fab(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIIcon icon,
 static bool menu_item(VulkUI *ui, VulkUIID id, float right, float y,
                       const M3Item *item, bool shown)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         M3Label l = { item->icon, 24, 8, VULKUI_TITLE_MEDIUM, item->label };
         M3Surface s = { .container = t->primary_container,
                         .content = t->on_primary_container,
@@ -165,7 +165,7 @@ static bool menu_item(VulkUI *ui, VulkUIID id, float right, float y,
 int m3_fab_menu(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIIcon icon,
                 const M3Item *items, int n, bool *open)
 {
-        const VulkUITheme *t = &ui->theme;
+        const VulkUITheme *t = vulkui_theme(ui);
         VulkUIID item = m3_item(id, 0);
         float margin = vulkui_dp(ui, 16), size = vulkui_dp(ui, 56), at, y;
         float right = area.x + area.w - margin, k;
