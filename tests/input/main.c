@@ -274,6 +274,7 @@ int vulkui_main(VulkUIApp *app)
                 return 1;
         while (vulkui_next_frame(app)) {
                 const VulkUIFrame *f = vulkui_current_frame(ui);
+                const VulkUITouch *touch = vulkui_touch(ui);
                 const float gap = vulkui_dp(ui, 16);
                 VulkUIColumn page = { gap, f->inset_top + gap,
                                       f->width - 2 * gap, gap };
@@ -286,14 +287,13 @@ int vulkui_main(VulkUIApp *app)
                 int i;
 
                 /* to know if what does not work is the touch or what it does */
-                if (f->touch && (f->touch->pressed || f->touch->released ||
-                                 f->touch->cancelled))
+                if (touch->pressed || touch->released || touch->cancelled)
                         say("   %s at %.0f %.0f",
-                            f->touch->pressed  ? "pressed" :
-                            f->touch->released ? "released" :
-                                                 "cancelled",
-                            (double)units(&s, f->touch->x),
-                            (double)units(&s, f->touch->y));
+                            touch->pressed  ? "pressed" :
+                            touch->released ? "released" :
+                                              "cancelled",
+                            (double)units(&s, touch->x),
+                            (double)units(&s, touch->y));
                 if (m3_button(ui, ID_TAP, button, "Tap", NULL))
                         ++taps;
                 m3_slider(ui, ID_SLIDER, bar, &slider, NULL);

@@ -300,30 +300,33 @@ jobs:
           import json, sys
           print(next(d["udid"] for all in json.load(sys.stdin)["devices"].values() for d in all))')
           xcrun simctl install booted build-ios/input/input_test.app
-          touch input-ios.txt
-          pid=$(xcrun simctl launch --stdout="$PWD/input-ios.txt" \
-            --stderr="$PWD/input-ios.txt" booted dev.trindade.vulkui.input | sed 's/.*: //')
-          # what its threads do, and the screen, when it says nothing for a while.
-          # Not after the test, that closes it
-          mkdir stuck-ios
-          (i=0
-          while sleep 5; do
-            [ $(($(date +%s) - $(stat -f %m input-ios.txt))) -lt 20 ] && continue
-            i=$((i + 1))
-            sudo sample "$pid" 1 -mayDie -file "$PWD/stuck-ios/$i.txt" > /dev/null 2>&1 || true
-            xcrun simctl io booted screenshot "stuck-ios/$i.png" > /dev/null 2>&1 || true
-            sleep 15
-          done) &
-          watcher=$!
           input="-project tests/input/ios/input.xcodeproj -scheme input_ios
             -destination id=$phone -derivedDataPath build-ios/xcode"
           xcodebuild build-for-testing -quiet $input
-          # not -quiet, that does not say why it failed
-          TEST_RUNNER_INPUT_LOG="$PWD/input-ios.txt" xcodebuild test-without-building $input ||
-            (kill $watcher; cat input-ios.txt; exit 1)
-          kill $watcher
-          cat input-ios.txt
-          xcrun simctl terminate booted dev.trindade.vulkui.input
+          mkdir stuck-ios
+          # it does not fail every time
+          for try in 1 2 3 4; do
+            : > input-ios.txt
+            pid=$(xcrun simctl launch --stdout="$PWD/input-ios.txt" \
+              --stderr="$PWD/input-ios.txt" booted dev.trindade.vulkui.input | sed 's/.*: //')
+            # what its threads do, and the screen, when it says nothing for a while.
+            # Not after the test, that closes it
+            (i=0
+            while sleep 5; do
+              [ $(($(date +%s) - $(stat -f %m input-ios.txt))) -lt 20 ] && continue
+              i=$((i + 1))
+              sudo sample "$pid" 1 -mayDie -file "$PWD/stuck-ios/$try-$i.txt" > /dev/null 2>&1 || true
+              xcrun simctl io booted screenshot "stuck-ios/$try-$i.png" > /dev/null 2>&1 || true
+              sleep 15
+            done) &
+            watcher=$!
+            # not -quiet, that does not say why it failed
+            TEST_RUNNER_INPUT_LOG="$PWD/input-ios.txt" xcodebuild test-without-building $input ||
+              (kill $watcher; cat input-ios.txt; exit 1)
+            kill $watcher
+            cat input-ios.txt
+            xcrun simctl terminate booted dev.trindade.vulkui.input || true
+          done
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.ios-input.outcome == 'failure' }}
