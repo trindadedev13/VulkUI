@@ -664,5 +664,9 @@ jobs:
             (cd "artifacts/$name" && zip -qr "$GITHUB_WORKSPACE/files/example-$name.zip" .)
           done
           cp artifacts/Examples/*.apk files
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "VulkUI ${GITHUB_REF_NAME#v}" --notes-file notes.md files/*
+          export GH_REPO="$GITHUB_REPOSITORY"
+          # the tag may have come from a release that was written in the site
+          gh release view "$GITHUB_REF_NAME" > /dev/null ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag \
+              --title "VulkUI ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release upload "$GITHUB_REF_NAME" --clobber files/*
