@@ -310,6 +310,12 @@ static bool serve(void)
                 unlock(&vulkui_desktop_lock);
                 if (finished) {
                         close_window(d);
+                        /* In macOS GLFW takes all of the events to close it, and
+                         * so what the others asked for has to be looked at
+                         * again: nothing else would wake this thread. */
+                        lock(&vulkui_desktop_lock);
+                        next = windows;
+                        unlock(&vulkui_desktop_lock);
                         continue;
                 }
                 do_job(d);
