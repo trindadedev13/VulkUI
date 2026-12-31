@@ -616,12 +616,13 @@ cmake --build build-test
 tests/ios/run.sh build-test screen
 ```
 
-`tests/pictures` takes pictures of all of the gallery: `-DGALLERY_TOUR=ON` builds one that
-goes through its pages by itself, and through other windows, and `take.sh` takes one of the
-whole screen for each thing that it shows. The VulkUI workflow does it in every system, and
-leaves them in its `Gallery` artifact, next to the gallery itself, ready to run. An artifact
-forgets what can be executed, so on Linux and macOS it needs `chmod +x gallery` first. On
-Linux it also needs GLFW (`libglfw3`), and on macOS, MoltenVK.
+`tests/pictures` takes pictures of all of the gallery, and of the example of Liquid Glass:
+`-DGALLERY_TOUR=ON` and `-DGLASS_TOUR=ON` build ones that go through all of themselves, and
+`take.sh` takes one of the whole screen for each thing that they show. The VulkUI workflow
+does it in every system, and leaves them in its `Gallery` and `LiquidGlass` artifacts, next to
+the programs themselves, ready to run. An artifact forgets what can be executed, so on Linux
+and macOS they need `chmod +x` first. On Linux they also need GLFW (`libglfw3`), and on
+macOS, MoltenVK.
 
 `tests/input` has a program that asks to be touched and typed on, in two windows. The
 workflow does it with the mouse, the finger and the keyboard of each system.

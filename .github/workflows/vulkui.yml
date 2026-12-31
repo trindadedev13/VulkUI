@@ -26,9 +26,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  GALLERY: examples/gallery
-
 jobs:
   desktop:
     strategy:
@@ -90,13 +87,16 @@ jobs:
           fi
           ctest --test-dir build --output-on-failure
 
-      - name: Make the package, and build the gallery with it
+      - name: Make the package, and build the gallery and the glass with it
         shell: bash
         run: |
           cmake --install build --config Release --prefix package
-          cmake -S "$GALLERY" -B build-gallery -DCMAKE_BUILD_TYPE=Release \
-            -DGALLERY_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
-          cmake --build build-gallery --config Release
+          for option in GALLERY GLASS; do
+            name=$(echo $option | tr A-Z a-z)
+            cmake -S examples/$name -B build-$name -DCMAKE_BUILD_TYPE=Release \
+              -D${option}_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
+            cmake --build build-$name --config Release
+          done
 
       - name: Build it without any widget
         shell: bash
@@ -152,50 +152,69 @@ jobs:
           esac
           kill %1 2> /dev/null || true
 
-      - name: Build the gallery that shows all of itself
+      - name: Build the ones that show all of themselves
         shell: bash
         run: |
-          cmake -S "$GALLERY" -B build-tour -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON \
-            -DGALLERY_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
-          cmake --build build-tour --config Release
+          for option in GALLERY GLASS; do
+            name=$(echo $option | tr A-Z a-z)
+            cmake -S examples/$name -B build-tour/$name -DCMAKE_BUILD_TYPE=Release \
+              -D${option}_TOUR=ON -D${option}_FIND_VULKUI=ON -DCMAKE_PREFIX_PATH="$PWD/package"
+            cmake --build build-tour/$name --config Release
+          done
 
-      - name: Take pictures of the gallery (Linux)
+      - name: Take pictures of them (Linux)
         if: runner.os == 'Linux'
         run: |
-          export TOUR_TAKEN="$PWD/taken.txt"
-          tests/pictures/desktop.sh bash -c '
-            build-tour/gallery > tour.txt 2>&1 &
-            tests/pictures/take.sh tour.txt pictures import -window root'
+          for name in gallery glass; do
+            export name TOUR_TAKEN="$PWD/taken-$name.txt"
+            tests/pictures/desktop.sh bash -c '
+              build-tour/$name/$name > tour-$name.txt 2>&1 &
+              tests/pictures/take.sh tour-$name.txt pictures/$name import -window root'
+          done
 
-      - name: Take pictures of the gallery (macOS)
+      - name: Take pictures of them (macOS)
         if: runner.os == 'macOS'
         run: |
           export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
-          export TOUR_TAKEN="$PWD/taken.txt"
-          build-tour/gallery > tour.txt 2>&1 &
-          tests/pictures/take.sh tour.txt pictures screencapture -x || (cat tour.txt; exit 1)
-          kill %1
+          for name in gallery glass; do
+            export TOUR_TAKEN="$PWD/taken-$name.txt"
+            build-tour/$name/$name > tour-$name.txt 2>&1 &
+            tests/pictures/take.sh tour-$name.txt pictures/$name screencapture -x ||
+              (cat tour-$name.txt; exit 1)
+            kill $!
+          done
 
-      - name: Take pictures of the gallery (Windows)
+      - name: Take pictures of them (Windows)
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          build-tour/Release/gallery.exe > tour.txt 2>&1 &
-          tests/pictures/take.sh tour.txt pictures pwsh -File tests/pictures/windows.ps1 ||
-            (cat tour.txt; exit 1)
+          for name in gallery glass; do
+            build-tour/$name/Release/$name.exe > tour-$name.txt 2>&1 &
+            tests/pictures/take.sh tour-$name.txt pictures/$name \
+              pwsh -File tests/pictures/windows.ps1 || (cat tour-$name.txt; exit 1)
+            kill $!
+          done
 
-      - name: Put the gallery next to its pictures
+      - name: Put the programs next to their pictures
         shell: bash
         run: |
-          case "$RUNNER_OS" in
-          Windows) cp build-gallery/Release/gallery.exe pictures ;;
-          *) cp build-gallery/gallery pictures ;;
-          esac
+          for name in gallery glass; do
+            case "$RUNNER_OS" in
+            Windows) cp build-$name/Release/$name.exe pictures/$name ;;
+            *) cp build-$name/$name pictures/$name ;;
+            esac
+          done
 
       - uses: actions/upload-artifact@v7
         with:
           name: gallery-${{ matrix.system }}
-          path: pictures
+          path: pictures/gallery
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: glass-${{ matrix.system }}
+          path: pictures/glass
           if-no-files-found: error
 
       # In the job of macOS, and not in another one, because the machines with it
@@ -211,7 +230,7 @@ jobs:
           ios = sorted(k for k in devices if "iOS" in k and devices[k])[-1]
           print(next(d["udid"] for d in devices[ios] if "iPhone" in d["name"]))')"
 
-      - name: Make the packages, and build the gallery with them (iOS)
+      - name: Make the packages, and build the gallery and the glass with them (iOS)
         id: ios
         if: ${{ runner.os == 'macOS' && !cancelled() }}
         run: |
@@ -222,15 +241,22 @@ jobs:
             cmake -S . -B "build-ios/$sdk" $ios
             cmake --build "build-ios/$sdk" --parallel
             cmake --install "build-ios/$sdk" --prefix "package-ios/$sdk"
-            cmake -S "$GALLERY" -B "build-ios/gallery-$sdk" $ios -DGALLERY_FIND_VULKUI=ON \
-              -Dvulkui_DIR="$PWD/package-ios/$sdk/lib/cmake/vulkui"
-            cmake --build "build-ios/gallery-$sdk" --parallel
+            for option in GALLERY GLASS; do
+              name=$(echo $option | tr A-Z a-z)
+              cmake -S examples/$name -B "build-ios/$name-$sdk" $ios -D${option}_FIND_VULKUI=ON \
+                -Dvulkui_DIR="$PWD/package-ios/$sdk/lib/cmake/vulkui"
+              cmake --build "build-ios/$name-$sdk" --parallel
+            done
           done
           cmake -S tests/ios -B build-ios/test $ios
           cmake --build build-ios/test --parallel
-          cmake -S "$GALLERY" -B build-ios/tour $ios -DGALLERY_TOUR=ON -DGALLERY_FIND_VULKUI=ON \
-            -Dvulkui_DIR="$PWD/package-ios/iphonesimulator/lib/cmake/vulkui"
-          cmake --build build-ios/tour --parallel
+          for option in GALLERY GLASS; do
+            name=$(echo $option | tr A-Z a-z)
+            cmake -S examples/$name -B build-ios/tour/$name $ios -D${option}_TOUR=ON \
+              -D${option}_FIND_VULKUI=ON \
+              -Dvulkui_DIR="$PWD/package-ios/iphonesimulator/lib/cmake/vulkui"
+            cmake --build build-ios/tour/$name --parallel
+          done
           cmake -S tests/input -B build-ios/input $ios
           cmake --build build-ios/input --parallel
           mkdir apps
@@ -275,36 +301,51 @@ jobs:
           cat input-ios.txt
           xcrun simctl terminate booted dev.trindade.vulkui.input
 
-      - name: Take pictures of the gallery (iOS)
+      - name: Take pictures of them (iOS)
         id: ios-pictures
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
           xcrun simctl terminate booted dev.trindade.vulkui.gallery || true
-          xcrun simctl install booted build-ios/tour/gallery.app
-          touch tour-ios.txt
-          export TOUR_TAKEN="$PWD/taken-ios.txt" SIMCTL_CHILD_TOUR_TAKEN="$PWD/taken-ios.txt"
-          xcrun simctl launch --stdout="$PWD/tour-ios.txt" --stderr="$PWD/tour-ios.txt" \
-            booted dev.trindade.vulkui.gallery
-          tests/pictures/take.sh tour-ios.txt pictures-ios xcrun simctl io booted screenshot
+          for name in gallery glass; do
+            xcrun simctl install booted build-ios/tour/$name/$name.app
+            touch tour-ios-$name.txt
+            export TOUR_TAKEN="$PWD/taken-ios-$name.txt"
+            export SIMCTL_CHILD_TOUR_TAKEN="$TOUR_TAKEN"
+            xcrun simctl launch --stdout="$PWD/tour-ios-$name.txt" \
+              --stderr="$PWD/tour-ios-$name.txt" booted dev.trindade.vulkui.$name
+            tests/pictures/take.sh tour-ios-$name.txt pictures-ios/$name \
+              xcrun simctl io booted screenshot || (cat tour-ios-$name.txt; exit 1)
+            xcrun simctl terminate booted dev.trindade.vulkui.$name
+          done
 
-      - name: Put the gallery next to its pictures (iOS)
+      - name: Put the programs next to their pictures (iOS)
         if: ${{ !cancelled() && steps.ios-pictures.outcome == 'success' }}
         run: | # in .zip and .ipa, or the program could not be executed after the artifact
-          ditto -c -k --keepParent apps/gallery.app pictures-ios/gallery-simulator.zip
-          mkdir build-ios/Payload # for an iPhone, and not signed
-          mv build-ios/gallery-iphoneos/gallery.app build-ios/Payload
-          ditto -c -k --keepParent build-ios/Payload pictures-ios/gallery-unsigned.ipa
+          mv build-ios/glass-iphonesimulator/glass.app apps
+          for name in gallery glass; do
+            ditto -c -k --keepParent apps/$name.app pictures-ios/$name/$name-simulator.zip
+            mkdir -p build-ios/$name/Payload # for an iPhone, and not signed
+            mv build-ios/$name-iphoneos/$name.app build-ios/$name/Payload
+            ditto -c -k --keepParent build-ios/$name/Payload pictures-ios/$name/$name-unsigned.ipa
+          done
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.ios-pictures.outcome == 'success' }}
         with:
           name: gallery-ios
-          path: pictures-ios
+          path: pictures-ios/gallery
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.ios-pictures.outcome == 'success' }}
+        with:
+          name: glass-ios
+          path: pictures-ios/glass
           if-no-files-found: error
 
   web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       EMSDK_VERSION: 7.0.5 # the same as in docs.yml
     steps:
@@ -331,13 +372,16 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
             node tests/web.js build
 
-      - name: Make the package, and build the gallery with it
+      - name: Make the package, and build the gallery and the glass with it
         run: |
           . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           cmake --install build --prefix package
-          emcmake cmake -S "$GALLERY" -B build-gallery -DCMAKE_BUILD_TYPE=Release \
-            -DGALLERY_FIND_VULKUI=ON -Dvulkui_DIR="$PWD/package/lib/cmake/vulkui"
-          cmake --build build-gallery
+          for option in GALLERY GLASS; do
+            name=$(echo $option | tr A-Z a-z)
+            emcmake cmake -S examples/$name -B build-$name -DCMAKE_BUILD_TYPE=Release \
+              -D${option}_FIND_VULKUI=ON -Dvulkui_DIR="$PWD/package/lib/cmake/vulkui"
+            cmake --build build-$name
+          done
 
       - uses: actions/upload-artifact@v7
         with:
@@ -345,26 +389,36 @@ jobs:
           path: package
           if-no-files-found: error
 
-      - name: Take pictures of the gallery
+      - name: Take pictures of them
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends xvfb imagemagick x11-utils dbus-x11 \
             xfwm4 xfdesktop4 xfce4-panel xfce4-settings elementary-xfce-icon-theme \
             greybird-gtk-theme librsvg2-common
           . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          emcmake cmake -S "$GALLERY" -B build-tour -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON \
-            -DGALLERY_FIND_VULKUI=ON -Dvulkui_DIR="$PWD/package/lib/cmake/vulkui" \
-            -DCMAKE_C_FLAGS=-DHOLD=12 # the driver of Chrome is slow
-          cmake --build build-tour
-          NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
-            tests/pictures/desktop.sh \
-            node tests/pictures/web.js build-tour pictures import -window root
-          cp build-gallery/gallery.{html,js,wasm} pictures
+          for option in GALLERY GLASS; do
+            name=$(echo $option | tr A-Z a-z)
+            emcmake cmake -S examples/$name -B build-tour/$name -DCMAKE_BUILD_TYPE=Release \
+              -D${option}_TOUR=ON -D${option}_FIND_VULKUI=ON \
+              -Dvulkui_DIR="$PWD/package/lib/cmake/vulkui" \
+              -DCMAKE_C_FLAGS=-DHOLD=12 # the driver of Chrome is slow
+            cmake --build build-tour/$name
+            NODE_PATH="$RUNNER_TEMP/web/node_modules" CHROME="$(command -v google-chrome)" \
+              tests/pictures/desktop.sh \
+              node tests/pictures/web.js build-tour/$name pictures/$name import -window root
+            cp build-$name/$name.{html,js,wasm} pictures/$name
+          done
 
       - uses: actions/upload-artifact@v7
         with:
           name: gallery-web
-          path: pictures
+          path: pictures/gallery
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: glass-web
+          path: pictures/glass
           if-no-files-found: error
 
   android:
@@ -407,7 +461,7 @@ jobs:
               -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR="lib/$abi"
             cmake --build "build/$abi" --parallel
             cmake --install "build/$abi" --prefix package
-            cmake -S "$GALLERY" -B "build-gallery/$abi" $android \
+            cmake -S examples/gallery -B "build-gallery/$abi" $android \
               -DCMAKE_BUILD_TYPE=Release -DGALLERY_FIND_VULKUI=ON \
               -Dvulkui_DIR="$PWD/package/lib/$abi/cmake/vulkui"
             cmake --build "build-gallery/$abi"
@@ -439,18 +493,21 @@ jobs:
           path: apks
           if-no-files-found: error
 
-      - name: Build the gallery that shows all of itself
-        working-directory: examples/gallery
+      - name: Build the ones that show all of themselves
         run: | # for the processor of the emulator
-          sed -i 's/arm64-v8a/x86_64/g' project.yml
-          # it also opens other windows
+          # the gallery also opens other windows
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" \/>\n&/' \
-            AndroidManifest.xml
-          cmake -S . -B .build/x86_64 -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-26 \
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
-            -DCMAKE_BUILD_TYPE=Release -DGALLERY_TOUR=ON
-          vapk run .
-          mv .build/signed.apk "$GITHUB_WORKSPACE/tour.apk"
+            examples/gallery/AndroidManifest.xml
+          for option in GALLERY GLASS; do
+            name=$(echo $option | tr A-Z a-z)
+            cd "$GITHUB_WORKSPACE/examples/$name"
+            sed -i 's/arm64-v8a/x86_64/g' project.yml
+            cmake -S . -B .build/x86_64 -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-26 \
+              -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+              -DCMAKE_BUILD_TYPE=Release -D${option}_TOUR=ON
+            vapk run .
+            mv .build/signed.apk "$GITHUB_WORKSPACE/tour-$name.apk"
+          done
 
       - name: Build the test of the finger and the keyboard
         working-directory: tests/input
@@ -496,25 +553,43 @@ jobs:
             (adb logcat -d | grep -iE 'vulkui|vulkan|input_test|DEBUG' | tail -n 60; exit 1)
           adb uninstall dev.trindade.vulkui.input
 
-      - name: Take pictures of the gallery
+      - name: Take pictures of them
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb install tour.apk
-          adb shell appops set dev.trindade.vulkui.gallery SYSTEM_ALERT_WINDOW allow
-          adb logcat -c
-          adb logcat -v raw -s tour > tour.txt &
-          adb shell am start -W -n dev.trindade.vulkui.gallery/android.app.NativeActivity
-          tests/pictures/take.sh tour.txt pictures bash -c 'adb exec-out screencap -p > "$1"' - ||
-            (adb logcat -d | grep -iE 'vulkui|vulkan|gallery|DEBUG' | tail -n 60; tail emulator.txt; exit 1)
-          cp apks/gallery.apk pictures
+          for name in gallery glass; do
+            package=dev.trindade.vulkui.$name
+            adb install tour-$name.apk
+            [ $name = glass ] || adb shell appops set $package SYSTEM_ALERT_WINDOW allow
+            adb logcat -c
+            adb logcat -v raw -s tour > tour-$name.txt &
+            adb shell am start -W -n $package/android.app.NativeActivity
+            tests/pictures/take.sh tour-$name.txt pictures/$name \
+              bash -c 'adb exec-out screencap -p > "$1"' - ||
+              (adb logcat -d | grep -iE 'vulkui|vulkan|gallery|DEBUG' | tail -n 60; tail emulator.txt; exit 1)
+            kill $!
+            adb uninstall $package
+            cp apks/$name.apk pictures/$name
+          done
 
       - uses: actions/upload-artifact@v7
         with:
           name: gallery-android
-          path: pictures
+          path: pictures/gallery
           if-no-files-found: error
 
-  pictures: # all of them, and the programs, in one artifact, with a folder for each system
+      - uses: actions/upload-artifact@v7
+        with:
+          name: glass-android
+          path: pictures/glass
+          if-no-files-found: error
+
+  pictures: # all of them, and the program, in one artifact, with a folder for each system
+    strategy:
+      matrix:
+        include:
+          - { name: Gallery, pattern: gallery-* }
+          - { name: LiquidGlass, pattern: glass-* }
+    name: pictures (${{ matrix.name }})
     needs: [desktop, web, android]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -522,7 +597,7 @@ jobs:
     steps:
       - uses: actions/upload-artifact/merge@v7
         with:
-          name: Gallery
-          pattern: gallery-*
+          name: ${{ matrix.name }}
+          pattern: ${{ matrix.pattern }}
           separate-directories: true # and the others stay, for when only a
           # part of the jobs runs again
