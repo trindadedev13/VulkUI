@@ -126,7 +126,7 @@ typedef struct VulkUIWindow {
          * system choose the place. */
         float x, y, width, height;
         /* What is not drawn shows what is behind; if not, or if the system can
-         * not do it (X11), the background of the theme. */
+         * not do it (X11 without a compositor), the background of the theme. */
         bool transparent;
         /* in Android and iOS, always */
         bool frameless; /* without title nor borders: see vulkui_window_handle() */
@@ -159,8 +159,17 @@ void vulkui_window_resize(VulkUIApp *, float width, float height);
 /* Blurs what the other programs show behind the window, by a radius in dp; 0 stops
  * it. It is in all of the window, whose corners have the other radius. For each
  * frame: false while the system does not do it, and then what is there should be
- * drawn opaque. Only in Android 12 or later, where the phone and the user want it:
- * it is off when it saves battery. */
+ * drawn opaque. Who has it:
+ *
+ *      Android   12 or later, if the phone can and it is not saving battery
+ *      Windows   10 or later, with the transparency of its settings
+ *      macOS     always
+ *      Linux     KDE: the others have none, or only the one that the user sets
+ *      iOS       always, over the program itself
+ *      browser   over the page, if .frameless
+ *
+ * In Windows, macOS, Linux and iOS the system chooses the radius. It is off if the
+ * user asked for less transparency. */
 bool vulkui_window_blur(VulkUIApp *, float radius, float corner);
 
 /* Brings the window of vulkui_main() to the front, or runs it again if it was

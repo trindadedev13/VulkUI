@@ -70,6 +70,8 @@ void vulkui_app_text(VulkUIApp *, VulkUIEventKind, const char *text);
 void vulkui_app_key(VulkUIApp *, int key, unsigned mods);
 /* closes the current surface, if any, and opens another one */
 void vulkui_app_attach(VulkUIApp *);
+/* what the program has behind everything is dark, for what the system puts there */
+bool vulkui_app_is_dark(const VulkUIApp *);
 /* after vulkui_main() */
 void vulkui_app_close(VulkUIApp *);
 /* a whole file, to be freed, or NULL */

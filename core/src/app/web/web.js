@@ -41,7 +41,9 @@ addToLibrary({
       };
       V.dark = matchMedia("(prefers-color-scheme: dark)");
       V.still = matchMedia("(prefers-reduced-motion: reduce)");
+      V.solid = matchMedia("(prefers-reduced-transparency: reduce)");
       V.dark.addEventListener("change", wake);
+      V.solid.addEventListener("change", wake);
       addEventListener("languagechange", () => all(V.SETTINGS));
       addEventListener("pagehide", () => all(V.LEAVE));
       document.addEventListener("visibilitychange", () => {
@@ -384,6 +386,23 @@ addToLibrary({
     const win = VulkUIWeb.windows.get(app);
 
     if (win) win.handle = [x, y, w, h];
+  },
+
+  vulkui_js_blur__deps: ["$VulkUIWeb"],
+  vulkui_js_blur: (app, radius, corner) => {
+    const V = VulkUIWeb;
+    const w = V.windows.get(app);
+    const prefix = CSS.supports("backdrop-filter", "blur(1px)") ? "" : "-webkit-";
+    const on = !!w?.box && radius > 0 && !V.solid.matches &&
+      CSS.supports(prefix + "backdrop-filter", "blur(1px)");
+    const wanted = on ? `${radius} ${corner}` : "";
+
+    if (!w || (w.blur || "") === wanted) return on;
+    w.blur = wanted;
+    // it is only inside of the corners
+    w.canvas.style.borderRadius = on ? corner + "px" : "";
+    w.canvas.style.setProperty(prefix + "backdrop-filter", on ? `blur(${radius}px)` : "");
+    return on;
   },
 
   vulkui_js_focus__deps: ["$VulkUIWeb"],

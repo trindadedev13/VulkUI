@@ -102,18 +102,34 @@ VULKUI_THREAD(run, arg)
 - (void)moveTo:(CGPoint)place;
 - (void)resizeTo:(CGSize)size;
 - (void)place;
+/* a corner of less than 0 is without it */
+- (void)blurWithCorner:(CGFloat)corner dark:(bool)dark;
+- (void)close;
 @end
+
+@interface VulkUIView ()
+/* It is behind the view, in the same place: what is inside of a view is drawn over
+ * its layer. NULL without it. */
+@property(nonatomic) UIVisualEffectView *blur;
+@end
+
+static void bring(VulkUIView *view, UIView *parent)
+{
+        if (view.blur)
+                [parent bringSubviewToFront:view.blur];
+        [parent bringSubviewToFront:view];
+}
 
 /* the ones that want to be on top stay there */
 static void raise_view(VulkUIView *view, UIView *parent)
 {
         VulkUIIOS *s;
 
-        [parent bringSubviewToFront:view];
+        bring(view, parent);
         for (s = windows; s; s = s->next)
                 if (s->view && s->config.run && s->config.on_top &&
                     s->view != (__bridge void *)view)
-                        [parent bringSubviewToFront:(__bridge UIView *)s->view];
+                        bring((__bridge VulkUIView *)s->view, parent);
 }
 
 @implementation VulkUIView {
@@ -262,6 +278,7 @@ static void raise_view(VulkUIView *view, UIView *parent)
                                                          r.size.height),
                                  all.origin.y);
         self.frame = r;
+        self.blur.frame = r;
         if (self.layer.shadowOpacity > 0)
                 self.layer.shadowPath =
                         [UIBezierPath bezierPathWithRect:self.bounds].CGPath;
@@ -278,6 +295,34 @@ static void raise_view(VulkUIView *view, UIView *parent)
 {
         _size = size;
         [self place];
+}
+
+/* how much it blurs is up to iOS */
+- (void)blurWithCorner:(CGFloat)corner dark:(bool)dark
+{
+        UIBlurEffectStyle style = dark ?
+                UIBlurEffectStyleSystemUltraThinMaterialDark :
+                UIBlurEffectStyleSystemUltraThinMaterialLight;
+
+        if (corner < 0) {
+                [self.blur removeFromSuperview];
+                self.blur = nil;
+                return;
+        }
+        if (!self.blur) {
+                self.blur = [[UIVisualEffectView alloc] initWithFrame:self.frame];
+                self.blur.userInteractionEnabled = NO;
+                self.blur.clipsToBounds = YES;
+                [self.superview insertSubview:self.blur belowSubview:self];
+        }
+        self.blur.effect = [UIBlurEffect effectWithStyle:style];
+        self.blur.layer.cornerRadius = corner;
+}
+
+- (void)close
+{
+        [self.blur removeFromSuperview];
+        [self removeFromSuperview];
 }
 
 - (void)didMoveToWindow
@@ -462,7 +507,7 @@ static void close_view(VulkUIIOS *s)
         unlock(&vulkui_ios_lock);
         if (s->started)
                 thread_join(s->thread);
-        [(__bridge VulkUIView *)s->view removeFromSuperview];
+        [(__bridge VulkUIView *)s->view close];
         if (s->view)
                 CFRelease(s->view);
         condition_close(&s->changed);
@@ -470,6 +515,32 @@ static void close_view(VulkUIIOS *s)
         free(s->typed);
         free(s);
         vulkui_wake_all(NULL); /* they may show if it is open */
+}
+
+static void do_blur(VulkUIIOS *s)
+{
+        /* the user may turn it off in the settings */
+        bool can = !UIAccessibilityIsReduceTransparencyEnabled(), on, dark;
+        float corner;
+
+        lock(&vulkui_ios_lock);
+        on = can && s->want_radius > 0 && s->config.run && s->config.blur &&
+             s->config.transparent;
+        if (!s->want_blur && on == s->blurred) {
+                unlock(&vulkui_ios_lock);
+                return;
+        }
+        corner = s->want_corner;
+        dark = s->want_dark;
+        s->want_blur = false;
+        if (s->blurred != on) { /* what it draws depends on it */
+                s->blurred = on;
+                s->woken = true;
+                condition_tell(&s->changed);
+        }
+        unlock(&vulkui_ios_lock);
+        [(__bridge VulkUIView *)s->view blurWithCorner:on ? corner : -1
+                                                  dark:dark];
 }
 
 static void do_wishes(VulkUIIOS *s)
@@ -491,6 +562,7 @@ static void do_wishes(VulkUIIOS *s)
                 [view moveTo:to];
         if (size)
                 [view resizeTo:wanted];
+        do_blur(s);
         if (keyboard)
                 vulkui_ios_keyboard_update(s);
 }
@@ -651,10 +723,21 @@ void vulkui_window_handle(VulkUIApp *app, VulkUIRect r)
 
 bool vulkui_window_blur(VulkUIApp *app, float radius, float corner)
 {
-        (void)app;
-        (void)radius;
-        (void)corner;
-        return false;
+        VulkUIIOS *s = (VulkUIIOS *)app;
+        bool dark = vulkui_app_is_dark(app), on;
+
+        lock(&vulkui_ios_lock);
+        on = s->blurred && radius > 0;
+        if (s->want_radius != radius || s->want_corner != corner ||
+            s->want_dark != dark) {
+                s->want_radius = radius;
+                s->want_corner = corner;
+                s->want_dark = dark;
+                s->want_blur = true;
+                vulkui_ios_wake_main();
+        }
+        unlock(&vulkui_ios_lock);
+        return on;
 }
 
 void vulkui_window_move(VulkUIApp *app, float x, float y)
