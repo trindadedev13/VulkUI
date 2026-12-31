@@ -302,13 +302,14 @@ jobs:
           xcrun simctl install booted build-ios/input/input_test.app
           input="-project tests/input/ios/input.xcodeproj -scheme input_ios
             -destination id=$phone -derivedDataPath build-ios/xcode"
-          xcodebuild build-for-testing -quiet $input
           mkdir stuck-ios
           # it does not fail every time
           for try in 1 2 3 4; do
             : > input-ios.txt
             pid=$(xcrun simctl launch --stdout="$PWD/input-ios.txt" \
               --stderr="$PWD/input-ios.txt" booted dev.trindade.vulkui.input | sed 's/.*: //')
+            # with the program open, that has to live with a busy computer
+            xcodebuild build-for-testing -quiet $input
             # what its threads do, and the screen, when it says nothing for a while.
             # Not after the test, that closes it
             (i=0

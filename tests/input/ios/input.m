@@ -86,6 +86,41 @@
                 XCTFail(@"it can not %@", line);
 }
 
+- (NSUInteger)touchesIn:(NSString *)path
+{
+        NSString *log = [NSString stringWithContentsOfFile:path
+                                                  encoding:NSUTF8StringEncoding
+                                                     error:nil];
+
+        return [log componentsSeparatedByString:@"   released at"].count - 1;
+}
+
+/* leaves the program and comes back, and it has to go on. The place it touches
+ * has nothing that input_test asks for */
+- (void)leaveAndTouch:(NSString *)path
+{
+        XCUICoordinate *nothing =
+                [_app coordinateWithNormalizedOffset:CGVectorMake(0.5, 0.7)];
+
+        for (int i = 0; i < 5; ++i) {
+                NSUInteger before = [self touchesIn:path];
+                NSDate *since;
+
+                [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+                /* also before it ends leaving */
+                [NSThread sleepForTimeInterval:i * 0.4];
+                [_app activate];
+                [nothing tap];
+                since = [NSDate date];
+                while ([self touchesIn:path] == before) {
+                        XCTAssertLessThan(
+                                -since.timeIntervalSinceNow, WAIT,
+                                @"no touch after coming back %d times", i + 1);
+                        [NSThread sleepForTimeInterval:0.2];
+                }
+        }
+}
+
 - (void)testInput
 {
         NSString *path = NSProcessInfo.processInfo.environment[@"INPUT_LOG"];
@@ -96,6 +131,7 @@
         _app = [[XCUIApplication alloc]
                 initWithBundleIdentifier:@"dev.trindade.vulkui.input"];
         [_app activate]; /* this alone can take a minute */
+        [self leaveAndTouch:path];
         last = [NSDate date];
         while (-last.timeIntervalSinceNow < WAIT) {
                 NSString *log =
