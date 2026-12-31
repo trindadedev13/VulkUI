@@ -131,6 +131,7 @@ typedef struct VulkUIWindow {
         /* in Android and iOS, always */
         bool frameless; /* without title nor borders: see vulkui_window_handle() */
         bool on_top; /* of the other windows, even without the focus */
+        bool blur; /* it will use vulkui_window_blur(); with transparent */
 } VulkUIWindow;
 
 /* the user may allow it, or not, at any time */
@@ -155,6 +156,12 @@ void vulkui_window_handle(VulkUIApp *, VulkUIRect);
 /* in dp; in Android and iOS it never leaves the screen */
 void vulkui_window_move(VulkUIApp *, float x, float y);
 void vulkui_window_resize(VulkUIApp *, float width, float height);
+/* Blurs what the other programs show behind the window, by a radius in dp; 0 stops
+ * it. It is in all of the window, whose corners have the other radius. For each
+ * frame: false while the system does not do it, and then what is there should be
+ * drawn opaque. Only in Android 12 or later, where the phone and the user want it:
+ * it is off when it saves battery. */
+bool vulkui_window_blur(VulkUIApp *, float radius, float corner);
 
 /* Brings the window of vulkui_main() to the front, or runs it again if it was
  * closed. */

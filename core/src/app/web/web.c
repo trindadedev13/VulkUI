@@ -524,6 +524,14 @@ void vulkui_window_handle(VulkUIApp *app, VulkUIRect r)
         vulkui_js_handle((VulkUIWeb *)app, r.x, r.y, r.w, r.h);
 }
 
+bool vulkui_window_blur(VulkUIApp *app, float radius, float corner)
+{
+        (void)app;
+        (void)radius;
+        (void)corner;
+        return false;
+}
+
 void vulkui_window_move(VulkUIApp *app, float x, float y)
 {
         vulkui_js_move((VulkUIWeb *)app, x, y);

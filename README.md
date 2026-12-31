@@ -336,7 +336,8 @@ A program can open as many as it wants. On Linux, Windows and macOS they are win
 any other; in Android they float over the other apps, as the ones of a floating
 `Service`, next to the one on the whole screen; in a browser,
 [over the page](https://trindadedev13.github.io/VulkUI/examples/floating/), and on iOS, which lets no
-program draw over the others, only over the program itself:
+program draw over the others, only over the program itself. From Android 12 on,
+`vulkui_window_blur()` blurs what is behind one, as glass:
 
 ```c
 // The loop of the other window. data is the .data of VulkUIWindow.

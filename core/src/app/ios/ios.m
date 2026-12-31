@@ -649,6 +649,14 @@ void vulkui_window_handle(VulkUIApp *app, VulkUIRect r)
         unlock(&vulkui_ios_lock);
 }
 
+bool vulkui_window_blur(VulkUIApp *app, float radius, float corner)
+{
+        (void)app;
+        (void)radius;
+        (void)corner;
+        return false;
+}
+
 void vulkui_window_move(VulkUIApp *app, float x, float y)
 {
         VulkUIIOS *s = (VulkUIIOS *)app;
