@@ -285,6 +285,15 @@ int vulkui_main(VulkUIApp *app)
                 VulkUIColumn list;
                 int i;
 
+                /* to know if what does not work is the touch or what it does */
+                if (f->touch && (f->touch->pressed || f->touch->released ||
+                                 f->touch->cancelled))
+                        say("   %s at %.0f %.0f",
+                            f->touch->pressed  ? "pressed" :
+                            f->touch->released ? "released" :
+                                                 "cancelled",
+                            (double)units(&s, f->touch->x),
+                            (double)units(&s, f->touch->y));
                 if (m3_button(ui, ID_TAP, button, "Tap", NULL))
                         ++taps;
                 m3_slider(ui, ID_SLIDER, bar, &slider, NULL);
