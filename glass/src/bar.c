@@ -24,11 +24,12 @@ void glass_large_title(VulkUI *ui, VulkUIColumn *c, const char *text)
 int glass_top_bar(VulkUI *ui, VulkUIID id, const GlassTopBar *o)
 {
         const GlassTheme *t = glass_theme(ui);
-        float w = ui->frame.width, side = vulkui_dp(ui, BUTTON);
+        float w = ui->frame.width - o->left, side = vulkui_dp(ui, BUTTON);
         float margin = vulkui_dp(ui, MARGIN), seen = 1, used = 0;
-        VulkUIRect line = { margin, ui->frame.inset_top + vulkui_dp(ui, 4),
+        VulkUIRect line = { o->left + margin,
+                            ui->frame.inset_top + vulkui_dp(ui, 4),
                             w - 2 * margin, side };
-        VulkUIRect edge = { 0, 0, w,
+        VulkUIRect edge = { o->left, 0, w,
                             glass_top_bar_height(ui) + vulkui_dp(ui, 16) };
         int hit = -1;
 

@@ -127,6 +127,7 @@ typedef struct GlassTopBar {
         /* With the id of a list that starts with glass_large_title(): the title
          * only appears here after that one is gone. */
         VulkUIID list;
+        float left; /* pixels of that side that something else covers */
 } GlassTopBar;
 
 #define GLASS_BACK (-2)
