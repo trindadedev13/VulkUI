@@ -35,8 +35,6 @@ enum {
         ID_COLORS = 200
 };
 
-enum { TAB_GLASS, TAB_CONTROLS, TAB_SETTINGS };
-
 /* 0: the blue of the system */
 static const uint32_t accents[] = { 0,        0x34C759, 0xFF8D28,
                                     0xFF2D55, 0xCB30E0, 0x6155F5 };
@@ -190,10 +188,15 @@ static void draw_glass_tab(Demo *d, VulkUI *ui, VulkUIRect area)
 
 /* ---- the lists ---- */
 
+VulkUIID demo_list(int tab)
+{
+        return ID_LIST + ((VulkUIID)tab << 16);
+}
+
 static VulkUIColumn list_begin(VulkUI *ui, VulkUIRect area, int tab,
                                const char *title)
 {
-        VulkUIID id = ID_LIST + ((VulkUIID)tab << 16);
+        VulkUIID id = demo_list(tab);
         float margin = vulkui_dp(ui, 16);
         VulkUIColumn c;
 
@@ -209,7 +212,7 @@ static VulkUIColumn list_begin(VulkUI *ui, VulkUIRect area, int tab,
 
 static void list_end(VulkUI *ui, int tab, VulkUIColumn *c, const char *title)
 {
-        VulkUIID id = ID_LIST + ((VulkUIID)tab << 16);
+        VulkUIID id = demo_list(tab);
 
         c->y += glass_tab_bar_height(ui);
         vulkui_scroll_end(ui, id, c);

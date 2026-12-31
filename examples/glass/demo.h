@@ -4,6 +4,8 @@
 
 #include <vulkui/glass.h>
 
+enum { TAB_GLASS, TAB_CONTROLS, TAB_SETTINGS };
+
 /* everything that the program remembers */
 typedef struct Demo {
         int tab;
@@ -27,5 +29,7 @@ typedef struct Demo {
 
 Demo demo_start(void);
 void demo_draw(Demo *, VulkUI *);
+/* what scrolls in a tab, for vulkui_scroll_to() */
+VulkUIID demo_list(int tab);
 
 #endif

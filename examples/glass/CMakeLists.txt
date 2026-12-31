@@ -2,11 +2,22 @@
 cmake_minimum_required(VERSION 3.22)
 project(vulkui_glass_example LANGUAGES C)
 
-if(NOT TARGET vulkui)
+option(GLASS_FIND_VULKUI "Use a VulkUI package instead of the source" OFF)
+if(GLASS_FIND_VULKUI)
+  find_package(vulkui REQUIRED)
+elseif(NOT TARGET vulkui)
   add_subdirectory(../.. vulkui)
 endif()
 
-set(SOURCES demo.c main.c)
+option(GLASS_TOUR "It goes through all of it by itself: see tests/pictures" OFF)
+set(SOURCES demo.c)
+if(GLASS_TOUR)
+  list(APPEND SOURCES ../../tests/pictures/glass.c
+    ../../tests/pictures/view.c)
+  include_directories(.)
+else()
+  list(APPEND SOURCES main.c)
+endif()
 if(ANDROID)
   add_library(glass SHARED ${SOURCES})
   target_link_options(glass PRIVATE
