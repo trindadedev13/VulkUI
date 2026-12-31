@@ -162,7 +162,9 @@ void vulkui_window_resize(VulkUIApp *, float width, float height);
  * drawn opaque. Who has it:
  *
  *      Android   12 or later, if the phone can and it is not saving battery
- *      Windows   10 or later, with the transparency of its settings
+ *      Windows   10 or later, if the driver lets a window of Vulkan be
+ *                transparent; the corners are the ones of Windows 11, of 8 dp,
+ *                and in 10 there are none
  *      macOS     always
  *      Linux     KDE: the others have none, or only the one that the user sets
  *      iOS       always, over the program itself

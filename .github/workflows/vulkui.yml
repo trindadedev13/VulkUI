@@ -177,6 +177,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
+          # the runner has it on, and then there is no blur
+          defaults write com.apple.universalaccess reduceTransparency -bool false
           for name in gallery glass adaptive; do
             export TOUR_TAKEN="$PWD/taken-$name.txt"
             build-tour/$name/$name > tour-$name.txt 2>&1 &

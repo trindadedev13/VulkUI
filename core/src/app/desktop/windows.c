@@ -4,14 +4,18 @@
  * The documented one, DWMWA_SYSTEMBACKDROP_TYPE, is only in Windows 11 and goes
  * away when the window loses the focus, where one that floats spends its life. This
  * is what the taskbar uses, from Windows 10 on. */
-#include <math.h>
-
 #include "desktop.h"
 
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 
+#include <dwmapi.h>
+
 #define WCA_ACCENT_POLICY 19
+/* DWMWA_WINDOW_CORNER_PREFERENCE, that older SDKs do not have */
+#define CORNER_PREFERENCE 33
+#define CORNER_DEFAULT 0
+#define CORNER_ROUND 2
 
 typedef enum AccentState {
         ACCENT_DISABLED = 0,
@@ -56,23 +60,6 @@ bool vulkui_desktop_can_blur(void)
         return on != 0 && find_function();
 }
 
-/* It is in all of the window, so what is out of the corners is cut away. With a
- * title Windows already does its own. */
-static void cut_corners(HWND window, GLFWwindow *w, const VulkUIBlur *b)
-{
-        int corner = (int)lroundf(2 * b->corner);
-
-        if (glfwGetWindowAttrib(w, GLFW_DECORATED))
-                return;
-        /* the region is of the window from here on */
-        SetWindowRgn(window,
-                     b->radius > 0 && corner > 0 ?
-                             CreateRoundRectRgn(0, 0, b->width + 1,
-                                                b->height + 1, corner, corner) :
-                             NULL,
-                     TRUE);
-}
-
 bool vulkui_desktop_blur(GLFWwindow *w, const VulkUIBlur *b)
 {
         HWND window = glfwGetWin32Window(w);
@@ -84,8 +71,13 @@ bool vulkui_desktop_blur(GLFWwindow *w, const VulkUIBlur *b)
                                              .kind = WCA_ACCENT_POLICY,
                                              .data = &accent,
                                              .size = sizeof accent });
+        DWORD corners = b->radius > 0 && b->corner > 0 ? CORNER_ROUND :
+                                                         CORNER_DEFAULT;
 
-        cut_corners(window, w,
-                    ok ? b : &(VulkUIBlur){ .width = b->width });
+        /* It is in all of the window, and a region does not cut it. Windows 11
+         * has corners of its own, of 8 dp; the others fail here. */
+        if (!glfwGetWindowAttrib(w, GLFW_DECORATED))
+                DwmSetWindowAttribute(window, CORNER_PREFERENCE, &corners,
+                                      sizeof corners);
         return ok && b->radius > 0;
 }

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../internal.h"
 #include "desktop.h"
 
 #define WIDTH 420
@@ -531,6 +532,8 @@ bool vulkui_window_blur(VulkUIApp *app, float radius, float corner)
         VulkUIDesktop *d = (VulkUIDesktop *)app;
         bool dark = vulkui_app_is_dark(app), on;
 
+        if (!vulkui_is_transparent(app->ui))
+                radius = 0; /* nobody would see it */
         lock(&vulkui_desktop_lock);
         on = d->blurred && radius > 0;
         if (d->want_radius != radius || d->want_corner != corner ||
