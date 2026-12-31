@@ -56,6 +56,13 @@ M3State *m3_state(const VulkUI *known)
         return m;
 }
 
+const M3Widgets *m3_widgets(const VulkUI *ui)
+{
+        const M3State *m = m3_state(ui);
+
+        return m ? m->widgets : NULL;
+}
+
 void vulkui_set_theme(VulkUI *ui, const VulkUITheme *t)
 {
         M3State *m = m3_state(ui);
