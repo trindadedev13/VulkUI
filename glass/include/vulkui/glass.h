@@ -171,6 +171,8 @@ typedef struct GlassField {
         bool flat; /* on something that is already glass */
         VulkUIIcon end; /* on the right while it is empty: VULKUI_ICON_MIC */
         bool *end_clicked;
+        VulkUIInput input;
+        bool error; /* what is there is not valid: a red line around it */
 } GlassField;
 
 /* see vulkui_editor() */

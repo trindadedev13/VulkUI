@@ -19,10 +19,14 @@ bool glass_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text, size_t size,
 
         o = o ? o : &plain;
         editor.password = o->password;
+        editor.kind = o->input;
         if (o->flat)
                 vulkui_draw_rect(ui, r, r.h / 2, t->fill);
         else
                 glass_surface(ui, r, r.h / 2, GLASS_REGULAR);
+        if (o->error)
+                vulkui_draw_outline(ui, r, r.h / 2, vulkui_dp_exact(ui, 1.5f),
+                                    t->red);
         in.x += side;
         in.w -= 2 * side;
         if (o->icon) {
