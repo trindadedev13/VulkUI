@@ -13,6 +13,8 @@ VulkUI: [`docs`](docs).
 
 - All the components of Material 3 Expressive, with the sizes, colors, shapes and
   animations that they have in Jetpack Compose.
+- [Liquid Glass](#liquid-glass), the look of iOS 26, in every system; and
+  [one program with the look of each one](#the-look-of-each-system).
 - A theme from any color, the way Material You makes it, or your own.
 - Material 3 is a module: without it, there is a core to draw your own widgets.
 - Lists that scroll, cards that grow with what is in them, sheets and dialogs.
@@ -153,9 +155,11 @@ loaded when the program runs.
 
 ## Liquid Glass
 
+![Five screens of the example: two drops of glass that melt together over a photo, a menu, a sheet, the controls, and the dark glass](docs/web/glass.png)
+
 [`vulkui/glass.h`](glass/include/vulkui/glass.h) has widgets that look and move as the
-ones of iOS 26 and macOS 26, in every system. They blur what is behind them, bend it near
-their edges, and grow under the finger:
+ones of iOS 26 and macOS 26, in every system: Android, Windows, Linux and the browser too.
+It is a module of its own, `vulkui::glass`, that does not need the one of Material:
 
 ```c
 #include <vulkui/app.h>
@@ -173,22 +177,64 @@ glass_tab_bar(ui, ID_TABS, &(GlassTabBar){ .items = tabs, .n = 3 }, &tab);
 | Material | regular, clear and prominent pieces, and two that melt together as drops |
 | Buttons | with an icon and a text, groups in a single piece, only a text |
 | Choosing | switch, slider and segmented control, with a knob that turns into a lens |
-| Bars | the tab bar that floats, with a round button next to it; the top bar, that shows the large title of a list when it is gone |
-| Contents | grouped lists, text and search fields, progress |
+| Bars | the tab bar that floats, with badges and a round button next to it; the top bar, that shows the large title of a list when it is gone |
+| Contents | grouped lists, the card of an account, text and search fields, progress |
 | Over the rest | menus that grow from their button, alerts, sheets |
 
-The colors follow the light or dark theme of the system; `glass_set_theme()` changes that
-and the accent. [`examples/glass`](examples/glass) shows all of it.
+### What the glass does
 
-It is made with `vulkui_draw_glass()`, of the core, that any widget can use. To see what is
-behind, the GPU has to stop and copy that part of the screen. Pieces that do not cover each
-other share a copy, and a program without glass pays nothing. If the screen cannot be
-copied, the glass is a plain translucent color.
+- **It blurs and bends what is behind it.** Near its edges it is curved, as a real piece,
+  and the colors separate a bit there. A light goes around the edge.
+- **It follows what is behind.** The dark one gets darker over something light, so that
+  what is written on it can always be read.
+- **It is liquid.** Two pieces that get close become one, as drops of water.
+- **It moves with the finger.** A button grows and stretches towards it, and shines where
+  it is touched. The knob of a switch, of a slider or of the tab bar comes out of its
+  place as a lens, and what is under it is seen larger:
+
+![Two drops that melt, the lens of the tab bar, and the knobs of a slider and of a switch while a finger holds them](docs/web/glass-touch.png)
+
+The colors follow the light or dark theme of the system. `glass_set_theme()` changes that,
+and the accent:
+
+```c
+glass_set_theme(ui, GLASS_DARK, 0x34C759); // always dark, and green
+```
+
+### Glass of your own
+
+The widgets are made with `vulkui_draw_glass()`, of the core, that needs no module:
+
+```c
+VulkUIGlass glass = {
+        .tint = vulkui_with_alpha(vulkui_rgb(0xFFFFFF), 0.2f),
+        .blur = vulkui_dp(ui, 8),        // how far the colors spread
+        .bevel = vulkui_dp(ui, 14),      // how wide the curved edge is
+        .refraction = vulkui_dp(ui, 24), // how much it bends there
+        .dispersion = 0.3f,              // how much the colors separate
+        .shine = 0.6f,                   // the light on the edge
+};
+
+vulkui_draw_glass(ui, r, vulkui_dp(ui, 24), &glass);
+vulkui_label(ui, VULKUI_GLASS_BODY, r, VULKUI_CENTER, white, "Mine", true);
+```
+
+### What it costs
+
+To see what is behind, the GPU has to stop and copy that part of the screen, and make
+smaller versions of it for the blur. Pieces that do not cover each other share a copy, and
+a program without glass pays nothing. If the screen cannot be copied, the glass is a plain
+translucent color.
+
+[`examples/glass`](examples/glass) shows all of it, and is what is in the pictures. The
+font of Apple is not free, so it uses the one of the system where it runs, or yours.
 
 ## The look of each system
 
 With [`vulkui/adaptive.h`](adaptive/include/vulkui/adaptive.h) the same program is of Liquid
-Glass on macOS and iOS, and of Material 3 everywhere else:
+Glass on macOS and iOS, and of Material 3 everywhere else. Here is one, side by side:
+
+![The same three screens twice, with Material 3 and with Liquid Glass: a form, the settings and a dialog to choose the time](docs/web/adaptive.png)
 
 ```c
 #include <vulkui/adaptive.h>
@@ -216,6 +262,10 @@ Everything called `vulkui_` changes, so a program never has to ask which one it 
 | `vulkui_tabs()` | segments | tabs |
 | `vulkui_checkbox()`, `vulkui_radio()`, `vulkui_chip()` | a round mark, a capsule | the ones of Material |
 | `vulkui_date_picker()`, `vulkui_time_picker()` | a calendar and wheels | a calendar and a clock |
+
+Where the screen is wide, the places of the program go to the left by themselves:
+
+![The same settings in a wide screen: a rail in Material 3 and a panel in Liquid Glass](docs/web/adaptive-wide.png)
 
 And buttons, switches, sliders, fields, search, sheets, the drawer, progress, badges... The
 colors of `vulkui_theme()` change with them. A whole screen is:
