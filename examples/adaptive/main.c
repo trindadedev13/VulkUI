@@ -8,7 +8,7 @@ int vulkui_main(VulkUIApp *app)
 {
         VulkUI *ui =
                 vulkui_open(app, &(VulkUIAppConfig){ .title = "Adaptive" });
-        Form form = { .backup = true, .quality = 0.6f };
+        Form form = form_start();
 
         while (vulkui_next_frame(app))
                 form_draw(&form, ui);

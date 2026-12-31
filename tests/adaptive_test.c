@@ -95,70 +95,274 @@ static void picture(const char *name)
         check(headless_save(ui, path), name);
 }
 
-static void test_look(VulkUILook which, const char *name)
+/* scrolls the page until a text is away from the bars; gives where it is */
+static bool see(const char *text, float *x, float *y)
+{
+        VulkUIID list = form_list(form.place);
+        float at, limit = 0;
+
+        vulkui_scroll_offset(ui, list, &limit);
+        for (at = 0;; at += 300) {
+                vulkui_scroll_to(ui, list, at < limit ? at : limit);
+                settle();
+                if (vulkui_find_text(ui, text, x, y) && *y > 450 && *y < 1980)
+                        return true;
+                if (at >= limit)
+                        break;
+        }
+        check(false, text);
+        return false;
+}
+
+static void tap_in_page(const char *text)
+{
+        float x, y;
+
+        if (see(text, &x, &y))
+                tap(x, y);
+}
+
+static void top(void)
+{
+        vulkui_scroll_to(ui, form_list(form.place), 0);
+        settle();
+}
+
+static void drag(float x, float y, float to_x, float to_y)
+{
+        int i;
+
+        finger(x, y, true, false);
+        for (i = 1; i <= 8; ++i)
+                finger(x + (to_x - x) * (float)i / 8,
+                       y + (to_y - y) * (float)i / 8, false, false);
+        for (i = 0; i < 8; ++i) /* it stops there */
+                finger(to_x, to_y, false, false);
+        finger(to_x, to_y, false, true);
+        settle();
+}
+
+static void test_album(void)
 {
         float x = 0, y = 0;
 
-        look = name;
-        form = (Form){ .look = which, .quality = 0.5f };
-        frame.dark = false;
-        settle();
-        check(vulkui_is_glass(ui) == (which == VULKUI_LOOK_GLASS), "the look");
-        picture("form");
-
-        vulkui_find_text(ui, "Backup", &x, &y);
-        tap(1080 - 48 - 48 - 80, y);
-        check(form.backup, "the switch");
-        /* the slider is the next one in the card */
-        finger(540, y + 180, true, false);
-        finger(700, y + 180, false, false);
-        finger(800, y + 180, false, false);
-        finger(800, y + 180, false, true);
-        settle();
-        check(form.quality > 0.65f && form.quality < 0.95f, "the slider");
-        tap_text("Everywhere");
+        picture("album");
+        if (see("Backup", &x, &y)) {
+                tap(1080 - 48 - 48 - 80, y);
+                check(!form.backup, "the switch");
+                /* the slider is the next one in the card */
+                drag(540, y + 180, 800, y + 180);
+                check(form.quality > 0.65f && form.quality < 0.95f,
+                      "the slider");
+        }
+        tap_in_page("Everywhere");
         check(form.plan == 1, "an option");
-        tap(540, y - 180);
+        tap_in_page("Name of the album");
         vulkui_edit_insert(ui, "Trip");
         settle();
         check(strcmp(form.name, "Trip") == 0, "the field");
         vulkui_focus(ui, 0);
+        tap_in_page("Notes");
+        vulkui_edit_insert(ui, "One\nTwo");
         settle();
-        tap_text("Not now");
+        check(strcmp(form.notes, "One\nTwo") == 0, "a field with lines");
+        picture("lines");
+        vulkui_focus(ui, 0);
+        tap_in_page("Not now");
+        check(!form.saved, "a button that is off");
 
-        tap_text("Save");
+        tap_in_page("Save");
         check(form.saved == 1 && form.sheet && shows("Saved"), "the sheet");
         picture("sheet");
         tap_text("Done");
         check(!form.sheet && !shows("Saved"), "its button closes it");
-        tap_text("Save");
+        check(form.message && shows("The album was saved"), "the message");
+        picture("message");
+        tap_text("Undo");
+        check(!form.message, "and its action");
+        tap_in_page("Save");
         tap(540, 200);
-        check(!form.sheet && !shows("Saved"), "and a tap outside");
+        check(!form.sheet && !shows("Saved"), "a tap outside of the sheet");
 
-        tap_text("Erase...");
-        check(form.dialog && shows("Erase the album?"), "the dialog");
-        picture("dialog");
+        tap_in_page("Erase...");
+        check(form.dialog && shows("Erase the album?"), "the alert");
+        picture("alert");
         tap_text("Cancel");
-        check(!form.dialog && !form.erased, "the first button");
-        tap_text("Erase...");
+        check(!form.dialog && !form.erased, "its first button");
+        tap_in_page("Erase...");
         frame.back = true;
         settle();
         check(!form.dialog && !shows("Erase the album?"), "the back button");
-        tap_text("Erase...");
-        tap(540, 200);
-        check(!form.dialog && !shows("Erase the album?"), "a tap outside");
-        tap_text("Erase...");
-        /* the button of the page has another text */
-        vulkui_find_text(ui, "Cancel", &x, &y);
-        tap(1080 - x, y);
-        check(!form.dialog && form.erased, "the second button");
+        tap_in_page("Erase...");
+        tap_text("Erase");
+        check(!form.dialog && form.erased, "its second button");
+}
 
-        frame.dark = true;
+static void test_bars(void)
+{
+        top();
+        tap(1080 - 48 - 66, 90 + 12 + 66); /* the last action */
+        check(form.menu && shows("Share"), "the menu");
+        picture("menu");
+        tap(200, 1500);
+        check(!form.menu && !shows("Share"), "a tap outside of it");
+        tap(1080 - 48 - 66, 90 + 12 + 66);
+        tap_text("Erase...");
+        check(!form.menu && form.dialog, "one of its items");
+        frame.back = true;
         settle();
+        tap(1080 - 48 - 66 - 132, 90 + 12 + 66);
+        check(form.drawer, "the drawer");
+        picture("drawer");
+        frame.back = true;
+        settle();
+        check(!form.drawer, "the back button closes it");
+        tap(1080 - 48 - 66 - 132, 90 + 12 + 66);
+        tap(200, frame.inset_top + 36 + 84 + 168 * 2);
+        check(!form.drawer && form.place == PLACE_SETTINGS, "a place in it");
+        tap(48 + 66, 90 + 12 + 66);
+        check(form.place == PLACE_ALBUM, "the arrow of the bar");
+}
+
+static void test_widgets(void)
+{
+        float x, y;
+        int i;
+
+        tap_text("Widgets");
+        check(form.place == PLACE_WIDGETS, "the navigation");
+        check(shows("4"), "a badge");
+        picture("widgets");
+        if (see("Photos", &x, &y)) {
+                tap(540, y - 180);
+                vulkui_edit_insert(ui, "sea");
+                settle();
+                check(strcmp(form.search, "sea") == 0, "the search");
+                vulkui_focus(ui, 0);
+        }
+        tap_in_page("Only the best ones");
+        check(!form.check, "the checkbox");
+        tap_in_page("By name");
+        check(form.radio == 1, "the radio button");
+        tap_in_page("Food");
+        check(form.chips[0] && form.chips[1], "a chip");
+        vulkui_scroll_to(ui, form_list(form.place), 1e6f);
+        settle();
+        picture("buttons");
+        check(vulkui_find_text(ui, "Trips", &x, &y), "the end of the page");
+        {
+                float was = form.from;
+                float group = y + 48 + 36 + 144 + 36 + 24 + 36 + 72;
+
+                y += 48 + 36 + 72; /* the range is under them */
+                drag(48 + 984 * form.to, y, 48 + 984 * 0.9f, y);
+                check(form.to > 0.8f && form.from == was, "the end of a range");
+                drag(48 + 984 * was, y, 48 + 984 * 0.5f, y);
+                check(form.from > 0.4f && form.to > 0.8f, "and its start");
+                tap(540 + 130, group);
+                check(form.clicked == 3, "a group of buttons");
+        }
+        if (see("Loading", &x, &y)) {
+                finger(x, y, true, false);
+                finger(x, y, false, true);
+        }
+        check(form.tab == 2, "a tab");
+        for (i = 0; i < 40; ++i) /* what turns there never ends */
+                run(NULL);
+        picture("loading");
+        form.tab = 0;
+        settle();
+        tap_text("New");
+        check(form.place == PLACE_ALBUM, "the floating button");
+        form.tab = 1;
+        tap_text("Widgets");
+        picture("days");
+        tap_in_page("22");
+        check(form.date.year == 2027 && form.date.month == 3 &&
+                      form.date.day == 22,
+              "a day");
+        form.tab = 0;
+}
+
+static void test_settings(void)
+{
+        float x, y, was;
+
+        tap_text("Settings");
+        check(form.place == PLACE_SETTINGS, "the last place");
+        picture("settings");
+        if (see("Wi-Fi", &x, &y)) {
+                tap(1080 - 48 - 48 - 80, y);
+                check(!form.wifi, "a switch in a row");
+        }
+        tap_in_page("Language");
+        check(shows("Spanish"), "what one chooses from");
+        picture("select");
+        tap_text("Spanish");
+        check(form.language == 2 && !shows("Portuguese"), "one of them");
+
+        tap_in_page("Date");
+        check(form.ask_date, "the dialog of a date");
+        picture("date");
+        tap_text("11");
+        check(form.date.day == 22, "nothing changes yet");
+        tap_text("OK");
+        check(!form.ask_date && form.date.day == 11 && form.date.month == 3,
+              "its button");
+        tap_in_page("Date");
+        tap_text("Cancel");
+        check(!form.ask_date && form.date.day == 11, "the other one");
+
+        tap_in_page("Time");
+        check(form.ask_time, "the dialog of a time");
+        picture("time");
+        if (vulkui_is_glass(ui)) { /* the wheels: from 9:41 to 11:41 */
+                vulkui_find_text(ui, "09", &x, &y);
+                x = 540 - 280; /* the first column */
+                drag(x, 1100, x, 1100 - 2 * 108);
+        }
+        tap_text("OK");
+        check(!form.ask_time && form.time.minute == 41 &&
+                      form.time.hour == (vulkui_is_glass(ui) ? 11 : 9),
+              "and its button");
+
+        top();
+        was = 700;
+        finger(540, was, true, false);
+        for (y = was; y < was + 900; y += 60)
+                finger(540, y, false, false);
+        picture("pull");
+        finger(540, y, false, true);
+        check(form.refreshing, "pulling the list");
+        frame.time += 3;
+        settle();
+        check(!form.refreshing, "until it is there");
+
+        if (see("Always dark", &x, &y))
+                tap(1080 - 48 - 48 - 80, y);
         check(vulkui_theme(ui)->dark, "the dark theme");
-        picture("dark");
+        top();
+        picture("settings-dark");
+        form.place = PLACE_WIDGETS;
+        settle();
+        picture("widgets-dark");
+        form.place = PLACE_ALBUM;
+        settle();
+        picture("album-dark");
+}
+
+static void test_look(VulkUILook which, const char *name)
+{
+        look = name;
+        form = form_start();
+        form.look = which;
         frame.dark = false;
         settle();
+        check(vulkui_is_glass(ui) == (which == VULKUI_LOOK_GLASS), "the look");
+        test_album();
+        test_bars();
+        test_widgets();
+        test_settings();
 }
 
 static void test_choice(void)
@@ -170,7 +374,8 @@ static void test_choice(void)
         apple = true;
 #endif
         look = "choice";
-        form = (Form){ .look = VULKUI_LOOK_SYSTEM };
+        form = form_start();
+        form.place = PLACE_SETTINGS;
         settle();
         check(vulkui_is_glass(ui) == apple, "glass only in the ones of Apple");
         vulkui_begin(ui, &frame);

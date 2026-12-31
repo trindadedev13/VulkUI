@@ -139,6 +139,15 @@ async function glass() {
   assert.deepStrictEqual(problems, []);
 }
 
+async function adaptive() {
+  const problems = [];
+  const { browser, page } = await open("examples/adaptive/adaptive.html", GPU, problems);
+
+  await until("draws the one of Material", async () => (await look(page)).colors > 100);
+  await browser.close();
+  assert.deepStrictEqual(problems, []);
+}
+
 async function docs() {
   const problems = [];
   const { browser, page } = await open("docs/index.html", GPU, problems);
@@ -179,7 +188,7 @@ async function without() {
 
 server.listen(0, async () => {
   try {
-    await Promise.all([gallery(), floating(), glass(), docs(), without()]);
+    await Promise.all([gallery(), floating(), glass(), adaptive(), docs(), without()]);
   } catch (e) {
     console.error(e);
     process.exitCode = 1;
