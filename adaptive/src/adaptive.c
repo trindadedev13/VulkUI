@@ -2,13 +2,36 @@
 /* Which look, and its theme. */
 #include "adaptive.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/em_js.h>
+
+/* an iPad says that it is a Mac */
+EM_JS(int, vulkui_browser_of_apple, (void), {
+        return / Macintosh | iPhone | iPad | iPod /.test(navigator.userAgent) ?
+                       1 :
+                       0;
+});
+#endif
+
+static bool is_apple(void)
+{
+#if defined(__APPLE__) /* macOS and iOS */
+        return true;
+#elif defined(__EMSCRIPTEN__)
+        static int known; /* 1: no; 2: yes */
+
+        if (!known)
+                known = 1 + vulkui_browser_of_apple();
+        return known == 2;
+#else
+        return false;
+#endif
+}
+
 static bool wants_glass(VulkUILook look)
 {
-#ifdef __APPLE__ /* macOS and iOS */
-        return look != VULKUI_LOOK_MATERIAL;
-#else
-        return look == VULKUI_LOOK_GLASS;
-#endif
+        return look == VULKUI_LOOK_GLASS ||
+               (look == VULKUI_LOOK_SYSTEM && is_apple());
 }
 
 /* The roles of Material 3 with the colors of Apple, for what is drawn with

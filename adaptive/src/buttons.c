@@ -110,6 +110,67 @@ bool vulkui_floating_button(VulkUI *ui, VulkUIID id, VulkUIRect area,
         return glass_button(ui, id, r, icon, label, GLASS_PROMINENT);
 }
 
+/* one capsule with a line between the two parts */
+static bool glass_split(VulkUI *ui, VulkUIID id, VulkUIRect r,
+                        const char *label, VulkUIButtonKind kind, bool *open)
+{
+        const GlassTheme *t = glass_theme(ui);
+        VulkUIID more = vulkui_sub_id(id, 1);
+        bool main = kind == VULKUI_PRIMARY;
+        VulkUIColor color = main                  ? t->on_accent :
+                            kind == VULKUI_DANGER ? t->red :
+                                                    t->label;
+        VulkUIRect first = r, second = r, line;
+        VulkUIMark mark = vulkui_mark(ui);
+        float radii[4] = { r.h / 2, 0, 0, r.h / 2 }, held, turn;
+        bool clicked;
+
+        second.w = fminf(r.h, r.w / 2);
+        first.w = r.w - second.w;
+        second.x += first.w;
+        clicked = vulkui_clicked(ui, id, first);
+        if (vulkui_clicked(ui, more, second))
+                *open = !*open;
+        glass_surface(ui, r, r.h / 2, main ? GLASS_PROMINENT : GLASS_REGULAR);
+        /* which one the finger is on */
+        held = vulkui_spring(ui, id, PART_ON, vulkui_is_held(ui, id) ? 1 : 0,
+                             VULKUI_SPRING_FLAT);
+        vulkui_draw_corners(ui, first, radii, vulkui_faded(t->fill, held));
+        held = vulkui_spring(ui, more, PART_ON,
+                             vulkui_is_held(ui, more) || *open ? 1 : 0,
+                             VULKUI_SPRING_FLAT);
+        radii[1] = radii[2] = r.h / 2;
+        radii[0] = radii[3] = 0;
+        vulkui_draw_corners(ui, second, radii, vulkui_faded(t->fill, held));
+        line = vulkui_middle((VulkUIRect){ second.x, r.y, 0, r.h },
+                             fmaxf(1, vulkui_dp(ui, 1)), r.h * 0.5f);
+        vulkui_draw_rect(ui, line, 0, vulkui_faded(color, 0.25f));
+        vulkui_label(ui, VULKUI_GLASS_BODY, first, VULKUI_CENTER, color, label,
+                     true);
+        turn = vulkui_spring(ui, more, PART_OPEN, *open ? VULKUI_PI : 0,
+                             VULKUI_SPRING_FLAT);
+        vulkui_icon_at(ui, VULKUI_ICON_KEYBOARD_ARROW_DOWN,
+                       second.x + second.w * 0.46f, r.y + r.h / 2,
+                       vulkui_dp(ui, 22), turn, color);
+        glass_give(ui, id, mark, r);
+        return clicked;
+}
+
+bool vulkui_split_button(VulkUI *ui, VulkUIID id, VulkUIRect r,
+                         const char *label, VulkUIButtonKind kind, bool *open)
+{
+        M3Button look = { .style = kind == VULKUI_PRIMARY ? M3_FILLED :
+                                                            M3_TONAL };
+
+        if (vulkui_is_glass(ui))
+                return glass_split(ui, id, r, label, kind, open);
+        if (kind == VULKUI_DANGER) {
+                look.container = vulkui_theme(ui)->error_container;
+                look.content = vulkui_theme(ui)->on_error_container;
+        }
+        return m3_split_button(ui, id, r, label, open, &look);
+}
+
 /* ---- choosing ---- */
 
 static void draw_label(VulkUI *ui, VulkUIRect r, float used, const char *label)
@@ -125,7 +186,7 @@ static void draw_label(VulkUI *ui, VulkUIRect r, float used, const char *label)
 
 /* a circle with a mark, as where Apple lets one choose many things */
 static bool glass_check(VulkUI *ui, VulkUIID id, VulkUIRect r,
-                        const char *label, bool on, bool one)
+                        const char *label, bool on, bool one, bool mixed)
 {
         const GlassTheme *t = glass_theme(ui);
         float size = vulkui_dp(ui, 26), x = r.x + vulkui_dp(ui, 16);
@@ -145,8 +206,10 @@ static bool glass_check(VulkUI *ui, VulkUIID id, VulkUIRect r,
                 if (one)
                         vulkui_draw_circle(ui, x, y, k * 0.42f, t->on_accent);
                 else
-                        vulkui_icon_at(ui, VULKUI_ICON_CHECK, x, y, k * 1.45f,
-                                       0, t->on_accent);
+                        vulkui_icon_at(ui,
+                                       mixed ? VULKUI_ICON_REMOVE :
+                                               VULKUI_ICON_CHECK,
+                                       x, y, k * 1.45f, 0, t->on_accent);
         }
         draw_label(ui, r, vulkui_dp(ui, 38), label);
         return clicked;
@@ -159,13 +222,30 @@ bool vulkui_checkbox(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
         VulkUIRect box = { r.x, r.y, w, r.h };
 
         if (vulkui_is_glass(ui)) {
-                bool clicked = glass_check(ui, id, r, label, *on, false);
+                bool clicked = glass_check(ui, id, r, label, *on, false, false);
 
                 *on ^= clicked;
                 return clicked;
         }
         draw_label(ui, r, w, label);
         return m3_checkbox(ui, id, box, on, &(M3Toggle){ .row = r });
+}
+
+bool vulkui_mixed_checkbox(VulkUI *ui, VulkUIID id, VulkUIRect r,
+                           const char *label, VulkUICheck state)
+{
+        float w = vulkui_dp(ui, 48);
+        VulkUIRect box = { r.x, r.y, w, r.h };
+
+        if (vulkui_is_glass(ui))
+                return glass_check(ui, id, r, label, state != VULKUI_UNCHECKED,
+                                   false, state == VULKUI_MIXED);
+        draw_label(ui, r, w, label);
+        return m3_tristate_checkbox(ui, id, box,
+                                    state == VULKUI_MIXED   ? M3_MIXED :
+                                    state == VULKUI_CHECKED ? M3_ON :
+                                                              M3_OFF,
+                                    &(M3Toggle){ .row = r });
 }
 
 bool vulkui_radio(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
@@ -175,7 +255,7 @@ bool vulkui_radio(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
         VulkUIRect box = { r.x, r.y, w, r.h };
 
         if (vulkui_is_glass(ui))
-                return glass_check(ui, id, r, label, selected, true);
+                return glass_check(ui, id, r, label, selected, true, false);
         draw_label(ui, r, w, label);
         return m3_radio_button(ui, id, box, selected, &(M3Toggle){ .row = r });
 }

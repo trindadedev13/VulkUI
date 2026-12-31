@@ -107,3 +107,80 @@ void vulkui_tooltip(VulkUI *ui, VulkUIID widget, VulkUIRect anchor,
 {
         m3_tooltip(ui, widget, anchor, text);
 }
+
+/* the popover of Apple */
+static bool popover(VulkUI *ui, VulkUIID id, VulkUIRect anchor,
+                    const VulkUIRichTooltip *o, bool *open)
+{
+        const GlassTheme *t = glass_theme(ui);
+        VulkUILayer what = { .id = id,
+                             .entrance = ENTER_GROWING,
+                             .level = LEVEL_TOOLTIP };
+        float pad = vulkui_dp(ui, 18), w, text, title = 0, button = 0;
+        VulkUIRect r, in;
+        bool clicked = false;
+
+        if (!*open)
+                return false;
+        w = vulkui_text_width(ui, VULKUI_GLASS_SUBHEADLINE, o->text);
+        if (o->title) {
+                w = fmaxf(w,
+                          vulkui_bold_width(ui, VULKUI_GLASS_BODY, o->title));
+                title = vulkui_line_height(ui, VULKUI_GLASS_BODY) +
+                        vulkui_dp(ui, 4);
+        }
+        if (o->action) {
+                w = fmaxf(w,
+                          vulkui_bold_width(ui, VULKUI_GLASS_BODY, o->action));
+                button = vulkui_dp(ui, 40);
+        }
+        w = vulkui_clamp(w + 1, vulkui_dp(ui, 60),
+                         fminf(vulkui_dp(ui, 300),
+                               ui->frame.width - vulkui_dp(ui, 16) - 2 * pad));
+        text = vulkui_lines_height(ui, VULKUI_GLASS_SUBHEADLINE, w, o->text,
+                                   false, 0);
+        r = m3_next_to(ui, anchor, w + 2 * pad,
+                       title + text + button + 2 * pad -
+                               (o->action ? vulkui_dp(ui, 6) : 0),
+                       vulkui_dp(ui, 8));
+        what.panel = r;
+        what.pivot_x = anchor.x + anchor.w / 2;
+        what.pivot_y = r.y < anchor.y ? r.y + r.h : r.y;
+        if (!vulkui_layer_begin(ui, &what))
+                return false;
+        vulkui_clicked(ui, id, r);
+        glass_surface(ui, r, vulkui_dp(ui, 24), GLASS_REGULAR);
+        in = (VulkUIRect){ r.x + pad, r.y + pad, w, title };
+        if (o->title)
+                vulkui_label(ui, VULKUI_GLASS_BODY, in, VULKUI_LEFT, t->label,
+                             o->title, true);
+        in.y += title;
+        in.h = text;
+        vulkui_lines(ui, VULKUI_GLASS_SUBHEADLINE, in, VULKUI_LEFT,
+                     o->title ? t->secondary : t->label, o->text, false, 0);
+        if (o->action) {
+                in.w = vulkui_bold_width(ui, VULKUI_GLASS_BODY, o->action) + 1;
+                in.y += text + vulkui_dp(ui, 2);
+                in.h = button;
+                clicked = glass_text_button(ui, vulkui_sub_id(id, 1), in,
+                                            o->action);
+        }
+        /* a tap anywhere else closes it, and still does what it does */
+        if (clicked || (vulkui_layer_is_old(ui, id) && ui->real.pressed &&
+                        !vulkui_touches(ui, r)))
+                *open = false;
+        vulkui_layer_end(ui);
+        return clicked;
+}
+
+bool vulkui_rich_tooltip(VulkUI *ui, VulkUIID id, VulkUIRect anchor,
+                         const VulkUIRichTooltip *o, bool *open)
+{
+        if (vulkui_is_glass(ui))
+                return popover(ui, id, anchor, o, open);
+        return m3_rich_tooltip(ui, id, anchor,
+                               &(M3RichTooltip){ .title = o->title,
+                                                 .text = o->text,
+                                                 .action = o->action },
+                               open);
+}

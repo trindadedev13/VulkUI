@@ -7,6 +7,7 @@ add_library(vulkui_adaptive STATIC
   src/lists.c
   src/over.c
   src/page.c
+  src/search.c
   src/widgets.c)
 add_library(vulkui::adaptive ALIAS vulkui_adaptive)
 vulkui_library(vulkui_adaptive)

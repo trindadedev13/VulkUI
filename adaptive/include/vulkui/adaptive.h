@@ -87,12 +87,17 @@ typedef struct VulkUIPage {
 VulkUIColumn vulkui_page_begin(VulkUI *, VulkUIID, const VulkUIPage *);
 int vulkui_page_end(VulkUI *, VulkUIID, VulkUIColumn *, const VulkUIPage *);
 
-/* The places of a program, at the bottom of the screen. True when *selected
- * changed. */
+/* The places of a program: at the bottom of the screen or, where it is wide, on the
+ * left. True when *selected changed. */
 bool vulkui_navigation_bar(VulkUI *, VulkUIID, const VulkUIItem *, int n,
                            int *selected);
 /* with what the system bars cover */
 float vulkui_navigation_bar_height(const VulkUI *);
+/* 0 while it is at the bottom */
+float vulkui_navigation_bar_width(const VulkUI *);
+/* What neither it nor the system covers: the area for a message or for a floating
+ * button. */
+VulkUIRect vulkui_page_area(const VulkUI *, bool navigation);
 
 /* A panel that comes from the left while *open is true; changes it when it is
  * closed. If it returns true draw what goes in it, and call vulkui_drawer_end(). */
@@ -110,6 +115,10 @@ int vulkui_tabs(VulkUI *, VulkUIID, VulkUIRect, const char *const *labels,
 
 bool vulkui_icon_button(VulkUI *, VulkUIID, VulkUIRect, VulkUIIcon,
                         VulkUIButtonKind, bool enabled);
+/* With another one at its end that opens a menu: changes *open. True when the first
+ * one is clicked. */
+bool vulkui_split_button(VulkUI *, VulkUIID, VulkUIRect, const char *label,
+                         VulkUIButtonKind, bool *open);
 /* A few icons, or texts, side by side. The one that was clicked, or -1. */
 int vulkui_button_group(VulkUI *, VulkUIID, VulkUIRect, const VulkUIItem *,
                         int n);
@@ -127,6 +136,15 @@ bool vulkui_floating_button(VulkUI *, VulkUIID, VulkUIRect area, VulkUIIcon,
  * clicked. */
 bool vulkui_checkbox(VulkUI *, VulkUIID, VulkUIRect, const char *label,
                      bool *on);
+typedef enum VulkUICheck {
+        VULKUI_UNCHECKED,
+        VULKUI_CHECKED,
+        VULKUI_MIXED /* only some of what it stands for */
+} VulkUICheck;
+
+/* true when clicked */
+bool vulkui_mixed_checkbox(VulkUI *, VulkUIID, VulkUIRect, const char *label,
+                           VulkUICheck);
 bool vulkui_radio(VulkUI *, VulkUIID, VulkUIRect, const char *label,
                   bool selected);
 /* Something that is on or off, in a line with others. True when clicked. 32 dp
@@ -144,6 +162,13 @@ bool vulkui_select(VulkUI *, VulkUIID, VulkUIRect, const char *label,
 /* A field to look for something. True when the text changed. */
 bool vulkui_search(VulkUI *, VulkUIID, VulkUIRect, char *text, size_t size,
                    const char *placeholder);
+
+/* The same, that opens over the page. If it returns true draw what was found in
+ * *results, and call vulkui_search_end(). To close it, make *open false. */
+bool vulkui_search_begin(VulkUI *, VulkUIID, VulkUIRect, char *text,
+                         size_t size, bool *open, const char *placeholder,
+                         VulkUIRect *results);
+void vulkui_search_end(VulkUI *);
 
 /* ---- lists ---- */
 
@@ -225,6 +250,15 @@ VulkUIAnswer vulkui_message(VulkUI *, VulkUIID, VulkUIRect area,
  * Call it after the widget, with its id. */
 void vulkui_tooltip(VulkUI *, VulkUIID widget, VulkUIRect anchor,
                     const char *text);
+
+typedef struct VulkUIRichTooltip {
+        const char *title, *text;
+        const char *action; /* the label of a button; optional, as the title */
+} VulkUIRichTooltip;
+
+/* While *open is true. True when the action was clicked. */
+bool vulkui_rich_tooltip(VulkUI *, VulkUIID, VulkUIRect anchor,
+                         const VulkUIRichTooltip *, bool *open);
 
 /* ---- waiting ---- */
 

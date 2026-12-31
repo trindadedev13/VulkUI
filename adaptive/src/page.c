@@ -5,6 +5,46 @@
 #include "adaptive.h"
 
 #define BAR_ACTIONS 3
+/* dp, the width of the screen where the places go to its side: the classes of
+ * Compose. The panel of glass is wider, and needs more. */
+#define RAIL_FROM 600
+#define PANEL_FROM 840
+#define PANEL 232
+
+static bool on_the_side(const VulkUI *ui)
+{
+        return ui->frame.width >=
+               vulkui_dp(ui, vulkui_is_glass(ui) ? PANEL_FROM : RAIL_FROM);
+}
+
+float vulkui_navigation_bar_width(const VulkUI *ui)
+{
+        if (!on_the_side(ui))
+                return 0;
+        return vulkui_dp(ui, vulkui_is_glass(ui) ? PANEL + 8 : 80);
+}
+
+VulkUIRect vulkui_page_area(const VulkUI *ui, bool navigation)
+{
+        VulkUIRect r = { 0, 0, ui->frame.width, ui->frame.height };
+
+        if (!navigation) {
+                r.h -= ui->frame.inset_bottom;
+                return r;
+        }
+        r.x = vulkui_navigation_bar_width(ui);
+        r.w -= r.x;
+        r.h -= vulkui_navigation_bar_height(ui);
+        return r;
+}
+
+static VulkUIRect area_of(const VulkUI *ui, const VulkUIPage *o)
+{
+        VulkUIRect r = vulkui_page_area(ui, o->navigation);
+
+        r.h = ui->frame.height; /* the list goes under what is there */
+        return r;
+}
 
 static M3AppBar material_bar(VulkUIID id, const VulkUIPage *o,
                              M3Item actions[ADAPTIVE_ITEMS])
@@ -33,7 +73,7 @@ static void draw_title(VulkUI *ui, VulkUIID id, VulkUIColumn *c,
 
 VulkUIColumn vulkui_page_begin(VulkUI *ui, VulkUIID id, const VulkUIPage *o)
 {
-        VulkUIRect area = { 0, 0, ui->frame.width, ui->frame.height };
+        VulkUIRect area = area_of(ui, o);
         float margin = vulkui_dp(ui, 16), gap = vulkui_dp(ui, 12);
         M3Item actions[ADAPTIVE_ITEMS];
         M3AppBar bar;
@@ -61,7 +101,7 @@ VulkUIColumn vulkui_page_begin(VulkUI *ui, VulkUIID id, const VulkUIPage *o)
 int vulkui_page_end(VulkUI *ui, VulkUIID id, VulkUIColumn *c,
                     const VulkUIPage *o)
 {
-        VulkUIRect area = { 0, 0, ui->frame.width, ui->frame.height };
+        VulkUIRect area = area_of(ui, o);
         VulkUIID bar_id = vulkui_sub_id(id, 1);
         GlassItem glass[ADAPTIVE_ITEMS];
         M3Item actions[ADAPTIVE_ITEMS];
@@ -84,7 +124,8 @@ int vulkui_page_end(VulkUI *ui, VulkUIID id, VulkUIColumn *c,
                                                 0,
                                 .actions = glass,
                                 .n = n,
-                                .list = id }); /* GLASS_BACK is VULKUI_BACK */
+                                .list = id,
+                                .left = area.x }); /* GLASS_BACK is VULKUI_BACK */
         }
         bar = material_bar(id, o, actions);
         return m3_app_bar(ui, bar_id, area, o->title ? o->title : "", &bar);
@@ -100,10 +141,34 @@ static bool is_typing(const VulkUI *ui)
 
 float vulkui_navigation_bar_height(const VulkUI *ui)
 {
+        if (on_the_side(ui))
+                return ui->frame.inset_bottom;
         if (vulkui_is_glass(ui))
                 return is_typing(ui) ? ui->frame.inset_bottom :
                                        glass_tab_bar_height(ui);
         return m3_navigation_bar_height(ui, NULL);
+}
+
+static bool draw_panel(VulkUI *ui, VulkUIID id, const VulkUIItem *items, int n,
+                       int *selected)
+{
+        VulkUIRect r = { 0, 0, vulkui_dp(ui, PANEL), ui->frame.height };
+        VulkUIColumn c = { .x = vulkui_dp(ui, 14),
+                           .y = ui->frame.inset_top + vulkui_dp(ui, 20) };
+        int i, old = *selected;
+
+        c.w = r.w - c.x - vulkui_dp(ui, 8);
+        adaptive_drawer_panel(ui, r);
+        for (i = 0; i < n; ++i) {
+                VulkUIItem item = items[i];
+
+                item.on = i == old;
+                if (vulkui_drawer_item(ui, vulkui_sub_id(id, (uint32_t)i + 1),
+                                       vulkui_next(&c, vulkui_dp(ui, 52)),
+                                       &item))
+                        *selected = i;
+        }
+        return *selected != old;
 }
 
 bool vulkui_navigation_bar(VulkUI *ui, VulkUIID id, const VulkUIItem *items,
@@ -115,6 +180,8 @@ bool vulkui_navigation_bar(VulkUI *ui, VulkUIID id, const VulkUIItem *items,
         int clicked;
 
         if (vulkui_is_glass(ui)) {
+                if (on_the_side(ui))
+                        return draw_panel(ui, id, items, n, selected);
                 if (is_typing(ui))
                         return false;
                 n = adaptive_glass_items(glass, items, n);
@@ -123,7 +190,10 @@ bool vulkui_navigation_bar(VulkUI *ui, VulkUIID id, const VulkUIItem *items,
                                      selected);
         }
         n = adaptive_m3_items(material, items, n);
-        clicked = m3_navigation_bar(ui, id, area, material, n, *selected, NULL);
+        clicked = on_the_side(ui) ? m3_navigation_rail(ui, id, area, material,
+                                                       n, *selected, NULL) :
+                                    m3_navigation_bar(ui, id, area, material, n,
+                                                      *selected, NULL);
         if (clicked < 0 || clicked == *selected)
                 return false;
         *selected = clicked;
