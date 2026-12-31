@@ -53,8 +53,7 @@ int vulkui_main(VulkUIApp *app)
                 snprintf(label, sizeof label, "Clicked %d times", clicks);
 
                 // Draws the button, and returns true if it was clicked.
-                if (vulkui_button(ui, ID_BUTTON, place, label, VULKUI_PRIMARY,
-                                  true))
+                if (m3_button(ui, ID_BUTTON, place, label, NULL))
                         ++clicks;
         }
         return 0;
@@ -98,8 +97,8 @@ m3_checkbox(ui, ID_WIFI, r, &only_wifi, NULL);
 | Progress | lines and circles, wavy or not, the loading shape, pull to refresh |
 | Others | badges, dividers, swipe to dismiss, the 35 shapes and how one becomes another |
 
-The simple ones at the end of it (`vulkui_button()`, `vulkui_switch()`...) are the same
-components with fewer choices.
+What starts with `m3_` is always of Material 3. The ones that change with the system,
+as `vulkui_button()`, are in [another module](#the-look-of-each-system).
 
 ## Adding it to a project
 
@@ -251,7 +250,8 @@ while (vulkui_next_frame(app)) {
 }
 ```
 
-Everything called `vulkui_` changes, so a program never has to ask which one it is:
+Only the widgets of `adaptive.h` change, and all of them do, so a program never has to ask
+which one it is:
 
 | | on macOS and iOS | on the others |
 |---|---|---|
@@ -386,8 +386,13 @@ The headers are the documentation:
 | [`vulkui/webgpu.h`](core/include/vulkui/webgpu.h) | the same with a WebGPU surface, when built with Emscripten |
 
 Types are called `VulkUISomething`, functions `vulkui_something()` and constants
-`VULKUI_SOMETHING`. The components of `md3.h` start with `M3` and `m3_`, and
-the ones of `glass.h` with `Glass` and `glass_`.
+`VULKUI_SOMETHING`. The widgets have a name that tells which look they have:
+
+| | |
+| --- | --- |
+| `m3_button()`, `M3Button` | Material 3, always; in `md3.h` |
+| `glass_button()`, `GlassTabBar` | Liquid Glass, always; in `glass.h` |
+| `vulkui_button()`, `VulkUIPage` | the one of the system; in `adaptive.h` |
 
 ### Ids
 
@@ -396,7 +401,7 @@ the others on the screen. Lists add the index to a base:
 
 ```c
 // ID_DELETE has to be far from the next id, for all the items to fit.
-if (vulkui_button(ui, ID_DELETE + i, r, "Delete", VULKUI_DANGER, true))
+if (m3_button(ui, ID_DELETE + i, r, "Delete", NULL))
 ```
 
 ### Layout
@@ -407,15 +412,16 @@ and `vulkui_split()` puts things side by side:
 ```c
 // A list that scrolls, with a card in it, with a line in the card.
 VulkUIColumn list = vulkui_scroll_begin(ui, ID_LIST, area, vulkui_dp(ui, 12));
-VulkUIColumn card = vulkui_card_begin(ui, ID_CARD, &list, vulkui_dp(ui, 10));
-VulkUIRect row = vulkui_next(&card, vulkui_dp(ui, VULKUI_BUTTON_HEIGHT));
+VulkUIColumn card = m3_card_begin(ui, ID_CARD, &list, vulkui_dp(ui, 10));
+VulkUIRect row = vulkui_next(&card, vulkui_dp(ui, 48));
 
 // Two buttons in that line: parts 0 and 1, of 2.
-vulkui_button(ui, ID_NO, vulkui_split(row, 0, 2, gap), "No", VULKUI_NORMAL, true);
-vulkui_button(ui, ID_YES, vulkui_split(row, 1, 2, gap), "Yes", VULKUI_PRIMARY, true);
+m3_button(ui, ID_NO, vulkui_split(row, 0, 2, gap), "No",
+          &(M3Button){ .style = M3_TEXT });
+m3_button(ui, ID_YES, vulkui_split(row, 1, 2, gap), "Yes", NULL);
 
 // What was begun last ends first.
-vulkui_card_end(ui, ID_CARD, &list, &card);
+m3_card_end(ui, ID_CARD, &list, &card);
 vulkui_scroll_end(ui, ID_LIST, &list);
 ```
 
@@ -431,8 +437,7 @@ fraction.
 char name[64] = "";
 
 // Inside of the loop.
-vulkui_text_field(ui, ID_NAME, r, name, sizeof name,
-                  &(VulkUITextField){ .label = "Name" });
+m3_text_field(ui, ID_NAME, r, name, sizeof name, &(M3TextField){ .label = "Name" });
 ```
 
 A tap opens the keyboard of the system, and `vulkui_focus()` does it without a tap. On a
@@ -477,7 +482,7 @@ With `vulkui_typing_near()` it tells the keyboard of a phone what is around the 
 for its suggestions and corrections. The header has a whole example.
 
 `vulkui_popup_begin()` puts something small over the rest without closing the keyboard
-nor stopping what is around it, as a list of suggestions. `vulkui_scrollbar()`, of
+nor stopping what is around it, as a list of suggestions. `m3_scrollbar()`, of
 `md3.h`, goes next to any list.
 
 ### Dialogs
@@ -489,11 +494,11 @@ with an animation, and the program only has to stop drawing them:
 if (asking) {
         VulkUIRect r; // where to draw what goes in it
 
-        if (!vulkui_modal_begin(ui, ID_DIALOG, VULKUI_DIALOG, max_width, height, &r)) {
+        if (!m3_modal_begin(ui, ID_DIALOG, M3_DIALOG, max_width, height, &r)) {
                 asking = false; // a tap outside, or the back button
         } else {
                 ...
-                vulkui_modal_end(ui);
+                m3_modal_end(ui);
         }
 }
 ```
@@ -673,7 +678,7 @@ What is different there:
   but not by "force stop" nor by some manufacturers.
 - In a browser it needs WebGPU: without it, it only says so. There is no version for
   WebGL. It is only tested in Chrome.
-- Version 0.1: the API may still change. What is new in each one is in
+- What is new in each version, and what a program has to change, is in
   [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Building the examples
@@ -756,7 +761,7 @@ the screen with `vulkui_find_text()`.
 | `md3/` | all of Material 3: a file for each group of components, and the ones below. The core never includes anything of it |
 | `md3/src/module.c` | what joins it to the core, and what it remembers |
 | `md3/src/theme.c`, `hct.c`, `shapes.c`, `state.c` | the themes, their colors, the shapes, and how what is touched looks |
-| `md3/src/modal.c`, `scrollbar.c`, `widgets.c`, `color_picker.c` | sheets, dialogs, scrollbars and the simple widgets |
+| `md3/src/modal.c`, `scrollbar.c`, `color_picker.c` | sheets, dialogs, scrollbars and the choice of a color |
 | `glass/` | Liquid Glass, in the same way; `surface.c` is the material |
 | `adaptive/` | widgets that are made with the ones of `md3/` or of `glass/`, and what chooses |
 | `core/src/gpu_*.c` | the Vulkan renderer |

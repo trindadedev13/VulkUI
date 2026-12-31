@@ -355,7 +355,7 @@ EXAMPLE(time_dialog, 72)
 
 /* Cards
  * Only the box: draw what goes in it afterwards. For one that grows with its
- * contents, see `vulkui_card_begin()`. */
+ * contents, see `m3_card_begin()`. */
 EXAMPLE(cards, 128)
 {
         const char *names[] = { "Filled", "Elevated", "Outlined" };
@@ -459,7 +459,7 @@ EXAMPLE(menu, 72)
 
 /* Dialog
  * Stop showing it after any answer but `M3_WAITING`. For your own contents, see
- * `vulkui_modal_begin()`. */
+ * `m3_modal_begin()`. */
 EXAMPLE(alert, 72)
 {
         static bool asking;
