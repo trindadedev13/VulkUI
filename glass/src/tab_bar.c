@@ -18,6 +18,23 @@ float glass_tab_bar_height(const VulkUI *ui)
         return bottom_of(ui) + vulkui_dp(ui, HEIGHT + 12);
 }
 
+/* red, on the corner of the icon */
+static void draw_badge(VulkUI *ui, float x, float y, const char *text)
+{
+        const GlassTheme *t = glass_theme(ui);
+        float h = vulkui_dp(ui, text[0] ? 18 : 9), w = h;
+        VulkUIRect r;
+
+        if (text[0])
+                w = fmaxf(h, vulkui_bold_width(ui, VULKUI_GLASS_CAPTION, text) +
+                                     vulkui_dp(ui, 9));
+        r = (VulkUIRect){ x - h / 2, y - h / 2, w, h };
+        vulkui_draw_rect(ui, r, h / 2, t->red);
+        if (text[0])
+                vulkui_label(ui, VULKUI_GLASS_CAPTION, r, VULKUI_CENTER,
+                             vulkui_rgb(0xFFFFFF), text, true);
+}
+
 /* The contents of the bar, in a color of its own where the pill is. */
 static void draw_tab(VulkUI *ui, VulkUIRect r, const GlassItem *item, float on)
 {
@@ -36,6 +53,9 @@ static void draw_tab(VulkUI *ui, VulkUIRect r, const GlassItem *item, float on)
                 vulkui_label(ui, VULKUI_GLASS_CAPTION_2,
                              (VulkUIRect){ r.x, y + icon, r.w, line },
                              VULKUI_CENTER, c, item->label, on > 0.5f);
+        if (item->badge)
+                draw_badge(ui, r.x + (r.w + icon) / 2, y + icon * 0.16f,
+                           item->badge);
 }
 
 bool glass_tab_bar(VulkUI *ui, VulkUIID id, const GlassTabBar *o, int *selected)

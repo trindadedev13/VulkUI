@@ -86,6 +86,7 @@ typedef struct GlassItem {
         bool disabled;
         bool destructive; /* red */
         bool divider; /* a line before it, in a menu */
+        const char *badge; /* "" is only a dot; in the tab bar */
 } GlassItem;
 
 /* Several icons in the same piece of glass. Returns the one clicked, or -1. */
@@ -173,6 +174,7 @@ typedef struct GlassField {
         bool *end_clicked;
         VulkUIInput input;
         bool error; /* what is there is not valid: a red line around it */
+        int lines; /* there may be more than one: the text starts at the top */
 } GlassField;
 
 /* see vulkui_editor() */

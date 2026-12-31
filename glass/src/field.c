@@ -15,17 +15,21 @@ bool glass_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text, size_t size,
                                 .color = t->label,
                                 .cursor = t->accent,
                                 .touch = r };
+        float radius = r.h / 2;
         bool changed, empty;
 
         o = o ? o : &plain;
+        if (o->lines > 1)
+                radius = fminf(radius, vulkui_dp(ui, 22));
         editor.password = o->password;
+        editor.lines = o->lines > 1;
         editor.kind = o->input;
         if (o->flat)
-                vulkui_draw_rect(ui, r, r.h / 2, t->fill);
+                vulkui_draw_rect(ui, r, radius, t->fill);
         else
-                glass_surface(ui, r, r.h / 2, GLASS_REGULAR);
+                glass_surface(ui, r, radius, GLASS_REGULAR);
         if (o->error)
-                vulkui_draw_outline(ui, r, r.h / 2, vulkui_dp_exact(ui, 1.5f),
+                vulkui_draw_outline(ui, r, radius, vulkui_dp_exact(ui, 1.5f),
                                     t->red);
         in.x += side;
         in.w -= 2 * side;
@@ -34,6 +38,20 @@ bool glass_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text, size_t size,
                                icon, 0, t->label);
                 in.x += icon + vulkui_dp(ui, 8);
                 in.w -= icon + vulkui_dp(ui, 8);
+        }
+        if (editor.lines) {
+                in.y += side;
+                in.h -= 2 * side;
+                if (!(ui->edit.id == id ? ui->edit.text[0] : text[0]) &&
+                    o->placeholder)
+                        vulkui_label(
+                                ui, VULKUI_GLASS_BODY,
+                                (VulkUIRect){ in.x, in.y, in.w,
+                                              vulkui_line_height(
+                                                      ui, VULKUI_GLASS_BODY) },
+                                VULKUI_LEFT, t->secondary, o->placeholder,
+                                false);
+                return vulkui_editor(ui, id, in, text, size, &editor);
         }
         empty = text[0] == '\0' && !(ui->edit.id == id && ui->edit.text[0]);
         if (!empty || o->end)

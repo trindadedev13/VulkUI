@@ -41,6 +41,9 @@ static VulkUIRect place(const VulkUI *ui, VulkUIRect a, float w, float h)
         float bottom = f->height - fmaxf(f->inset_bottom, f->inset_keyboard);
         VulkUIRect r = { a.x, a.y, w, h };
 
+        /* the rest of a long one scrolls */
+        r.h = h = fminf(h, bottom - f->inset_top - 2 * margin);
+
         if (a.x + a.w / 2 > f->width / 2)
                 r.x = a.x + a.w - w;
         if (a.y + h > bottom - margin)
@@ -94,8 +97,11 @@ int glass_menu(VulkUI *ui, VulkUIID id, VulkUIRect anchor,
                              .entrance = ENTER_AT_ONCE,
                              .level = LEVEL_MENU,
                              .modal = *open };
+        VulkUIID list = vulkui_sub_id(id, 0x71);
+        VulkUIColumn column;
         VulkUIMark mark;
         int i, clicked = -1;
+        bool scrolls;
 
         if (!*open && seen <= 0.01f)
                 return -1;
@@ -120,7 +126,11 @@ int glass_menu(VulkUI *ui, VulkUIID id, VulkUIRect anchor,
         vulkui_change(ui, mark, &(VulkUIChange){ .fade = 1 - alpha });
         vulkui_push_round_clip(ui, now, fminf(radius, now.h / 2));
         mark = vulkui_mark(ui);
-        y = all.y + pad;
+        scrolls = height_of(ui, items, n) > all.h + 1;
+        column = (VulkUIColumn){ all.x, all.y, all.w, 0 };
+        if (scrolls)
+                column = vulkui_scroll_begin(ui, list, all, 0);
+        y = column.y + pad;
         for (i = 0; i < n; ++i) {
                 VulkUIRect r = { all.x + pad, y, all.w - 2 * pad,
                                  vulkui_dp(ui, ROW) };
@@ -143,6 +153,10 @@ int glass_menu(VulkUI *ui, VulkUIID id, VulkUIRect anchor,
                     *open)
                         clicked = i;
                 y = r.y + r.h;
+        }
+        if (scrolls) {
+                column.y = y + pad;
+                vulkui_scroll_end(ui, list, &column);
         }
         /* they come with it */
         vulkui_change(ui, mark,
