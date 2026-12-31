@@ -6,7 +6,7 @@
 
 #include "m3.h"
 
-void vulkui_color_picker_set(VulkUIColorPicker *p, uint32_t color)
+void m3_color_picker_set(M3ColorPicker *p, uint32_t color)
 {
         if (p->color == color && p->v > 0)
                 return; /* keeps the exact position of the handles */
@@ -14,7 +14,7 @@ void vulkui_color_picker_set(VulkUIColorPicker *p, uint32_t color)
         vulkui_rgb_to_hsv(color, &p->h, &p->s, &p->v);
 }
 
-static bool sat_val_square(VulkUI *ui, VulkUIColorPicker *p, VulkUIID id,
+static bool sat_val_square(VulkUI *ui, M3ColorPicker *p, VulkUIID id,
                            VulkUIRect r)
 {
         float x, y, tx, ty;
@@ -36,8 +36,7 @@ static bool sat_val_square(VulkUI *ui, VulkUIColorPicker *p, VulkUIID id,
         return changed;
 }
 
-static bool hue_strip(VulkUI *ui, VulkUIColorPicker *p, VulkUIID id,
-                      VulkUIRect r)
+static bool hue_strip(VulkUI *ui, M3ColorPicker *p, VulkUIID id, VulkUIRect r)
 {
         /* taller than the strip, to be easier to hit */
         VulkUIRect area = { r.x + r.h / 2, r.y - vulkui_dp(ui, 8), r.w - r.h,
@@ -69,7 +68,7 @@ static bool parse_hex(const char *s, uint32_t *color)
         return true;
 }
 
-static bool hex_row(VulkUI *ui, VulkUIColorPicker *p, VulkUIID id, VulkUIRect r)
+static bool hex_row(VulkUI *ui, M3ColorPicker *p, VulkUIID id, VulkUIRect r)
 {
         const VulkUITheme *t = vulkui_theme(ui);
         float line = vulkui_line_height(ui, VULKUI_BODY_LARGE);
@@ -96,7 +95,7 @@ static bool hex_row(VulkUI *ui, VulkUIColorPicker *p, VulkUIID id, VulkUIRect r)
                          t->surface_container_highest);
         if (vulkui_editor(ui, id, field, p->hex, sizeof p->hex, &editor) &&
             parse_hex(p->hex, &color) && color != p->color) {
-                vulkui_color_picker_set(p, color);
+                m3_color_picker_set(p, color);
                 changed = true;
         }
         if (ui->edit.id == id)
@@ -108,8 +107,7 @@ static bool hex_row(VulkUI *ui, VulkUIColorPicker *p, VulkUIID id, VulkUIRect r)
         return changed;
 }
 
-bool vulkui_color_picker(VulkUI *ui, VulkUIID first, VulkUIRect r,
-                         VulkUIColorPicker *p)
+bool m3_color_picker(VulkUI *ui, VulkUIID first, VulkUIRect r, M3ColorPicker *p)
 {
         VulkUIColumn c = { r.x, r.y, r.w, 0 };
         VulkUIRect square = vulkui_next(&c, vulkui_dp(ui, 168));

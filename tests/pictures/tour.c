@@ -129,9 +129,9 @@ static int run_panel(VulkUIApp *app, void *data)
                 vulkui_window_handle(app, title);
                 vulkui_label(ui, VULKUI_FONT_TITLE, title, VULKUI_CENTER,
                              vulkui_theme(ui)->on_background, "Window", false);
-                vulkui_text_field(ui, 1, vulkui_next(&page, vulkui_dp(ui, 56)),
-                                  note, sizeof note,
-                                  &(VulkUITextField){ .label = "Note" });
+                m3_text_field(ui, 1, vulkui_next(&page, vulkui_dp(ui, 56)),
+                              note, sizeof note,
+                              &(M3TextField){ .label = "Note" });
                 m3_button(ui, 2, vulkui_next(&page, vulkui_dp(ui, 40)), "Save",
                           NULL);
                 if (!stay(ui, 1, &since))

@@ -30,6 +30,8 @@ enum {
 VulkUIColumn section_begin(VulkUI *, VulkUIID, VulkUIColumn *list,
                            const char *title);
 void section_end(VulkUI *, VulkUIID, VulkUIColumn *list, const VulkUIColumn *);
+/* a switch with its label; a tap in any place of the row counts */
+bool switch_row(VulkUI *, VulkUIID, VulkUIRect, const char *label, bool *on);
 /* a small text over something */
 void caption(VulkUI *, VulkUIColumn *, const char *);
 

@@ -151,8 +151,8 @@ static void more(Gallery *g, VulkUI *ui, VulkUIColumn *list)
         m3_split_button(ui, SPLIT, r, "Send", &g->split, &look);
         m3_menu(ui, SPLIT_MENU, r, items, 3, &g->split,
                 &(M3Menu){ .expressive = true });
-        vulkui_switch(ui, TOOLBAR, vulkui_next(&c, vulkui_dp(ui, 48)),
-                      "Floating toolbar", &g->toolbar);
+        switch_row(ui, TOOLBAR, vulkui_next(&c, vulkui_dp(ui, 48)),
+                   "Floating toolbar", &g->toolbar);
         section_end(ui, MORE, list, &c);
 }
 

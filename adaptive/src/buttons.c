@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Buttons, and what is chosen, that md3.h has no short version of. */
+/* Buttons, and what is chosen, the ones that need more than a label. */
 #include <math.h>
 
 #include "adaptive.h"

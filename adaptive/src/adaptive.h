@@ -8,13 +8,11 @@
 #include "lg.h"
 #include "m3.h"
 
-/* widgets.c: the ones of md3.h, made of glass */
-extern const M3Widgets vulkui_glass_widgets;
 /* the one of vulkui_button(), with an icon or a label */
 bool adaptive_button(VulkUI *, VulkUIID, VulkUIRect, VulkUIIcon,
                      const char *label, VulkUIButtonKind, bool enabled);
 
-/* page.c and lists.c: parts of M3Widgets */
+/* page.c and lists.c: the parts of M3Skin */
 void adaptive_drawer_panel(VulkUI *, VulkUIRect);
 void adaptive_refresh(VulkUI *, VulkUIRect, float part);
 

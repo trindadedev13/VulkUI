@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  *
  * One program, with the look of each system: Liquid Glass on macOS and iOS, and
- * Material 3 everywhere else. A program that only uses what is called vulkui_,
- * here and in md3.h, does not have to know which one it is:
+ * Material 3 everywhere else. A program that only uses what is called vulkui_ does
+ * not have to know which one it is:
  *
  *      while (vulkui_next_frame(app)) {
  *              vulkui_adaptive(ui, NULL); // before any widget
@@ -11,7 +11,8 @@
  *      }
  *
  * The colors of vulkui_theme() change too, so what a program draws with them goes
- * with the rest. What is called m3_ or glass_ is always of that one.
+ * with the rest. What is called m3_ or glass_ is always of that one. Without
+ * vulkui_adaptive() all of them are of Material 3.
  *
  * It is a module, vulkui::adaptive, that brings both.
  */
@@ -50,6 +51,97 @@ void vulkui_adaptive(VulkUI *, const VulkUIAdaptive *);
 
 /* What it chose. Only for what a program draws by itself: the widgets know. */
 bool vulkui_is_glass(const VulkUI *);
+
+/* ---- the usual ones ---- */
+
+#define VULKUI_BUTTON_HEIGHT 52 /* dp, a good one */
+
+typedef enum VulkUIButtonKind {
+        VULKUI_NORMAL,
+        VULKUI_PRIMARY,
+        VULKUI_DANGER
+} VulkUIButtonKind;
+
+/* true when clicked */
+bool vulkui_button(VulkUI *, VulkUIID, VulkUIRect, const char *label,
+                   VulkUIButtonKind, bool enabled);
+
+/* A few options side by side. Returns the selected one, which is another if it
+ * was clicked. */
+int vulkui_segmented(VulkUI *, VulkUIID, VulkUIRect, const char *const *labels,
+                     int n, int selected);
+
+/* One option of a list where only one can be selected, with a description that
+ * may be NULL. True when clicked. */
+bool vulkui_option(VulkUI *, VulkUIID, VulkUIRect, const char *title,
+                   const char *description, bool selected, bool enabled);
+float vulkui_option_height(VulkUI *, float width, const char *description);
+
+/* true when it changed */
+bool vulkui_switch(VulkUI *, VulkUIID, VulkUIRect, const char *label, bool *on);
+/* value goes from 0 to 1; true while it changes */
+bool vulkui_slider(VulkUI *, VulkUIID, VulkUIRect, float *value);
+
+#define VULKUI_TEXT_FIELD_HEIGHT 56 /* dp, a good one */
+
+/* All of it is optional. */
+typedef struct VulkUITextField {
+        const char *label; /* goes to the top when there is a text */
+        const char *hint; /* shown while there is no text */
+        VulkUIInput input;
+        bool error; /* what is there is not valid */
+        VulkUIIcon icon; /* at the start */
+        bool password; /* dots instead of letters */
+        int lines; /* how many are seen, if there may be more than one: 24 dp
+                    * more for each */
+} VulkUITextField;
+
+/* A line of text. A tap on it opens the keyboard of the system. The text is
+ * changed in place; size is the one of the buffer, in bytes. True when it
+ * changed. The last parameter may be NULL.
+ *
+ *      vulkui_text_field(ui, ID_NAME, r, name, sizeof name,
+ *                        &(VulkUITextField){ .label = "Name" });
+ */
+bool vulkui_text_field(VulkUI *, VulkUIID, VulkUIRect, char *text, size_t size,
+                       const VulkUITextField *);
+
+/* A rounded box around what is drawn until vulkui_card_end(). Its height is the
+ * one of the previous frame, so it does not have to be known. */
+VulkUIColumn vulkui_card_begin(VulkUI *, VulkUIID, VulkUIColumn *parent,
+                               float gap);
+void vulkui_card_end(VulkUI *, VulkUIID, VulkUIColumn *parent,
+                     const VulkUIColumn *card);
+
+typedef enum VulkUIModal {
+        VULKUI_SHEET, /* comes from the bottom of the screen */
+        VULKUI_DIALOG /* in the center */
+} VulkUIModal;
+
+/* Something that has to be answered before going on: while it is there, what is
+ * behind does not react. It goes over the rest of the frame wherever it is
+ * called, and one may be opened from another.
+ *
+ * height is the one of the contents, and content receives where to put them.
+ * Returns false when there was a tap outside, the back button, or the sheet was
+ * dragged down: then stop showing it, and do not call vulkui_modal_end(). */
+bool vulkui_modal_begin(VulkUI *, VulkUIID, VulkUIModal, float max_width,
+                        float height, VulkUIRect *content);
+void vulkui_modal_end(VulkUI *);
+
+/* A bar that tells which part of a list is seen, and that moves it. Call it
+ * after the list, with a rectangle at its right or under it: the longest side
+ * tells the direction. Not drawn if everything fits. True while it is moved. */
+bool vulkui_scrollbar(VulkUI *, VulkUIID, VulkUIRect, VulkUIID list);
+
+#define VULKUI_COLOR_PICKER_HEIGHT M3_COLOR_PICKER_HEIGHT /* dp */
+typedef M3ColorPicker VulkUIColorPicker;
+
+/* Call before the first vulkui_color_picker(), or to change its color. */
+void vulkui_color_picker_set(VulkUIColorPicker *, uint32_t rgb);
+/* Takes 3 ids. True when the color changed. */
+bool vulkui_color_picker(VulkUI *, VulkUIID first, VulkUIRect,
+                         VulkUIColorPicker *);
 
 /* ---- a page ---- */
 

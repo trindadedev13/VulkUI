@@ -13,7 +13,7 @@
  *                      VulkUIRect r = { 40, 200, 600, 120 };
  *
  *                      // draws it, and returns true if it was clicked
- *                      if (vulkui_button(ui, 1, r, "Click", VULKUI_PRIMARY, true))
+ *                      if (m3_button(ui, 1, r, "Click", NULL))
  *                              ++clicks;
  *              }
  *              return 0;

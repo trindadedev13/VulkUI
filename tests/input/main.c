@@ -214,13 +214,11 @@ static int run_window(VulkUIApp *app, void *data)
                 vulkui_window_handle(app, title);
                 vulkui_label(ui, VULKUI_FONT_TITLE, title, VULKUI_CENTER,
                              vulkui_theme(ui)->on_background, "Drag", false);
-                if (vulkui_button(ui, ID_TAP, button, "Tap", VULKUI_PRIMARY,
-                                  true))
+                if (m3_button(ui, ID_TAP, button, "Tap", NULL))
                         ++taps;
-                vulkui_text_field(
-                        ui, ID_FIELD, field, text, sizeof text,
-                        &(VulkUITextField){ .label = "Text",
-                                            .input = VULKUI_INPUT_CODE });
+                m3_text_field(ui, ID_FIELD, field, text, sizeof text,
+                              &(M3TextField){ .label = "Text",
+                                              .input = VULKUI_INPUT_CODE });
                 switch (s.step) {
                 case 0:
                         if (asks(&s))
@@ -287,14 +285,12 @@ int vulkui_main(VulkUIApp *app)
                 VulkUIColumn list;
                 int i;
 
-                if (vulkui_button(ui, ID_TAP, button, "Tap", VULKUI_PRIMARY,
-                                  true))
+                if (m3_button(ui, ID_TAP, button, "Tap", NULL))
                         ++taps;
-                vulkui_slider(ui, ID_SLIDER, bar, &slider);
-                vulkui_text_field(
-                        ui, ID_FIELD, field, text, sizeof text,
-                        &(VulkUITextField){ .label = "Text",
-                                            .input = VULKUI_INPUT_CODE });
+                m3_slider(ui, ID_SLIDER, bar, &slider, NULL);
+                m3_text_field(ui, ID_FIELD, field, text, sizeof text,
+                              &(M3TextField){ .label = "Text",
+                                              .input = VULKUI_INPUT_CODE });
                 list = vulkui_scroll_begin(ui, ID_LIST, area, gap);
                 for (i = 0; i < 40; ++i)
                         vulkui_draw_rect(ui,

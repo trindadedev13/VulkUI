@@ -59,8 +59,8 @@ static bool draw_panel(VulkUIApp *app, VulkUI *ui, char *note, size_t size)
         if (m3_icon_button(ui, ID_SHRINK, r, VULKUI_ICON_REMOVE, NULL))
                 open = false;
 
-        vulkui_text_field(ui, ID_NOTE, vulkui_next(&page, vulkui_dp(ui, 56)),
-                          note, size, &(VulkUITextField){ .label = "Note" });
+        m3_text_field(ui, ID_NOTE, vulkui_next(&page, vulkui_dp(ui, 56)), note,
+                      size, &(M3TextField){ .label = "Note" });
         r = vulkui_next(&page, icon);
         if (m3_button(ui, ID_ADD, vulkui_split(r, 0, 2, gap), "Add", NULL))
                 add(app);
@@ -93,7 +93,7 @@ static int run_bubble(VulkUIApp *app, void *data)
                 if (open != was_open) {
                         vulkui_focus(ui, 0);
                         vulkui_window_resize(app, open ? PANEL_WIDTH : BUBBLE,
-                                            open ? PANEL_HEIGHT : BUBBLE);
+                                             open ? PANEL_HEIGHT : BUBBLE);
                 }
         }
         return 0;
@@ -165,7 +165,8 @@ static void toggle_plain(VulkUIApp *app)
 
 int vulkui_main(VulkUIApp *app)
 {
-        VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Floating" });
+        VulkUI *ui =
+                vulkui_open(app, &(VulkUIAppConfig){ .title = "Floating" });
 
         while (vulkui_next_frame(app)) {
                 const VulkUIFrame *f = vulkui_current_frame(ui);

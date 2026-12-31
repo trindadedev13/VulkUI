@@ -23,27 +23,14 @@ typedef struct M3Ripple {
 
 #define MAX_RIPPLES 8
 
-/* What draws the short widgets instead of Material 3, for another module: see
- * adaptive/. */
-typedef struct M3Widgets {
-        bool (*button)(VulkUI *, VulkUIID, VulkUIRect, const char *label,
-                       VulkUIButtonKind, bool enabled);
-        int (*segmented)(VulkUI *, VulkUIID, VulkUIRect, const char *const *,
-                         int n, int selected);
-        bool (*option)(VulkUI *, VulkUIID, VulkUIRect, const char *title,
-                       const char *description, bool selected, bool enabled);
-        bool (*toggle)(VulkUI *, VulkUIID, VulkUIRect, const char *label,
-                       bool *on);
-        bool (*slider)(VulkUI *, VulkUIID, VulkUIRect, float *value);
-        bool (*text_field)(VulkUI *, VulkUIID, VulkUIRect, char *text, size_t,
-                           const VulkUITextField *);
-        bool (*modal_begin)(VulkUI *, VulkUIID, VulkUIModal, float max_width,
-                            float height, VulkUIRect *content);
-        /* only what is behind a drawer, and what turns while a list loads: part
-         * goes from 0 to 1 as it is pulled */
+/* Parts of the components with another look, for another module that uses the rest
+ * of them: see adaptive/. */
+typedef struct M3Skin {
+        /* what is behind a drawer */
         void (*drawer_panel)(VulkUI *, VulkUIRect);
+        /* what turns while a list loads: part goes from 0 to 1 as it is pulled */
         void (*refresh)(VulkUI *, VulkUIRect, float part);
-} M3Widgets;
+} M3Skin;
 
 /* the last look that was chosen there */
 typedef struct M3Adaptive {
@@ -57,14 +44,14 @@ typedef struct M3State {
         VulkUITheme theme;
         M3Ripple ripples[MAX_RIPPLES];
         M3Shapes *shapes;
-        const M3Widgets *widgets; /* NULL: the ones of Material 3 */
+        const M3Skin *skin; /* NULL: the one of Material 3 */
         M3Adaptive adaptive;
 } M3State;
 
 /* NULL without memory */
 M3State *m3_state(const VulkUI *);
 /* NULL: use Material 3 */
-const M3Widgets *m3_widgets(const VulkUI *);
+const M3Skin *m3_skin(const VulkUI *);
 
 /* ---- shapes.c ---- */
 
@@ -84,10 +71,9 @@ void m3_ripples_end(VulkUI *);
 
 /* ---- modal.c ---- */
 
-/* vulkui_modal_begin() with other margins around the contents, in dp */
-bool vulkui_panel_begin(VulkUI *, VulkUIID, VulkUIModal, float margin,
-                        float pad, float max_width, float height,
-                        VulkUIRect *content);
+/* m3_modal_begin() with other margins around the contents, in dp */
+bool m3_panel_begin(VulkUI *, VulkUIID, M3Modal, float margin, float pad,
+                    float max_width, float height, VulkUIRect *content);
 
 /* ---- common.c ---- */
 

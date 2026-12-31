@@ -47,13 +47,12 @@ static int run_window(VulkUIApp *app, void *data)
                 vulkui_window_handle(app, all);
                 vulkui_draw_rect(ui, all, vulkui_dp(ui, 28),
                                  vulkui_theme(ui)->primary_container);
-                vulkui_text_field(ui, ID_FIELD,
-                                  vulkui_next(&page, vulkui_dp(ui, 56)), text,
-                                  sizeof text,
-                                  &(VulkUITextField){ .label = "Note" });
-                if (vulkui_button(ui, ID_BUTTON,
-                                  vulkui_next(&page, vulkui_dp(ui, 48)), "Tap",
-                                  VULKUI_PRIMARY, true))
+                m3_text_field(ui, ID_FIELD,
+                              vulkui_next(&page, vulkui_dp(ui, 56)), text,
+                              sizeof text, &(M3TextField){ .label = "Note" });
+                if (m3_button(ui, ID_BUTTON,
+                              vulkui_next(&page, vulkui_dp(ui, 48)), "Tap",
+                              NULL))
                         puts("window tapped");
 
                 if (f->dark)
@@ -118,8 +117,8 @@ static void type(VulkUIApp *app, VulkUI *ui, VulkUIRect r)
         const VulkUIFrame *f = vulkui_current_frame(ui);
         VulkUIEditing e;
 
-        if (vulkui_text_field(ui, ID_FIELD, r, text, sizeof text,
-                              &(VulkUITextField){ .label = "Name" }))
+        if (m3_text_field(ui, ID_FIELD, r, text, sizeof text,
+                          &(M3TextField){ .label = "Name" }))
                 printf("text %s\n", text);
         if (step == CLOSED && f->inset_keyboard > f->inset_bottom) {
                 printf("keyboard open %g\n", (double)f->inset_keyboard);
@@ -189,9 +188,7 @@ int vulkui_main(VulkUIApp *app)
                         finger_tap();
                 else if (frames < 2)
                         vulkui_animate(ui);
-                if (vulkui_button(ui, ID_BUTTON, button, "Tap", VULKUI_PRIMARY,
-                                  true) &&
-                    !tapped) {
+                if (m3_button(ui, ID_BUTTON, button, "Tap", NULL) && !tapped) {
                         puts("tapped");
                         tapped = true;
                         finger_drag();

@@ -202,7 +202,7 @@ bool vulkui_navigation_bar(VulkUI *ui, VulkUIID id, const VulkUIItem *items,
 
 /* ---- the drawer ---- */
 
-/* with its panel: M3Widgets.drawer_panel */
+/* with its panel: M3Skin.drawer_panel */
 bool vulkui_drawer_begin(VulkUI *ui, VulkUIID id, bool *open,
                          VulkUIColumn *content)
 {

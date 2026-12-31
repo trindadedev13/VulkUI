@@ -51,8 +51,7 @@ M3Answer m3_alert(VulkUI *ui, VulkUIID id, const M3Alert *o)
                  (title > 0 ? title + space : 0) +
                  (text > 0 ? text + vulkui_dp(ui, 24) : 0) +
                  (stacked ? 2 * button : button);
-        if (!vulkui_panel_begin(ui, id, VULKUI_DIALOG, 0, 24, width, height,
-                                &r))
+        if (!m3_panel_begin(ui, id, M3_DIALOG, 0, 24, width, height, &r))
                 return M3_DISMISSED;
 
         line = r;
@@ -84,6 +83,6 @@ M3Answer m3_alert(VulkUI *ui, VulkUIID id, const M3Alert *o)
         if (o->dismiss && m3_text_button(ui, vulkui_sub_id(id, 2), &x, y,
                                          o->dismiss, t->primary))
                 answer = M3_DISMISSED;
-        vulkui_modal_end(ui);
+        m3_modal_end(ui);
         return answer;
 }

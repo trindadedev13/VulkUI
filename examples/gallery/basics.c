@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The simple widgets, the ones in vulkui.h. */
+/* The most common widgets. */
 #include <stdio.h>
 #include <string.h>
 
@@ -21,23 +21,30 @@ enum {
         PICKER = OPTION + 10
 };
 
+#define BUTTON_HEIGHT 52 /* dp */
+#define FIELD_HEIGHT 56
+
 static void buttons(Gallery *g, VulkUI *ui, VulkUIColumn *list)
 {
         VulkUIColumn c = section_begin(ui, BUTTONS, list, "Buttons");
         float gap = vulkui_dp(ui, 10);
-        VulkUIRect row = vulkui_next(&c, vulkui_dp(ui, VULKUI_BUTTON_HEIGHT));
+        VulkUIRect row = vulkui_next(&c, vulkui_dp(ui, BUTTON_HEIGHT));
+        const VulkUITheme *t = vulkui_theme(ui);
+        const M3Button tonal = { .style = M3_TONAL };
+        const M3Button danger = { .container = t->error_container,
+                                  .content = t->on_error_container };
+        const M3Button disabled = { .style = M3_TONAL, .disabled = true };
 
-        if (vulkui_button(ui, BUTTON, vulkui_split(row, 0, 2, gap), "Dialog",
-                          VULKUI_PRIMARY, true))
+        if (m3_button(ui, BUTTON, vulkui_split(row, 0, 2, gap), "Dialog", NULL))
                 g->showing = DIALOG;
-        if (vulkui_button(ui, BUTTON + 1, vulkui_split(row, 1, 2, gap), "Sheet",
-                          VULKUI_NORMAL, true))
+        if (m3_button(ui, BUTTON + 1, vulkui_split(row, 1, 2, gap), "Sheet",
+                      &tonal))
                 g->showing = SHEET;
-        row = vulkui_next(&c, vulkui_dp(ui, VULKUI_BUTTON_HEIGHT));
-        vulkui_button(ui, BUTTON + 2, vulkui_split(row, 0, 2, gap), "Danger",
-                      VULKUI_DANGER, true);
-        vulkui_button(ui, BUTTON + 3, vulkui_split(row, 1, 2, gap), "Disabled",
-                      VULKUI_NORMAL, false);
+        row = vulkui_next(&c, vulkui_dp(ui, BUTTON_HEIGHT));
+        m3_button(ui, BUTTON + 2, vulkui_split(row, 0, 2, gap), "Danger",
+                  &danger);
+        m3_button(ui, BUTTON + 3, vulkui_split(row, 1, 2, gap), "Disabled",
+                  &disabled);
         section_end(ui, BUTTONS, list, &c);
 }
 
@@ -50,17 +57,23 @@ static void choices(Gallery *g, VulkUI *ui, VulkUIColumn *list)
                 NULL
         };
         VulkUIColumn c = section_begin(ui, CHOICES, list, "Choices");
-        int i;
+        int i, clicked;
 
-        g->tab = vulkui_segmented(ui, TAB, vulkui_next(&c, vulkui_dp(ui, 40)),
-                                  tabs, 3, g->tab);
+        clicked = m3_button_group(ui, TAB, vulkui_next(&c, vulkui_dp(ui, 40)),
+                                  &(M3ButtonGroup){ .labels = tabs,
+                                                    .n = 3,
+                                                    .style = M3_TONAL,
+                                                    .connected = true,
+                                                    .on = 1u << g->tab });
+        if (clicked >= 0)
+                g->tab = clicked;
         for (i = 0; i < 2; ++i) {
-                float h = vulkui_option_height(ui, c.w, about[i]);
+                float h = m3_option_height(ui, c.w, about[i]);
 
-                if (vulkui_option(ui, OPTION + (VulkUIID)i, vulkui_next(&c, h),
-                                  i == 0 ? "Option with a description" :
-                                           "Short option",
-                                  about[i], g->option == i, true))
+                if (m3_option(ui, OPTION + (VulkUIID)i, vulkui_next(&c, h),
+                              i == 0 ? "Option with a description" :
+                                       "Short option",
+                              about[i], g->option == i, false))
                         g->option = i;
         }
         section_end(ui, CHOICES, list, &c);
@@ -74,10 +87,10 @@ static void values(Gallery *g, VulkUI *ui, VulkUIColumn *list)
         snprintf(text, sizeof text, "Slider: %d%%",
                  (int)(g->volume * 100 + 0.5f));
         c = section_begin(ui, VALUES, list, text);
-        vulkui_slider(ui, SLIDER, vulkui_next(&c, vulkui_dp(ui, 44)),
-                      &g->volume);
-        if (vulkui_switch(ui, DARK, vulkui_next(&c, vulkui_dp(ui, 48)),
-                          "Dark theme", &g->dark))
+        m3_slider(ui, SLIDER, vulkui_next(&c, vulkui_dp(ui, 44)), &g->volume,
+                  NULL);
+        if (switch_row(ui, DARK, vulkui_next(&c, vulkui_dp(ui, 48)),
+                       "Dark theme", &g->dark))
                 g->follow_system = false;
         section_end(ui, VALUES, list, &c);
 }
@@ -85,17 +98,16 @@ static void values(Gallery *g, VulkUI *ui, VulkUIColumn *list)
 static void typing(Gallery *g, VulkUI *ui, VulkUIColumn *list)
 {
         VulkUIColumn c = section_begin(ui, TYPING, list, "Text fields");
-        float h = vulkui_dp(ui, VULKUI_TEXT_FIELD_HEIGHT);
+        float h = vulkui_dp(ui, FIELD_HEIGHT);
 
-        vulkui_text_field(ui, NAME, vulkui_next(&c, h), g->name, sizeof g->name,
-                          &(VulkUITextField){ .label = "Name" });
-        vulkui_text_field(
-                ui, EMAIL, vulkui_next(&c, h), g->email, sizeof g->email,
-                &(VulkUITextField){ .label = "Email",
-                                    .hint = "someone@example.com",
-                                    .input = VULKUI_INPUT_CODE,
-                                    .error = g->email[0] != '\0' &&
-                                             !strchr(g->email, '@') });
+        m3_text_field(ui, NAME, vulkui_next(&c, h), g->name, sizeof g->name,
+                      &(M3TextField){ .label = "Name" });
+        m3_text_field(ui, EMAIL, vulkui_next(&c, h), g->email, sizeof g->email,
+                      &(M3TextField){ .label = "Email",
+                                      .placeholder = "someone@example.com",
+                                      .input = VULKUI_INPUT_CODE,
+                                      .error = g->email[0] != '\0' &&
+                                               !strchr(g->email, '@') });
         section_end(ui, TYPING, list, &c);
 }
 
@@ -108,9 +120,8 @@ void draw_basics(Gallery *g, VulkUI *ui, VulkUIColumn *list)
         values(g, ui, list);
         typing(g, ui, list);
         c = section_begin(ui, COLOR, list, "The color of the theme");
-        vulkui_color_picker(
-                ui, PICKER,
-                vulkui_next(&c, vulkui_dp(ui, VULKUI_COLOR_PICKER_HEIGHT)),
-                &g->picker);
+        m3_color_picker(ui, PICKER,
+                        vulkui_next(&c, vulkui_dp(ui, M3_COLOR_PICKER_HEIGHT)),
+                        &g->picker);
         section_end(ui, COLOR, list, &c);
 }

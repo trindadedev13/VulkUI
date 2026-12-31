@@ -7,7 +7,7 @@
 #define SPACE 2 /* dp, from its sides */
 #define THIN 0.5f /* of its width, while nobody is over it */
 
-bool vulkui_scrollbar(VulkUI *ui, VulkUIID id, VulkUIRect r, VulkUIID list)
+bool m3_scrollbar(VulkUI *ui, VulkUIID id, VulkUIRect r, VulkUIID list)
 {
         VulkUIMemory *m = vulkui_remember(ui, id);
         bool vertical = r.h >= r.w, moving = false;

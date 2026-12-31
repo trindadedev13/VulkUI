@@ -64,8 +64,8 @@ void m3_divider(VulkUI *ui, VulkUIRect r)
 #define CARD_RADIUS 28
 #define CARD_PADDING 16
 
-VulkUIColumn vulkui_card_begin(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
-                               float gap)
+VulkUIColumn m3_card_begin(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
+                           float gap)
 {
         const VulkUIMemory *m = vulkui_remember(ui, id);
         float pad = vulkui_dp(ui, CARD_PADDING);
@@ -80,8 +80,8 @@ VulkUIColumn vulkui_card_begin(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
         return inner;
 }
 
-void vulkui_card_end(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
-                     const VulkUIColumn *card)
+void m3_card_end(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
+                 const VulkUIColumn *card)
 {
         VulkUIMemory *m = vulkui_remember(ui, id);
         float height =

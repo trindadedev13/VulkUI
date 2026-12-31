@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The widgets of md3.h that are not of Material there, but only short, made with
- * the ones of glass.h. */
+/* The usual widgets: buttons, choices, fields, sheets and dialogs. */
 #include <math.h>
 
 #include "adaptive.h"
@@ -51,24 +50,51 @@ bool adaptive_button(VulkUI *ui, VulkUIID id, VulkUIRect r, VulkUIIcon icon,
         return clicked;
 }
 
-static bool button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
+bool vulkui_button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
                    VulkUIButtonKind kind, bool enabled)
 {
-        return adaptive_button(ui, id, r, 0, label, kind, enabled);
+        M3Button look = { .style = kind == VULKUI_PRIMARY ? M3_FILLED :
+                                                            M3_TONAL,
+                          .disabled = !enabled };
+
+        if (vulkui_is_glass(ui))
+                return adaptive_button(ui, id, r, 0, label, kind, enabled);
+        if (kind == VULKUI_DANGER) {
+                look.container = vulkui_theme(ui)->error_container;
+                look.content = vulkui_theme(ui)->on_error_container;
+        }
+        return m3_button(ui, id, r, label, &look);
 }
 
-static int segmented(VulkUI *ui, VulkUIID id, VulkUIRect r,
+int vulkui_segmented(VulkUI *ui, VulkUIID id, VulkUIRect r,
                      const char *const *labels, int n, int selected)
 {
-        /* they are not as high as the ones of Material 3 */
-        r = vulkui_middle(r, r.w, fminf(r.h, vulkui_dp(ui, 40)));
-        glass_segments(ui, id, r, labels, n, &selected);
-        return selected;
+        M3ButtonGroup group = { .labels = labels,
+                                .n = n,
+                                .style = M3_TONAL, /* is seen on a card */
+                                .connected = true,
+                                .on = selected >= 0 ? 1u << selected : 0 };
+        int clicked;
+
+        if (vulkui_is_glass(ui)) {
+                /* they are not as high as the ones of Material 3 */
+                r = vulkui_middle(r, r.w, fminf(r.h, vulkui_dp(ui, 40)));
+                glass_segments(ui, id, r, labels, n, &selected);
+                return selected;
+        }
+        clicked = m3_button_group(ui, id, r, &group);
+        return clicked >= 0 ? clicked : selected;
 }
 
-/* a row with a mark at its end; as high as vulkui_option_height() says */
-static bool option(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *title,
-                   const char *description, bool selected, bool enabled)
+float vulkui_option_height(VulkUI *ui, float width, const char *description)
+{
+        return m3_option_height(ui, width, description);
+}
+
+/* a row with a mark at its end; as high as m3_option_height() says */
+static bool glass_option(VulkUI *ui, VulkUIID id, VulkUIRect r,
+                         const char *title, const char *description,
+                         bool selected, bool enabled)
 {
         const GlassTheme *t = glass_theme(ui);
         float side = vulkui_dp(ui, 17), mark = vulkui_dp(ui, 22);
@@ -98,19 +124,37 @@ static bool option(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *title,
         return clicked;
 }
 
-static bool toggle(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
-                   bool *on)
+bool vulkui_option(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *title,
+                   const char *description, bool selected, bool enabled)
 {
-        float w = vulkui_dp(ui, GLASS_SWITCH_WIDTH);
-        VulkUIRect at = { r.x + r.w - w, r.y, w, r.h };
-
-        r.w -= w + vulkui_dp(ui, 12);
-        vulkui_label(ui, VULKUI_GLASS_BODY, r, VULKUI_LEFT,
-                     glass_theme(ui)->label, label, false);
-        return glass_switch(ui, id, at, on);
+        return vulkui_is_glass(ui) ? glass_option(ui, id, r, title, description,
+                                                  selected, enabled) :
+                                     m3_option(ui, id, r, title, description,
+                                               selected, !enabled);
 }
 
-static bool text_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
+bool vulkui_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
+                   bool *on)
+{
+        bool glass = vulkui_is_glass(ui);
+        float w = vulkui_dp(ui, glass ? GLASS_SWITCH_WIDTH : 52);
+        VulkUIRect row = r;
+        VulkUIRect at = { r.x + r.w - w, r.y, w, r.h };
+
+        r.w -= w + vulkui_dp(ui, glass ? 12 : 16);
+        vulkui_label(ui, glass ? VULKUI_GLASS_BODY : VULKUI_BODY_LARGE, r,
+                     VULKUI_LEFT, vulkui_theme(ui)->on_surface, label, false);
+        return glass ? glass_switch(ui, id, at, on) :
+                       m3_switch(ui, id, at, on, &(M3Toggle){ .row = row });
+}
+
+bool vulkui_slider(VulkUI *ui, VulkUIID id, VulkUIRect r, float *value)
+{
+        return vulkui_is_glass(ui) ? glass_slider(ui, id, r, value) :
+                                     m3_slider(ui, id, r, value, NULL);
+}
+
+static bool flat_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
                        size_t size, const VulkUITextField *o)
 {
         /* there is no label over the text here: it is what the field says while
@@ -126,6 +170,25 @@ static bool text_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
                 look.lines = o->lines;
         }
         return glass_field(ui, id, r, text, size, &look);
+}
+
+bool vulkui_text_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
+                       size_t size, const VulkUITextField *o)
+{
+        M3TextField look = { 0 };
+
+        if (vulkui_is_glass(ui))
+                return flat_field(ui, id, r, text, size, o);
+        if (o) {
+                look.label = o->label;
+                look.placeholder = o->hint;
+                look.input = o->input;
+                look.error = o->error;
+                look.icon = o->icon;
+                look.password = o->password;
+                look.lines = o->lines;
+        }
+        return m3_text_field(ui, id, r, text, size, &look);
 }
 
 /* ---- sheets and dialogs ---- */
@@ -175,21 +238,49 @@ static bool dialog(VulkUI *ui, VulkUIID id, float max_width, float height,
         return true;
 }
 
-/* vulkui_modal_end() is good for both */
-static bool modal_begin(VulkUI *ui, VulkUIID id, VulkUIModal kind,
+bool vulkui_modal_begin(VulkUI *ui, VulkUIID id, VulkUIModal kind,
                         float max_width, float height, VulkUIRect *content)
 {
-        return kind == VULKUI_SHEET ?
-                       glass_sheet_begin(ui, id, height, content) :
+        bool sheet = kind == VULKUI_SHEET;
+
+        if (!vulkui_is_glass(ui))
+                return m3_modal_begin(ui, id, sheet ? M3_SHEET : M3_DIALOG,
+                                      max_width, height, content);
+        return sheet ? glass_sheet_begin(ui, id, height, content) :
                        dialog(ui, id, max_width, height, content);
 }
 
-const M3Widgets vulkui_glass_widgets = { .button = button,
-                                         .segmented = segmented,
-                                         .option = option,
-                                         .toggle = toggle,
-                                         .slider = glass_slider,
-                                         .text_field = text_field,
-                                         .modal_begin = modal_begin,
-                                         .drawer_panel = adaptive_drawer_panel,
-                                         .refresh = adaptive_refresh };
+void vulkui_modal_end(VulkUI *ui)
+{
+        m3_modal_end(ui); /* only ends the layer: it is good for both */
+}
+
+/* ---- what only takes the colors of the theme ---- */
+
+VulkUIColumn vulkui_card_begin(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
+                               float gap)
+{
+        return m3_card_begin(ui, id, parent, gap);
+}
+
+void vulkui_card_end(VulkUI *ui, VulkUIID id, VulkUIColumn *parent,
+                     const VulkUIColumn *card)
+{
+        m3_card_end(ui, id, parent, card);
+}
+
+bool vulkui_scrollbar(VulkUI *ui, VulkUIID id, VulkUIRect r, VulkUIID list)
+{
+        return m3_scrollbar(ui, id, r, list);
+}
+
+void vulkui_color_picker_set(VulkUIColorPicker *p, uint32_t rgb)
+{
+        m3_color_picker_set(p, rgb);
+}
+
+bool vulkui_color_picker(VulkUI *ui, VulkUIID first, VulkUIRect r,
+                         VulkUIColorPicker *p)
+{
+        return m3_color_picker(ui, first, r, p);
+}

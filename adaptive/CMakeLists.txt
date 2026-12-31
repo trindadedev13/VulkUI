@@ -1,4 +1,4 @@
-# The widgets of md3.h with the look of each system. It joins the other two, that do
+# The widgets with the look of each system. It joins the other two, that do
 # not know each other.
 add_library(vulkui_adaptive STATIC
   src/adaptive.c

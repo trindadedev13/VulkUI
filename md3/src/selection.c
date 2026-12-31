@@ -254,3 +254,63 @@ bool m3_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, bool *on,
                 vulkui_icon_at(ui, icon, x, y, vulkui_dp(ui, 16), 0, l.icon);
         return changed;
 }
+
+/* ---- option ---- */
+
+#define OPTION_PADDING 14 /* dp */
+#define OPTION_MARK 22 /* the circle */
+#define OPTION_TITLE 22
+#define OPTION_RADIUS 16
+
+static float option_text_width(const VulkUI *ui, float width)
+{
+        return width - vulkui_dp(ui, 3 * OPTION_PADDING + OPTION_MARK);
+}
+
+float m3_option_height(const VulkUI *ui, float width, const char *description)
+{
+        float h = vulkui_dp(ui, 2 * OPTION_PADDING + OPTION_TITLE);
+
+        if (description)
+                h += vulkui_paragraph_height(ui, VULKUI_FONT_LABEL,
+                                             option_text_width(ui, width),
+                                             description);
+        return h;
+}
+
+bool m3_option(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *title,
+               const char *description, bool selected, bool disabled)
+{
+        const VulkUITheme *t = vulkui_theme(ui);
+        bool clicked, muted = ui->muted;
+        float pad = vulkui_dp(ui, OPTION_PADDING);
+        float mark = vulkui_dp(ui, OPTION_MARK), w = option_text_width(ui, r.w);
+        float tx = r.x + 2 * pad + mark;
+        M3Surface s = { .container = selected ? t->secondary_container :
+                                                t->surface_container_highest,
+                        .content = selected ? t->on_secondary_container :
+                                              t->on_surface,
+                        .outline = t->primary,
+                        .border = selected ? vulkui_dp(ui, 2) : 0,
+                        .disabled = disabled };
+        VulkUIRect circle = { r.x + pad, r.y + pad, mark, mark };
+        VulkUIColor text = s.content, about = t->on_surface_variant;
+
+        clicked = vulkui_clicked(ui, id, r) && !disabled;
+        if (disabled) {
+                text = vulkui_faded(t->on_surface, M3_DISABLED);
+                about = vulkui_faded(about, M3_DISABLED);
+        }
+        m3_round_surface(ui, id, r, vulkui_dp(ui, OPTION_RADIUS), &s);
+        vulkui_input_mute(ui, true); /* only the card sees the finger */
+        m3_radio_button(ui, vulkui_sub_id(id, 1), circle, selected,
+                        &(M3Toggle){ .disabled = disabled });
+        vulkui_input_mute(ui, muted);
+        vulkui_text_fit(ui, VULKUI_FONT_BUTTON, tx,
+                        r.y + pad + vulkui_dp(ui, 17), w, text, title, true);
+        if (description)
+                vulkui_paragraph(ui, VULKUI_FONT_LABEL, tx,
+                                 r.y + pad + vulkui_dp(ui, OPTION_TITLE), w,
+                                 about, description);
+        return clicked;
+}

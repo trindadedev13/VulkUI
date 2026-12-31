@@ -698,8 +698,8 @@ M3Answer m3_date_dialog(VulkUI *ui, VulkUIID id, M3Date *date,
         input = m && (m->i[READY] ? m->i[INPUT] : o->input);
         h = m3_size(ui, picker, PART_H, vulkui_dp(ui, input ? 280 : 568),
                     VULKUI_SPRING_FLAT);
-        if (!vulkui_panel_begin(ui, id, VULKUI_DIALOG, 0, 0,
-                                vulkui_dp(ui, PICKER_WIDTH), h, &r))
+        if (!m3_panel_begin(ui, id, M3_DIALOG, 0, 0,
+                            vulkui_dp(ui, PICKER_WIDTH), h, &r))
                 return M3_DISMISSED;
         m = vulkui_remember(ui, kept);
         d.year = m ? m->i[0] : 0;
@@ -725,7 +725,7 @@ M3Answer m3_date_dialog(VulkUI *ui, VulkUIID id, M3Date *date,
                            vulkui_theme(ui)->primary))
                 answer = M3_DISMISSED;
         vulkui_pop_clip(ui);
-        vulkui_modal_end(ui);
+        m3_modal_end(ui);
         if (answer == M3_CONFIRMED && is_date(d))
                 *date = d;
         return answer;

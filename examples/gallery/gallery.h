@@ -34,7 +34,7 @@ typedef struct Gallery {
         /* basics */
         int tab, option;
         float volume;
-        VulkUIColorPicker picker;
+        M3ColorPicker picker;
         char name[32], email[64];
 
         /* actions */

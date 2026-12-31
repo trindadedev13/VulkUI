@@ -133,7 +133,7 @@ bool vulkui_next_slide(VulkUI *ui, VulkUISlides *s)
         return m3_next_slide(ui, s);
 }
 
-/* with M3Widgets.refresh */
+/* with M3Skin.refresh */
 bool vulkui_pull_to_refresh(VulkUI *ui, VulkUIID id, VulkUIRect area,
                             VulkUIID list, bool *refreshing)
 {

@@ -34,8 +34,7 @@ add_library(vulkui_md3 STATIC
   src/theme.c
   src/time.c
   src/toolbar.c
-  src/tooltip.c
-  src/widgets.c)
+  src/tooltip.c)
 add_library(vulkui::md3 ALIAS vulkui_md3)
 vulkui_library(vulkui_md3)
 target_include_directories(vulkui_md3 PUBLIC

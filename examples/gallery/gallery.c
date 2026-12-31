@@ -50,7 +50,7 @@ Gallery gallery_start(void)
 VulkUIColumn section_begin(VulkUI *ui, VulkUIID id, VulkUIColumn *list,
                            const char *title)
 {
-        VulkUIColumn c = vulkui_card_begin(ui, id, list, vulkui_dp(ui, 10));
+        VulkUIColumn c = m3_card_begin(ui, id, list, vulkui_dp(ui, 10));
 
         vulkui_label(ui, VULKUI_TITLE_MEDIUM,
                      vulkui_next(&c, vulkui_dp(ui, 24)), VULKUI_LEFT,
@@ -61,7 +61,19 @@ VulkUIColumn section_begin(VulkUI *ui, VulkUIID id, VulkUIColumn *list,
 void section_end(VulkUI *ui, VulkUIID id, VulkUIColumn *list,
                  const VulkUIColumn *c)
 {
-        vulkui_card_end(ui, id, list, c);
+        m3_card_end(ui, id, list, c);
+}
+
+bool switch_row(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
+                bool *on)
+{
+        float w = vulkui_dp(ui, 52);
+        VulkUIRect track = { r.x + r.w - w, r.y, w, r.h }, text = r;
+
+        text.w -= w + vulkui_dp(ui, 16);
+        vulkui_label(ui, VULKUI_BODY_LARGE, text, VULKUI_LEFT,
+                     vulkui_theme(ui)->on_surface, label, false);
+        return m3_switch(ui, id, track, on, &(M3Toggle){ .row = r });
 }
 
 void caption(VulkUI *ui, VulkUIColumn *c, const char *text)
@@ -163,7 +175,7 @@ static void set_theme(Gallery *g, VulkUI *ui)
         if (g->follow_system)
                 g->dark = vulkui_current_frame(ui)->dark;
         if (g->picker.color == 0)
-                vulkui_color_picker_set(&g->picker, 0x7C5CFF);
+                m3_color_picker_set(&g->picker, 0x7C5CFF);
         theme = vulkui_theme_from_color(g->dark, g->picker.color, g->variant);
         vulkui_set_theme(ui, &theme);
 }

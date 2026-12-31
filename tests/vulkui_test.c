@@ -789,7 +789,7 @@ static void draw_popup(VulkUI *u)
                 over += vulkui_clicked(u, 703, r);
                 vulkui_popup_end(u);
         }
-        vulkui_scrollbar(u, 704, (VulkUIRect){ 380, 0, 20, 800 }, 700);
+        m3_scrollbar(u, 704, (VulkUIRect){ 380, 0, 20, 800 }, 700);
 }
 
 static void test_popup(void)

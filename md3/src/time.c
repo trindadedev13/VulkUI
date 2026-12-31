@@ -439,7 +439,7 @@ M3Answer m3_time_dialog(VulkUI *ui, VulkUIID id, M3Time *time,
         h = m3_size(ui, kept, PART_H,
                     vulkui_dp(ui, 16 + 20) + content + vulkui_dp(ui, 48),
                     VULKUI_SPRING_FLAT);
-        if (!vulkui_panel_begin(ui, id, VULKUI_DIALOG, 0, 24, wide, h, &r))
+        if (!m3_panel_begin(ui, id, M3_DIALOG, 0, 24, wide, h, &r))
                 return M3_DISMISSED;
         vulkui_push_clip(ui, r);
         at = r;
@@ -477,7 +477,7 @@ M3Answer m3_time_dialog(VulkUI *ui, VulkUIID id, M3Time *time,
                            o->cancel ? o->cancel : "Cancel", t->primary))
                 answer = M3_DISMISSED;
         vulkui_pop_clip(ui);
-        vulkui_modal_end(ui);
+        m3_modal_end(ui);
         m = vulkui_remember(ui, kept);
         if (m) {
                 m->i[0] = now.hour;

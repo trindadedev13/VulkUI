@@ -68,6 +68,9 @@ static VulkUITheme colors_of_glass(const GlassTheme *g)
         return t;
 }
 
+static const M3Skin glass_skin = { .drawer_panel = adaptive_drawer_panel,
+                                   .refresh = adaptive_refresh };
+
 void vulkui_adaptive(VulkUI *ui, const VulkUIAdaptive *o)
 {
         static const VulkUIAdaptive usual;
@@ -87,7 +90,7 @@ void vulkui_adaptive(VulkUI *ui, const VulkUIAdaptive *o)
             m->adaptive.dark == now.dark && m->adaptive.accent == now.accent)
                 return; /* making the colors takes some time */
         m->adaptive = now;
-        m->widgets = now.glass ? &vulkui_glass_widgets : NULL;
+        m->skin = now.glass ? &glass_skin : NULL;
         if (now.glass) {
                 glass_set_theme(ui, now.dark ? GLASS_DARK : GLASS_LIGHT,
                                 now.accent);
@@ -103,5 +106,5 @@ bool vulkui_is_glass(const VulkUI *ui)
 {
         const M3State *m = m3_state(ui);
 
-        return m && m->widgets;
+        return m && m->skin;
 }

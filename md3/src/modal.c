@@ -10,12 +10,12 @@
 #define HANDLE 48 /* dp: the space of the handle of a sheet */
 
 /* where the contents and the panel go */
-static VulkUIRect layout(VulkUI *ui, VulkUIID id, VulkUIModal kind,
-                         float margin, float pad, float max_width, float height,
+static VulkUIRect layout(VulkUI *ui, VulkUIID id, M3Modal kind, float margin,
+                         float pad, float max_width, float height,
                          VulkUIRect *content)
 {
         const VulkUIFrame *f = &ui->frame;
-        bool sheet = kind == VULKUI_SHEET;
+        bool sheet = kind == M3_SHEET;
         float wide = f->width - margin * 2;
         /* a dialog is never wider than 560 dp, nor a sheet than 640 */
         float w = fminf(wide, fminf(max_width + 2 * pad,
@@ -80,24 +80,20 @@ static float drag_sheet(VulkUI *ui, VulkUIID id, VulkUIRect panel, bool *out)
         return m->f[0];
 }
 
-bool vulkui_modal_begin(VulkUI *ui, VulkUIID id, VulkUIModal kind,
-                        float max_width, float height, VulkUIRect *content)
+bool m3_modal_begin(VulkUI *ui, VulkUIID id, M3Modal kind, float max_width,
+                    float height, VulkUIRect *content)
 {
-        const M3Widgets *other = m3_widgets(ui);
-        bool sheet = kind == VULKUI_SHEET;
+        bool sheet = kind == M3_SHEET;
 
-        if (other)
-                return other->modal_begin(ui, id, kind, max_width, height,
-                                          content);
-        return vulkui_panel_begin(ui, id, kind, sheet ? 0 : 24, sheet ? 16 : 24,
-                                  max_width, height, content);
+        return m3_panel_begin(ui, id, kind, sheet ? 0 : 24, sheet ? 16 : 24,
+                              max_width, height, content);
 }
 
-bool vulkui_panel_begin(VulkUI *ui, VulkUIID id, VulkUIModal kind, float margin,
-                        float pad, float max_width, float height,
-                        VulkUIRect *content)
+bool m3_panel_begin(VulkUI *ui, VulkUIID id, M3Modal kind, float margin,
+                    float pad, float max_width, float height,
+                    VulkUIRect *content)
 {
-        bool sheet = kind == VULKUI_SHEET, thrown = false, outside;
+        bool sheet = kind == M3_SHEET, thrown = false, outside;
         VulkUIRect panel = layout(ui, id, kind, vulkui_dp(ui, margin),
                                   vulkui_dp(ui, pad), max_width, height,
                                   content);
@@ -137,7 +133,7 @@ bool vulkui_panel_begin(VulkUI *ui, VulkUIID id, VulkUIModal kind, float margin,
         if (outside || thrown ||
             (vulkui_layer_is_old(ui, id) && !ui->muted &&
              vulkui_back_pressed(ui))) {
-                vulkui_modal_end(ui);
+                m3_modal_end(ui);
                 return false;
         }
         /* the panel takes its own touches */
@@ -145,7 +141,7 @@ bool vulkui_panel_begin(VulkUI *ui, VulkUIID id, VulkUIModal kind, float margin,
         return true;
 }
 
-void vulkui_modal_end(VulkUI *ui)
+void m3_modal_end(VulkUI *ui)
 {
         vulkui_layer_end(ui);
 }
