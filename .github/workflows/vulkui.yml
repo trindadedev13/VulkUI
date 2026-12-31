@@ -628,3 +628,41 @@ jobs:
           pattern: ${{ matrix.pattern }}
           separate-directories: true # and the others stay, for when only a
           # part of the jobs runs again
+
+  release: # of a tag, as v0.1, once everything passed; what it says is in CHANGELOG.md
+    needs: [desktop, web, android, pictures]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Take what it says out of CHANGELOG.md
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v version="$version" '/^## /{on = $2 == version; next} on' CHANGELOG.md > notes.md
+          grep -q . notes.md # or there is nothing about this version
+          grep -q "project(vulkui VERSION $version[. ]" CMakeLists.txt
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+
+      - name: Publish it
+        run: |
+          mkdir files
+          for name in vulkui-{linux-x86_64,windows-x64,macos-arm64,ios,android,web}; do
+            (cd "artifacts/$name" && zip -qr "$GITHUB_WORKSPACE/files/$name.zip" .)
+          done
+          for name in Gallery LiquidGlass Adaptive; do
+            (cd "artifacts/$name" && zip -qr "$GITHUB_WORKSPACE/files/example-$name.zip" .)
+          done
+          cp artifacts/Examples/*.apk files
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "VulkUI ${GITHUB_REF_NAME#v}" --notes-file notes.md files/*
