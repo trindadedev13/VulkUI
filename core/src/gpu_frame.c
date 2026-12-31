@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* A Vulkan 1.0 2D renderer: one pipeline and one list of triangles per frame,
- * cut where the clip or the texture change. */
+/* A Vulkan 1.0 2D renderer: one pipeline, another for the glasses, and one list
+ * of triangles per frame. It is cut where the clip or the texture change, and
+ * where a glass needs a copy of what is behind it: gpu_backdrop.c. */
 #include "gpu.h"
 
 #include <math.h>
@@ -63,9 +64,12 @@ void vulkui_detach(VulkUI *ui)
                 vk->DestroyCommandPool(vk->dev, vk->cmd_pool, NULL);
                 vulkui_gpu_destroy_textures(vk);
                 vk->DestroyPipeline(vk->dev, vk->pipeline, NULL);
+                vk->DestroyPipeline(vk->dev, vk->glass_pipeline, NULL);
                 vk->DestroyPipelineLayout(vk->dev, vk->layout, NULL);
                 vk->DestroyDescriptorSetLayout(vk->dev, vk->dsl, NULL);
-                vk->DestroyRenderPass(vk->dev, vk->render_pass, NULL);
+                for (i = 0; i < 4; ++i)
+                        vk->DestroyRenderPass(
+                                vk->dev, vk->render_passes[i / 2][i % 2], NULL);
                 vk->DestroyDevice(vk->dev, NULL);
         }
         if (vk->surface)
@@ -137,15 +141,56 @@ static void set_clip(VulkUIPush *p, const VulkUIClip *c)
         memcpy(p->clip_radii, c->radii, sizeof p->clip_radii);
 }
 
-static VkDescriptorSet texture_of(const VulkUIGPU *vk, VulkUIImage image)
+static VkDescriptorSet texture_of(const VulkUIGPU *vk, const VulkUIDraw *d,
+                                  bool behind)
 {
-        const VulkUITexture *t = image ? &vk->pictures[image - 1] : &vk->atlas;
+        const VulkUITexture *t = behind   ? &vk->backdrop :
+                                 d->image ? &vk->pictures[d->image - 1] :
+                                            &vk->atlas;
 
         /* it may have been destroyed after being drawn */
         return t->image ? t->ds : vk->atlas.ds;
 }
 
-static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui)
+/* One of the parts of the frame: the first one, or another after a copy; and
+ * the last one, or another before a copy. */
+static void begin_pass(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
+                       uint32_t image, bool resumes, bool stops)
+{
+        VulkUIColor bg = ui->background;
+        VkClearValue clear = {
+                .color = { .float32 = { (float)(bg & 255) / 255.f,
+                                        (float)(bg >> 8 & 255) / 255.f,
+                                        (float)(bg >> 16 & 255) / 255.f, 1.f } }
+        };
+        static const VkClearValue nothing;
+        VkRenderPassBeginInfo rp = {
+                .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+                .renderPass = vk->render_passes[resumes][stops],
+                .framebuffer = vk->framebuffers[image],
+                .renderArea = { .extent = vk->extent },
+                .clearValueCount = 1,
+                .pClearValues = vk->transparent ? &nothing : &clear
+        };
+
+        vk->CmdBeginRenderPass(cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);
+}
+
+static bool copies(const VulkUIGPU *vk, const VulkUIDraw *d)
+{
+        return vk->readable && d->glass && d->behind.w > 0 && d->behind.h > 0;
+}
+
+/* whether there is another copy from this draw on */
+static bool will_copy(const VulkUIGPU *vk, const VulkUIList *l, size_t i)
+{
+        while (i < l->draw_count && !copies(vk, &l->draws[i]))
+                ++i;
+        return i < l->draw_count;
+}
+
+static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
+                   uint32_t image)
 {
         const VulkUIList *l = &ui->screen;
         VkViewport viewport = { .width = (float)vk->extent.width,
@@ -156,12 +201,16 @@ static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui)
                                        2.f / viewport.height },
                             .time = (float)fmod(ui->frame.time, 1000) };
         VkDescriptorSet bound = VK_NULL_HANDLE;
+        VkPipeline used = VK_NULL_HANDLE;
         VkDeviceSize zero = 0;
+        bool stops = will_copy(vk, l, 0);
         size_t i;
 
-        if (l->index_count == 0)
+        begin_pass(vk, cmd, ui, image, false, stops);
+        if (l->index_count == 0) {
+                vk->CmdEndRenderPass(cmd);
                 return;
-        vk->CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, vk->pipeline);
+        }
         vk->CmdSetViewport(cmd, 0, 1, &viewport);
         vk->CmdBindVertexBuffers(cmd, 0, 1, &vk->vertices[vk->frame].buf,
                                  &zero);
@@ -170,22 +219,43 @@ static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui)
         for (i = 0; i < l->draw_count; ++i) {
                 const VulkUIDraw *d = &l->draws[i];
                 VkRect2D area = scissor(vk, d->clip.rect);
-                VkDescriptorSet set = texture_of(vk, d->image);
+                bool behind = d->glass && vk->readable && vk->backdrop.image;
+                VkDescriptorSet set = texture_of(vk, d, behind);
+                VkPipeline pipeline = d->glass ? vk->glass_pipeline :
+                                                 vk->pipeline;
 
+                if (copies(vk, d)) {
+                        vk->CmdEndRenderPass(cmd);
+                        vulkui_gpu_copy_backdrop(vk, cmd, vk->images[image],
+                                                 d->behind);
+                        stops = will_copy(vk, l, i + 1);
+                        begin_pass(vk, cmd, ui, image, true, stops);
+                }
+                /* without a pipeline it is a glass out of the screen */
                 if (d->count == 0 || area.extent.width == 0 ||
-                    area.extent.height == 0)
+                    area.extent.height == 0 || !pipeline)
                         continue;
+                if (pipeline != used)
+                        vk->CmdBindPipeline(
+                                cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+                used = pipeline;
                 if (set != bound)
                         vk->CmdBindDescriptorSets(
                                 cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                 vk->layout, 0, 1, &set, 0, NULL);
                 bound = set;
                 set_clip(&push, &d->clip);
+                push.backdrop = behind ? 1 - d->dim : 0;
+                if (d->glass)
+                        push.lens = d->lens;
                 vk->CmdPushConstants(cmd, vk->layout, VULKUI_PUSH_STAGES, 0,
-                                     sizeof push, &push);
+                                     d->glass ? sizeof push :
+                                                offsetof(VulkUIPush, lens),
+                                     &push);
                 vk->CmdSetScissor(cmd, 0, 1, &area);
                 vk->CmdDrawIndexed(cmd, d->count, 1, d->first, 0, 0);
         }
+        vk->CmdEndRenderPass(cmd);
 }
 
 static VulkUIResult rebuild(VulkUIGPU *vk)
@@ -205,21 +275,6 @@ static bool submit(VulkUIGPU *vk, VulkUI *ui, uint32_t image)
         VkCommandBuffer cmd = vk->cmds[vk->frame];
         VkPipelineStageFlags wait_stage =
                 VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        VulkUIColor bg = ui->background;
-        VkClearValue clear = {
-                .color = { .float32 = { (float)(bg & 255) / 255.f,
-                                        (float)(bg >> 8 & 255) / 255.f,
-                                        (float)(bg >> 16 & 255) / 255.f, 1.f } }
-        };
-        static const VkClearValue nothing;
-        VkRenderPassBeginInfo rp = {
-                .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
-                .renderPass = vk->render_pass,
-                .framebuffer = vk->framebuffers[image],
-                .renderArea = { .extent = vk->extent },
-                .clearValueCount = 1,
-                .pClearValues = vk->transparent ? &nothing : &clear
-        };
         VkSubmitInfo si = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                             .waitSemaphoreCount = 1,
                             .pWaitSemaphores = &vk->acquired[vk->frame],
@@ -238,9 +293,7 @@ static bool submit(VulkUIGPU *vk, VulkUI *ui, uint32_t image)
             !vulkui_gpu_update_textures(vk, ui) || !vulkui_gpu_begin(vk, cmd) ||
             !vulkui_gpu_update_atlas(vk, cmd, &ui->atlas))
                 return false;
-        vk->CmdBeginRenderPass(cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);
-        record(vk, cmd, ui);
-        vk->CmdEndRenderPass(cmd);
+        record(vk, cmd, ui, image);
         if (vk->capture && !vulkui_gpu_take_picture(vk, cmd, vk->images[image]))
                 return false;
         VK_TRY(vk->EndCommandBuffer(cmd), "vkEndCommandBuffer");
@@ -262,6 +315,11 @@ VulkUIResult vulkui_present(VulkUI *ui)
         if (!vk) {
                 strcpy(ui->error, "Not attached to a surface");
                 return VULKUI_FAILED;
+        }
+        if (vulkui_plan_backdrops(ui) && !vk->glass) {
+                if (!vulkui_gpu_create_glass_pipeline(vk))
+                        return VULKUI_FAILED;
+                vk->glass = vk->rebuild = true;
         }
         if (vk->rebuild)
                 return rebuild(vk);

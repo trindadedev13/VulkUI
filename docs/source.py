@@ -12,7 +12,7 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 REPO = "https://github.com/trindadedev13/VulkUI"
-HEADERS = ["vulkui", "md3", "app", "vulkan", "webgpu", "surface"]
+HEADERS = ["vulkui", "md3", "glass", "adaptive", "app", "vulkan", "webgpu", "surface"]
 # parts of the README that are not for who only uses the library
 NOT_IN_GUIDE = {"Components", "Code", "In a browser"}
 
@@ -114,7 +114,7 @@ def comment_html(text):
 
 def parse_header(name):
     """[(title, comment, [(comment, code, names)])], and the first comment"""
-    text = read("md3" if name == "md3" else "core", "include", "vulkui", name + ".h")
+    text = read(name if name in ("md3", "glass", "adaptive") else "core", "include", "vulkui", name + ".h")
     about = [comment_text(m) for m in re.findall(r"/\*.*?\*/", text, re.S)[:2]]
     if "SPDX" in about[0]:
         about[0] = about[0].split("\n", 1)[1].strip("\n") if "\n" in about[0] else ""

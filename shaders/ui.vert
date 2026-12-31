@@ -6,8 +6,14 @@ layout(push_constant) uniform PC {
         vec2 clip_center; // of a clip with round corners
         vec2 clip_half;   // negative: there is none
         float time;       // seconds
-        float unused;
+        float backdrop;   // 0: tex is not what is behind the glass, there is none.
+                          // Or how much of the light stays if that is light
         vec4 clip_radii;
+        // only for GLASS, in pixels of the screen
+        vec4 first, second; // center, half width and half height
+        vec4 form;          // radius of each one, how much they melt, bevel
+        vec4 optics;        // refraction, dispersion, blur, saturation
+        vec4 light;         // shine, size and alpha of the shadow, tint
 } pc;
 
 layout(location = 0) in vec2 pos;    // pixels

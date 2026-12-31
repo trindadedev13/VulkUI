@@ -5,8 +5,11 @@ project(vulkui VERSION 0.4.0 LANGUAGES C)
 #   vulkui::vulkui  the core, without any widget; the other ones bring it
 #   vulkui::app     what opens a window in each system
 #   vulkui::md3     Material 3: its theme, its shapes and its components
+#   vulkui::glass   the widgets of iOS 26, made of Liquid Glass
+#   vulkui::adaptive  one or the other, by the system
 option(VULKUI_APP "Build vulkui::app" ON)
 option(VULKUI_MD3 "Build vulkui::md3" ON)
+option(VULKUI_GLASS "Build vulkui::glass" ON)
 option(VULKUI_EXAMPLES "Build the examples" OFF)
 option(VULKUI_TESTS "Build the tests" OFF)
 option(VULKUI_DOCS "Build the site, with Emscripten: see docs/web/CMakeLists.txt" OFF)
@@ -48,6 +51,12 @@ add_subdirectory(core)
 if(VULKUI_MD3)
   add_subdirectory(md3)
 endif()
+if(VULKUI_GLASS)
+  add_subdirectory(glass)
+endif()
+if(VULKUI_MD3 AND VULKUI_GLASS)
+  add_subdirectory(adaptive)
+endif()
 
 if(VULKUI_INSTALL)
   include(cmake/Install.cmake)
@@ -59,6 +68,10 @@ if(VULKUI_EXAMPLES OR VULKUI_DOCS)
   add_subdirectory(examples/gallery)
   if(NOT IOS) # where nothing floats
     add_subdirectory(examples/floating)
+  endif()
+  if(VULKUI_GLASS)
+    add_subdirectory(examples/glass)
+    add_subdirectory(examples/adaptive)
   endif()
   add_subdirectory(docs)
 endif()

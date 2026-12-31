@@ -110,6 +110,7 @@ bool m3_pull_to_refresh(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIID list,
         const VulkUITheme *t = vulkui_theme(ui);
         float pixels, threshold = vulkui_dp(ui, THRESHOLD), pulled, busy, size;
         VulkUIID spinner = vulkui_sub_id(id, 1);
+        const M3Widgets *other = m3_widgets(ui);
         bool let_go, asked = false;
         VulkUIRect r;
 
@@ -134,7 +135,9 @@ bool m3_pull_to_refresh(VulkUI *ui, VulkUIID id, VulkUIRect area, VulkUIID list,
         r.x = area.x + (area.w - size) / 2;
         r.y = area.y + pulled * threshold - size;
         vulkui_push_clip(ui, area);
-        if (o->expressive) {
+        if (other) {
+                other->refresh(ui, r, pulled);
+        } else if (o->expressive) {
                 m3_loading(ui, spinner, r,
                            *refreshing ? M3_INDETERMINATE : pulled, true);
         } else {

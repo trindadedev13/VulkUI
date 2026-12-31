@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The renderer for WebGPU. Like the one for Vulkan, gpu_*.c: one pipeline and
- * one list of triangles per frame, cut where the clip or the texture change. */
+/* The renderer for WebGPU. Like the one for Vulkan, gpu_*.c: one pipeline,
+ * another for the glasses, and one list of triangles per frame. It is cut where
+ * the clip or the texture change, and where a glass needs a copy of what is behind it. */
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -16,8 +17,9 @@
 typedef struct VulkUIPush {
         float scale[2];
         float clip_center[2], clip_half[2];
-        float time, unused;
+        float time, backdrop;
         float clip_radii[4];
+        VulkUILens lens;
 } VulkUIPush;
 
 /* there are no push constants: each one is this far from the previous */
@@ -46,6 +48,7 @@ struct VulkUIGPU {
 
         WGPUBindGroupLayout push_layout, texture_layout;
         WGPURenderPipeline pipeline;
+        WGPURenderPipeline glass_pipeline; /* until one is drawn, none */
         WGPUSampler sampler;
         WGPUBindGroup push_group;
         VulkUIBuffer vertices, indices, pushes;
@@ -54,6 +57,16 @@ struct VulkUIGPU {
 
         VulkUITexture atlas;
         VulkUITexture pictures[MAX_PICTURES];
+
+        /* What is behind the glasses, as large as the screen, and its smaller
+         * versions, each one made from the group of the previous. Until a glass
+         * is drawn there is none. */
+        bool glass;
+        WGPURenderPipeline shrink;
+        VulkUITexture backdrop;
+        uint32_t backdrop_levels;
+        WGPUTextureView levels[BACKDROP_LEVELS];
+        WGPUBindGroup level_groups[BACKDROP_LEVELS];
 };
 
 static bool fail(VulkUIGPU *gpu, const char *what)
@@ -100,7 +113,8 @@ static bool create_layouts(VulkUIGPU *gpu)
                fail(gpu, "wgpuDeviceCreateBindGroupLayout");
 }
 
-static bool create_pipeline(VulkUIGPU *gpu)
+static bool create_pipeline(VulkUIGPU *gpu, const char *pixel,
+                            WGPURenderPipeline *pipeline)
 {
         WGPUDevice device = gpu->surface.device;
         WGPUShaderSourceWGSL source = {
@@ -157,12 +171,12 @@ static bool create_pipeline(VulkUIGPU *gpu)
                                         .blend = &blend,
                                         .writeMask = WGPUColorWriteMask_All };
         WGPUFragmentState fragment = { .module = shader,
-                                       .entryPoint = text("draw_pixel"),
+                                       .entryPoint = text(pixel),
                                        .targetCount = 1,
                                        .targets = &target };
 
         if (shader && layout)
-                gpu->pipeline = wgpuDeviceCreateRenderPipeline(
+                *pipeline = wgpuDeviceCreateRenderPipeline(
                         device,
                         &(WGPURenderPipelineDescriptor){
                                 .layout = layout,
@@ -179,7 +193,7 @@ static bool create_pipeline(VulkUIGPU *gpu)
                 wgpuPipelineLayoutRelease(layout);
         if (shader)
                 wgpuShaderModuleRelease(shader);
-        return gpu->pipeline || fail(gpu, "wgpuDeviceCreateRenderPipeline");
+        return *pipeline || fail(gpu, "wgpuDeviceCreateRenderPipeline");
 }
 
 /* ---- textures ---- */
@@ -197,18 +211,29 @@ static void destroy_texture(VulkUITexture *t)
         memset(t, 0, sizeof *t);
 }
 
-/* width and height are already in it */
-static bool create_texture(VulkUIGPU *gpu, VulkUITexture *t,
-                           WGPUTextureFormat format, uint32_t levels)
+/* to read all the levels of a view */
+static WGPUBindGroup create_group(VulkUIGPU *gpu, WGPUTextureView view)
 {
-        WGPUBindGroupEntry entries[2] = { { .binding = 0 },
+        WGPUBindGroupEntry entries[2] = { { .binding = 0, .textureView = view },
                                           { .binding = 1,
                                             .sampler = gpu->sampler } };
 
+        return wgpuDeviceCreateBindGroup(
+                gpu->surface.device,
+                &(WGPUBindGroupDescriptor){ .layout = gpu->texture_layout,
+                                            .entryCount = 2,
+                                            .entries = entries });
+}
+
+/* Width and height are already in it. usage: besides being written and read. */
+static bool create_texture(VulkUIGPU *gpu, VulkUITexture *t,
+                           WGPUTextureFormat format, uint32_t levels,
+                           WGPUTextureUsage usage)
+{
         t->texture = wgpuDeviceCreateTexture(
                 gpu->surface.device,
                 &(WGPUTextureDescriptor){
-                        .usage = WGPUTextureUsage_TextureBinding |
+                        .usage = usage | WGPUTextureUsage_TextureBinding |
                                  WGPUTextureUsage_CopyDst,
                         .dimension = WGPUTextureDimension_2D,
                         .size = { t->width, t->height, 1 },
@@ -217,14 +242,8 @@ static bool create_texture(VulkUIGPU *gpu, VulkUITexture *t,
                         .sampleCount = 1 });
         if (t->texture)
                 t->view = wgpuTextureCreateView(t->texture, NULL);
-        entries[0].textureView = t->view;
         if (t->view)
-                t->group = wgpuDeviceCreateBindGroup(
-                        gpu->surface.device,
-                        &(WGPUBindGroupDescriptor){ .layout =
-                                                            gpu->texture_layout,
-                                                    .entryCount = 2,
-                                                    .entries = entries });
+                t->group = create_group(gpu, t->view);
         return t->group || fail(gpu, "wgpuDeviceCreateTexture");
 }
 
@@ -254,7 +273,7 @@ static bool update_atlas(VulkUIGPU *gpu, VulkUIAtlas *a)
                 destroy_texture(t);
                 t->width = a->width;
                 t->height = a->height;
-                if (!create_texture(gpu, t, WGPUTextureFormat_R8Unorm, 1))
+                if (!create_texture(gpu, t, WGPUTextureFormat_R8Unorm, 1, 0))
                         return false;
                 top = 0;
                 bottom = a->height;
@@ -295,8 +314,8 @@ static bool create_picture(VulkUIGPU *gpu, VulkUITexture *t,
         t->height = h;
         while (levels < MAX_LEVELS && (w >> levels || h >> levels))
                 ++levels;
-        ok = create_texture(gpu, t, WGPUTextureFormat_RGBA8Unorm, levels);
-        for (i = 0; ok; ) {
+        ok = create_texture(gpu, t, WGPUTextureFormat_RGBA8Unorm, levels, 0);
+        for (i = 0; ok;) {
                 write_texture(gpu, t, i, 0, pixels, w, h, 4);
                 if (++i == levels)
                         break;
@@ -332,6 +351,158 @@ static bool update_textures(VulkUIGPU *gpu, VulkUI *ui)
                         return false;
         }
         return true;
+}
+
+/* ---- what is behind the glasses ---- */
+
+static void destroy_backdrop(VulkUIGPU *gpu)
+{
+        int i;
+
+        for (i = 0; i < BACKDROP_LEVELS; ++i) {
+                if (gpu->level_groups[i])
+                        wgpuBindGroupRelease(gpu->level_groups[i]);
+                if (gpu->levels[i])
+                        wgpuTextureViewRelease(gpu->levels[i]);
+                gpu->level_groups[i] = NULL;
+                gpu->levels[i] = NULL;
+        }
+        destroy_texture(&gpu->backdrop);
+}
+
+static bool create_shrink(VulkUIGPU *gpu)
+{
+        WGPUDevice device = gpu->surface.device;
+        WGPUShaderSourceWGSL source = {
+                .chain = { .sType = WGPUSType_ShaderSourceWGSL },
+                .code = text(ui_wgsl)
+        };
+        WGPUShaderModule shader = wgpuDeviceCreateShaderModule(
+                device,
+                &(WGPUShaderModuleDescriptor){ .nextInChain = &source.chain });
+        WGPUPipelineLayout layout = wgpuDeviceCreatePipelineLayout(
+                device, &(WGPUPipelineLayoutDescriptor){
+                                .bindGroupLayoutCount = 1,
+                                .bindGroupLayouts = &gpu->texture_layout });
+        WGPUColorTargetState target = { .format = gpu->surface.format,
+                                        .writeMask = WGPUColorWriteMask_All };
+        WGPUFragmentState fragment = { .module = shader,
+                                       .entryPoint = text("shrink_pixel"),
+                                       .targetCount = 1,
+                                       .targets = &target };
+
+        if (shader && layout)
+                gpu->shrink = wgpuDeviceCreateRenderPipeline(
+                        device,
+                        &(WGPURenderPipelineDescriptor){
+                                .layout = layout,
+                                .vertex = { .module = shader,
+                                            .entryPoint =
+                                                    text("shrink_vertex") },
+                                .primitive = { .topology =
+                                                       WGPUPrimitiveTopology_TriangleList },
+                                .multisample = { .count = 1,
+                                                 .mask = UINT32_MAX },
+                                .fragment = &fragment });
+        if (layout)
+                wgpuPipelineLayoutRelease(layout);
+        if (shader)
+                wgpuShaderModuleRelease(shader);
+        return gpu->shrink || fail(gpu, "wgpuDeviceCreateRenderPipeline");
+}
+
+/* as large as the surface is now */
+static bool create_backdrop(VulkUIGPU *gpu)
+{
+        VulkUITexture *t = &gpu->backdrop;
+        uint32_t w = gpu->surface.width, h = gpu->surface.height, n = 1, i;
+
+        if (!gpu->shrink && !create_shrink(gpu))
+                return false;
+        if (t->group && t->width == w && t->height == h)
+                return true;
+        destroy_backdrop(gpu);
+        t->width = w;
+        t->height = h;
+        while (n < BACKDROP_LEVELS && (w | h) >> n)
+                ++n;
+        gpu->backdrop_levels = n;
+        if (!create_texture(gpu, t, gpu->surface.format, n,
+                            WGPUTextureUsage_RenderAttachment))
+                return false;
+        for (i = 0; i < n; ++i) {
+                gpu->levels[i] = wgpuTextureCreateView(
+                        t->texture,
+                        &(WGPUTextureViewDescriptor){ .baseMipLevel = i,
+                                                      .mipLevelCount = 1,
+                                                      .baseArrayLayer = 0,
+                                                      .arrayLayerCount = 1 });
+                if (gpu->levels[i])
+                        gpu->level_groups[i] =
+                                create_group(gpu, gpu->levels[i]);
+                if (!gpu->level_groups[i])
+                        return fail(gpu, "wgpuTextureCreateView");
+        }
+        return true;
+}
+
+static uint32_t least(float a, uint32_t b)
+{
+        return a < (float)b ? (uint32_t)a : b;
+}
+
+/* The smaller versions are a blur which costs very little. */
+static void copy_backdrop(VulkUIGPU *gpu, WGPUCommandEncoder encoder,
+                          WGPUTexture from, VulkUIRect part)
+{
+        VulkUITexture *t = &gpu->backdrop;
+        uint32_t w = t->width, h = t->height, i;
+        uint32_t x0 = least(part.x, w), y0 = least(part.y, h);
+        uint32_t x1 = least(part.x + part.w, w);
+        uint32_t y1 = least(part.y + part.h, h);
+
+        if (x1 <= x0 || y1 <= y0)
+                return;
+        wgpuCommandEncoderCopyTextureToTexture(
+                encoder,
+                &(WGPUTexelCopyTextureInfo){ .texture = from,
+                                             .origin = { x0, y0, 0 },
+                                             .aspect = WGPUTextureAspect_All },
+                &(WGPUTexelCopyTextureInfo){ .texture = t->texture,
+                                             .origin = { x0, y0, 0 },
+                                             .aspect = WGPUTextureAspect_All },
+                &(WGPUExtent3D){ x1 - x0, y1 - y0, 1 });
+        for (i = 1; i < gpu->backdrop_levels; ++i) {
+                WGPURenderPassColorAttachment target = {
+                        .view = gpu->levels[i],
+                        .depthSlice = WGPU_DEPTH_SLICE_UNDEFINED,
+                        .loadOp = WGPULoadOp_Load,
+                        .storeOp = WGPUStoreOp_Store
+                };
+                WGPURenderPassEncoder pass;
+                uint32_t sw = w, sh = h;
+
+                w = vulkui_half(w);
+                h = vulkui_half(h);
+                x0 /= 2;
+                y0 /= 2;
+                x1 = x1 == sw ? w : x1 / 2;
+                y1 = y1 == sh ? h : y1 / 2;
+                if (x1 <= x0 || y1 <= y0)
+                        break; /* a line at the very end of the screen */
+                pass = wgpuCommandEncoderBeginRenderPass(
+                        encoder, &(WGPURenderPassDescriptor){
+                                         .colorAttachmentCount = 1,
+                                         .colorAttachments = &target });
+                wgpuRenderPassEncoderSetPipeline(pass, gpu->shrink);
+                wgpuRenderPassEncoderSetBindGroup(
+                        pass, 0, gpu->level_groups[i - 1], 0, NULL);
+                wgpuRenderPassEncoderSetScissorRect(pass, x0, y0, x1 - x0,
+                                                    y1 - y0);
+                wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+                wgpuRenderPassEncoderEnd(pass);
+                wgpuRenderPassEncoderRelease(pass);
+        }
 }
 
 /* ---- buffers ---- */
@@ -386,6 +557,11 @@ static bool upload_pushes(VulkUIGPU *gpu, const VulkUI *ui)
                 push.clip_half[0] = c->round.w / 2;
                 push.clip_half[1] = c->round.h / 2;
                 memcpy(push.clip_radii, c->radii, sizeof push.clip_radii);
+                push.backdrop = l->draws[i].glass && gpu->glass ?
+                                        1 - l->draws[i].dim :
+                                        0;
+                push.lens = l->draws[i].glass ? l->draws[i].lens :
+                                                (VulkUILens){ 0 };
                 memcpy(gpu->push_data + i * PUSH_STEP, &push, sizeof push);
         }
         if (!upload(gpu, &gpu->pushes, gpu->push_data,
@@ -417,7 +593,9 @@ static void configure(VulkUIGPU *gpu)
                 &(WGPUSurfaceConfiguration){
                         .device = s->device,
                         .format = s->format,
-                        .usage = WGPUTextureUsage_RenderAttachment,
+                        /* only for who has glasses: it may be slower */
+                        .usage = WGPUTextureUsage_RenderAttachment |
+                                 (gpu->glass ? WGPUTextureUsage_CopySrc : 0),
                         .width = s->width,
                         .height = s->height,
                         .alphaMode =
@@ -458,7 +636,7 @@ bool vulkui_attach(VulkUI *ui, const VulkUISurface *surface)
                         .lodMaxClamp = MAX_LEVELS,
                         .maxAnisotropy = 1 });
         if (gpu->queue && gpu->sampler && create_layouts(gpu) &&
-            create_pipeline(gpu)) {
+            create_pipeline(gpu, "draw_pixel", &gpu->pipeline)) {
                 configure(gpu);
                 return true;
         }
@@ -478,6 +656,11 @@ void vulkui_detach(VulkUI *ui)
         for (i = 0; i < MAX_PICTURES; ++i)
                 destroy_texture(&gpu->pictures[i]);
         destroy_texture(&gpu->atlas);
+        destroy_backdrop(gpu);
+        if (gpu->shrink)
+                wgpuRenderPipelineRelease(gpu->shrink);
+        if (gpu->glass_pipeline)
+                wgpuRenderPipelineRelease(gpu->glass_pipeline);
         if (gpu->push_group)
                 wgpuBindGroupRelease(gpu->push_group);
         destroy_buffer(&gpu->vertices);
@@ -524,68 +707,31 @@ void vulkui_surface_changed(VulkUI *ui, uint32_t width, uint32_t height)
 
 /* ---- frames ---- */
 
-static WGPUBindGroup texture_of(const VulkUIGPU *gpu, VulkUIImage image)
+static WGPUBindGroup texture_of(const VulkUIGPU *gpu, const VulkUIDraw *d)
 {
+        VulkUIImage image = d->image;
+
+        if (d->glass && gpu->glass)
+                return gpu->backdrop.group;
         /* it may have been destroyed after being drawn */
         return image && gpu->pictures[image - 1].group ?
                        gpu->pictures[image - 1].group :
                        gpu->atlas.group;
 }
 
-static void record(VulkUIGPU *gpu, WGPURenderPassEncoder pass, const VulkUI *ui)
-{
-        const VulkUIList *l = &ui->screen;
-        float w = (float)gpu->surface.width, h = (float)gpu->surface.height;
-        WGPUBindGroup bound = NULL;
-        size_t i;
-
-        if (l->index_count == 0)
-                return;
-        wgpuRenderPassEncoderSetPipeline(pass, gpu->pipeline);
-        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, gpu->vertices.buffer, 0,
-                                             WGPU_WHOLE_SIZE);
-        wgpuRenderPassEncoderSetIndexBuffer(pass, gpu->indices.buffer,
-                                            WGPUIndexFormat_Uint32, 0,
-                                            WGPU_WHOLE_SIZE);
-        for (i = 0; i < l->draw_count; ++i) {
-                const VulkUIDraw *d = &l->draws[i];
-                VulkUIRect r = d->clip.rect;
-                float x0 = vulkui_clamp(floorf(r.x), 0, w);
-                float y0 = vulkui_clamp(floorf(r.y), 0, h);
-                float x1 = vulkui_clamp(ceilf(r.x + r.w), x0, w);
-                float y1 = vulkui_clamp(ceilf(r.y + r.h), y0, h);
-                uint32_t push = (uint32_t)i * PUSH_STEP;
-                WGPUBindGroup texture = texture_of(gpu, d->image);
-
-                if (d->count == 0 || x1 <= x0 || y1 <= y0)
-                        continue;
-                if (texture != bound)
-                        wgpuRenderPassEncoderSetBindGroup(pass, 1, texture, 0,
-                                                          NULL);
-                bound = texture;
-                wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu->push_group, 1,
-                                                  &push);
-                wgpuRenderPassEncoderSetScissorRect(
-                        pass, (uint32_t)x0, (uint32_t)y0, (uint32_t)(x1 - x0),
-                        (uint32_t)(y1 - y0));
-                wgpuRenderPassEncoderDrawIndexed(pass, d->count, 1, d->first, 0,
-                                                 0);
-        }
-}
-
-static void draw(VulkUIGPU *gpu, const VulkUI *ui, WGPUTextureView view)
+/* One of the parts of the frame: the first one, or another after a copy. */
+static WGPURenderPassEncoder begin_pass(VulkUIGPU *gpu, const VulkUI *ui,
+                                        WGPUCommandEncoder encoder,
+                                        WGPUTextureView view, bool resumes)
 {
         VulkUIColor bg = ui->background;
         WGPURenderPassColorAttachment target = {
                 .view = view,
                 .depthSlice = WGPU_DEPTH_SLICE_UNDEFINED,
-                .loadOp = WGPULoadOp_Clear,
+                .loadOp = resumes ? WGPULoadOp_Load : WGPULoadOp_Clear,
                 .storeOp = WGPUStoreOp_Store
         };
-        WGPUCommandEncoder encoder =
-                wgpuDeviceCreateCommandEncoder(gpu->surface.device, NULL);
         WGPURenderPassEncoder pass;
-        WGPUCommandBuffer commands;
 
         if (!gpu->surface.transparent)
                 target.clearValue = (WGPUColor){ (bg & 255) / 255.,
@@ -595,9 +741,82 @@ static void draw(VulkUIGPU *gpu, const VulkUI *ui, WGPUTextureView view)
                 encoder,
                 &(WGPURenderPassDescriptor){ .colorAttachmentCount = 1,
                                              .colorAttachments = &target });
-        record(gpu, pass, ui);
+        if (ui->screen.index_count > 0) {
+                wgpuRenderPassEncoderSetVertexBuffer(
+                        pass, 0, gpu->vertices.buffer, 0, WGPU_WHOLE_SIZE);
+                wgpuRenderPassEncoderSetIndexBuffer(pass, gpu->indices.buffer,
+                                                    WGPUIndexFormat_Uint32, 0,
+                                                    WGPU_WHOLE_SIZE);
+        }
+        return pass;
+}
+
+static void end_pass(WGPURenderPassEncoder pass)
+{
         wgpuRenderPassEncoderEnd(pass);
         wgpuRenderPassEncoderRelease(pass);
+}
+
+static void record(VulkUIGPU *gpu, WGPUCommandEncoder encoder, const VulkUI *ui,
+                   WGPUTexture texture, WGPUTextureView view)
+{
+        const VulkUIList *l = &ui->screen;
+        float w = (float)gpu->surface.width, h = (float)gpu->surface.height;
+        WGPURenderPassEncoder pass = begin_pass(gpu, ui, encoder, view, false);
+        WGPUBindGroup bound = NULL;
+        WGPURenderPipeline used = NULL;
+        size_t i;
+
+        for (i = 0; i < l->draw_count; ++i) {
+                const VulkUIDraw *d = &l->draws[i];
+                VulkUIRect r = d->clip.rect;
+                float x0 = vulkui_clamp(floorf(r.x), 0, w);
+                float y0 = vulkui_clamp(floorf(r.y), 0, h);
+                float x1 = vulkui_clamp(ceilf(r.x + r.w), x0, w);
+                float y1 = vulkui_clamp(ceilf(r.y + r.h), y0, h);
+                uint32_t push = (uint32_t)i * PUSH_STEP;
+                WGPUBindGroup group = texture_of(gpu, d);
+                WGPURenderPipeline pipeline = d->glass ? gpu->glass_pipeline :
+                                                         gpu->pipeline;
+
+                if (gpu->glass && d->glass && d->behind.w > 0 &&
+                    d->behind.h > 0) {
+                        end_pass(pass);
+                        copy_backdrop(gpu, encoder, texture, d->behind);
+                        pass = begin_pass(gpu, ui, encoder, view, true);
+                        bound = NULL; /* nothing passes to another one */
+                        used = NULL;
+                }
+                /* without a pipeline it is a glass out of the screen */
+                if (d->count == 0 || x1 <= x0 || y1 <= y0 || !pipeline)
+                        continue;
+                if (pipeline != used)
+                        wgpuRenderPassEncoderSetPipeline(pass, pipeline);
+                used = pipeline;
+                if (group != bound)
+                        wgpuRenderPassEncoderSetBindGroup(pass, 1, group, 0,
+                                                          NULL);
+                bound = group;
+                wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu->push_group, 1,
+                                                  &push);
+                wgpuRenderPassEncoderSetScissorRect(pass, (uint32_t)x0,
+                                                    (uint32_t)y0,
+                                                    (uint32_t)(x1 - x0),
+                                                    (uint32_t)(y1 - y0));
+                wgpuRenderPassEncoderDrawIndexed(pass, d->count, 1, d->first, 0,
+                                                 0);
+        }
+        end_pass(pass);
+}
+
+static void draw(VulkUIGPU *gpu, const VulkUI *ui, WGPUTexture texture,
+                 WGPUTextureView view)
+{
+        WGPUCommandEncoder encoder =
+                wgpuDeviceCreateCommandEncoder(gpu->surface.device, NULL);
+        WGPUCommandBuffer commands;
+
+        record(gpu, encoder, ui, texture, view);
         commands = wgpuCommandEncoderFinish(encoder, NULL);
         wgpuCommandEncoderRelease(encoder);
         wgpuQueueSubmit(gpu->queue, 1, &commands);
@@ -615,6 +834,12 @@ VulkUIResult vulkui_present(VulkUI *ui)
                 strcpy(ui->error, "Not attached to a surface");
                 return VULKUI_FAILED;
         }
+        if (vulkui_plan_backdrops(ui) && !gpu->glass) {
+                if (!create_pipeline(gpu, "draw_glass_pixel",
+                                     &gpu->glass_pipeline))
+                        return VULKUI_FAILED;
+                gpu->glass = gpu->rebuild = true;
+        }
         if (gpu->rebuild) {
                 configure(gpu);
                 return VULKUI_RETRY;
@@ -625,7 +850,8 @@ VulkUIResult vulkui_present(VulkUI *ui)
             !upload(gpu, &gpu->indices, l->indices,
                     l->index_count * sizeof *l->indices,
                     WGPUBufferUsage_Index) ||
-            !upload_pushes(gpu, ui) || !update_textures(gpu, ui))
+            !upload_pushes(gpu, ui) || !update_textures(gpu, ui) ||
+            (gpu->glass && !create_backdrop(gpu)))
                 return VULKUI_FAILED;
 
         wgpuSurfaceGetCurrentTexture(gpu->surface.surface, &texture);
@@ -644,7 +870,7 @@ VulkUIResult vulkui_present(VulkUI *ui)
                 return VULKUI_FAILED;
         }
         view = wgpuTextureCreateView(texture.texture, NULL);
-        draw(gpu, ui, view);
+        draw(gpu, ui, texture.texture, view);
         wgpuTextureViewRelease(view);
 #ifndef __EMSCRIPTEN__ /* a browser shows it by itself */
         wgpuSurfacePresent(gpu->surface.surface);

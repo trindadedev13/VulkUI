@@ -83,8 +83,12 @@ static float drag_sheet(VulkUI *ui, VulkUIID id, VulkUIRect panel, bool *out)
 bool vulkui_modal_begin(VulkUI *ui, VulkUIID id, VulkUIModal kind,
                         float max_width, float height, VulkUIRect *content)
 {
+        const M3Widgets *other = m3_widgets(ui);
         bool sheet = kind == VULKUI_SHEET;
 
+        if (other)
+                return other->modal_begin(ui, id, kind, max_width, height,
+                                          content);
         return vulkui_panel_begin(ui, id, kind, sheet ? 0 : 24, sheet ? 16 : 24,
                                   max_width, height, content);
 }

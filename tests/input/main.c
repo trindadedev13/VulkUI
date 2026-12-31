@@ -59,6 +59,7 @@ typedef struct Script {
         int step;
         double since;
         bool asked;
+        size_t typed;
 } Script;
 
 /* of the other window; the main one reads it after it closes */
@@ -153,6 +154,9 @@ static bool type(Script *s, int step, VulkUIRect field, const char *text)
         case 1:
                 if (asks(s))
                         say("do type " TYPED "X");
+                if (strlen(text) != s->typed) /* to know what is missing */
+                        say("   has \"%s\"", text);
+                s->typed = strlen(text);
                 expect(s, strcmp(text, TYPED "X") == 0, "types");
                 return true;
         case 2:

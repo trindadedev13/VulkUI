@@ -1,0 +1,26 @@
+# To build with vapk: vapk run .
+name: vulkui-adaptive
+build-path: .build
+
+android:
+  sdk-api-version: 34
+  sdk-min-api-version: 26
+  no-java: true
+
+  manifest-path: AndroidManifest.xml
+  res-path: res
+
+  # make one with: keytool -genkeypair -keystore adaptive.keystore -alias adaptive
+  #   -storepass android -dname CN=adaptive -keyalg RSA -validity 9999
+  keystore-path: adaptive.keystore
+  keystore-alias: adaptive
+  keystore-store-pass: android
+  keystore-key-pass: android
+
+native:
+  path: .
+  abis:
+    arm64-v8a:
+      build-command: ./build.sh arm64-v8a
+      object-path: .build/arm64-v8a/libadaptive.so
+      target-path: lib/arm64-v8a/libadaptive.so

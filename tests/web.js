@@ -49,9 +49,9 @@ async function look(page, x = 0, y = 0) {
   }, [png, x, y]);
 }
 
-async function open(url, args, problems) {
+async function open(url, args, problems, userAgent) {
   const browser = await playwright.chromium.launch({ args, executablePath: process.env.CHROME || undefined });
-  const page = await browser.newPage({ viewport: { width: 392, height: 760 }, colorScheme: "light" });
+  const page = await browser.newPage({ viewport: { width: 392, height: 760 }, colorScheme: "light", userAgent });
   page.on("pageerror", (e) => problems.push(e.stack));
   page.on("console", (m) => /WebGPU|abort|rror/.test(m.text()) && problems.push(m.text()));
   page.setDefaultTimeout(10000);
@@ -122,6 +122,42 @@ async function floating() {
   assert.deepStrictEqual(problems, []);
 }
 
+async function glass() {
+  const problems = [];
+  const { browser, page } = await open("examples/glass/glass.html", GPU, problems);
+
+  await until("draws the glass", async () => (await look(page)).colors > 1000);
+  await page.mouse.click(120, 720); // Controls
+  await until("goes to another tab", async () => (await look(page, 5, 400)).at[0] > 230);
+  await page.mouse.move(80, 720); // the lens, that goes with the finger
+  await page.mouse.down();
+  await page.mouse.move(200, 720, { steps: 5 });
+  await page.waitForTimeout(1000);
+  if (process.env.PICTURE) await page.screenshot({ path: process.env.PICTURE });
+  await page.mouse.up();
+  await browser.close();
+  assert.deepStrictEqual(problems, []);
+}
+
+async function adaptive() {
+  const problems = [];
+  const { browser, page } = await open("examples/adaptive/adaptive.html", GPU, problems);
+
+  // the one of the system, by what is behind the page
+  await until("is of Material", async () => (await look(page, 5, 300)).at.join() === "254,247,255");
+  await browser.close();
+
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
+    + "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+  const other = await open("examples/adaptive/adaptive.html", GPU, problems, iphone);
+
+  await until("is of glass in the browser of an iPhone",
+              async () => (await look(other.page, 5, 300)).at.join() === "242,242,247");
+  if (process.env.PICTURE_IPHONE) await other.page.screenshot({ path: process.env.PICTURE_IPHONE });
+  await other.browser.close();
+  assert.deepStrictEqual(problems, []);
+}
+
 async function docs() {
   const problems = [];
   const { browser, page } = await open("docs/index.html", GPU, problems);
@@ -162,7 +198,7 @@ async function without() {
 
 server.listen(0, async () => {
   try {
-    await Promise.all([gallery(), floating(), docs(), without()]);
+    await Promise.all([gallery(), floating(), glass(), adaptive(), docs(), without()]);
   } catch (e) {
     console.error(e);
     process.exitCode = 1;

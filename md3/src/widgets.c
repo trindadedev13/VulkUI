@@ -1,15 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The short way to the most common components of Material 3: with a label, and
- * nothing to choose. */
+ * nothing to choose. Another module can draw them: see M3Widgets. */
 #include "m3.h"
 
 bool vulkui_button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
                    VulkUIButtonKind kind, bool enabled)
 {
+        const M3Widgets *other = m3_widgets(ui);
         M3Button look = { .style = kind == VULKUI_PRIMARY ? M3_FILLED :
                                                             M3_TONAL,
                           .disabled = !enabled };
 
+        if (other)
+                return other->button(ui, id, r, label, kind, enabled);
         if (kind == VULKUI_DANGER) {
                 look.container = vulkui_theme(ui)->error_container;
                 look.content = vulkui_theme(ui)->on_error_container;
@@ -25,8 +28,12 @@ int vulkui_segmented(VulkUI *ui, VulkUIID id, VulkUIRect r,
                                 .style = M3_TONAL, /* is seen on a card */
                                 .connected = true,
                                 .on = selected >= 0 ? 1u << selected : 0 };
-        int clicked = m3_button_group(ui, id, r, &group);
+        const M3Widgets *other = m3_widgets(ui);
+        int clicked;
 
+        if (other)
+                return other->segmented(ui, id, r, labels, n, selected);
+        clicked = m3_button_group(ui, id, r, &group);
         return clicked >= 0 ? clicked : selected;
 }
 
@@ -57,7 +64,8 @@ bool vulkui_option(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *title,
                    const char *description, bool selected, bool enabled)
 {
         const VulkUITheme *t = vulkui_theme(ui);
-        bool clicked = vulkui_clicked(ui, id, r) && enabled, muted = ui->muted;
+        const M3Widgets *other = m3_widgets(ui);
+        bool clicked, muted = ui->muted;
         float pad = vulkui_dp(ui, OPTION_PADDING);
         float mark = vulkui_dp(ui, OPTION_MARK), w = option_text_width(ui, r.w);
         float tx = r.x + 2 * pad + mark;
@@ -71,6 +79,10 @@ bool vulkui_option(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *title,
         VulkUIRect circle = { r.x + pad, r.y + pad, mark, mark };
         VulkUIColor text = s.content, about = t->on_surface_variant;
 
+        if (other)
+                return other->option(ui, id, r, title, description, selected,
+                                     enabled);
+        clicked = vulkui_clicked(ui, id, r) && enabled;
         if (!enabled) {
                 text = vulkui_faded(t->on_surface, M3_DISABLED);
                 about = vulkui_faded(about, M3_DISABLED);
@@ -92,9 +104,12 @@ bool vulkui_option(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *title,
 bool vulkui_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
                    bool *on)
 {
+        const M3Widgets *other = m3_widgets(ui);
         float w = vulkui_dp(ui, 52);
         VulkUIRect track = { r.x + r.w - w, r.y, w, r.h }, text = r;
 
+        if (other)
+                return other->toggle(ui, id, r, label, on);
         text.w -= w + vulkui_dp(ui, 16);
         vulkui_label(ui, VULKUI_BODY_LARGE, text, VULKUI_LEFT,
                      vulkui_theme(ui)->on_surface, label, false);
@@ -103,19 +118,28 @@ bool vulkui_switch(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
 
 bool vulkui_slider(VulkUI *ui, VulkUIID id, VulkUIRect r, float *value)
 {
-        return m3_slider(ui, id, r, value, NULL);
+        const M3Widgets *other = m3_widgets(ui);
+
+        return other ? other->slider(ui, id, r, value) :
+                       m3_slider(ui, id, r, value, NULL);
 }
 
 bool vulkui_text_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
                        size_t size, const VulkUITextField *o)
 {
+        const M3Widgets *other = m3_widgets(ui);
         M3TextField look = { 0 };
 
+        if (other)
+                return other->text_field(ui, id, r, text, size, o);
         if (o) {
                 look.label = o->label;
                 look.placeholder = o->hint;
                 look.input = o->input;
                 look.error = o->error;
+                look.icon = o->icon;
+                look.password = o->password;
+                look.lines = o->lines;
         }
         return m3_text_field(ui, id, r, text, size, &look);
 }

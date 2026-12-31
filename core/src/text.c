@@ -40,6 +40,16 @@ static const VulkUITextStyle default_styles[VULKUI_STYLE_COUNT] = {
         [VULKUI_LABEL_MEDIUM] = { 12, 16, 0.5f, 500, 700 },
         [VULKUI_LABEL_SMALL] = { 11, 16, 0.5f, 500, 700 },
         [VULKUI_CODE] = { 13, 20, 0, 400, 700 },
+        [VULKUI_GLASS_LARGE_TITLE] = { 34, 41, 0, 400, 700 },
+        [VULKUI_GLASS_TITLE] = { 28, 34, 0, 400, 700 },
+        [VULKUI_GLASS_TITLE_2] = { 22, 28, 0, 400, 700 },
+        [VULKUI_GLASS_TITLE_3] = { 20, 25, 0, 400, 600 },
+        [VULKUI_GLASS_BODY] = { 17, 22, 0, 400, 600 },
+        [VULKUI_GLASS_CALLOUT] = { 16, 21, 0, 400, 600 },
+        [VULKUI_GLASS_SUBHEADLINE] = { 15, 20, 0, 400, 600 },
+        [VULKUI_GLASS_FOOTNOTE] = { 13, 18, 0, 400, 600 },
+        [VULKUI_GLASS_CAPTION] = { 12, 16, 0, 400, 600 },
+        [VULKUI_GLASS_CAPTION_2] = { 11, 13, 0, 500, 600 },
 };
 
 enum {

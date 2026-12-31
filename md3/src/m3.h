@@ -23,16 +23,48 @@ typedef struct M3Ripple {
 
 #define MAX_RIPPLES 8
 
+/* What draws the short widgets instead of Material 3, for another module: see
+ * adaptive/. */
+typedef struct M3Widgets {
+        bool (*button)(VulkUI *, VulkUIID, VulkUIRect, const char *label,
+                       VulkUIButtonKind, bool enabled);
+        int (*segmented)(VulkUI *, VulkUIID, VulkUIRect, const char *const *,
+                         int n, int selected);
+        bool (*option)(VulkUI *, VulkUIID, VulkUIRect, const char *title,
+                       const char *description, bool selected, bool enabled);
+        bool (*toggle)(VulkUI *, VulkUIID, VulkUIRect, const char *label,
+                       bool *on);
+        bool (*slider)(VulkUI *, VulkUIID, VulkUIRect, float *value);
+        bool (*text_field)(VulkUI *, VulkUIID, VulkUIRect, char *text, size_t,
+                           const VulkUITextField *);
+        bool (*modal_begin)(VulkUI *, VulkUIID, VulkUIModal, float max_width,
+                            float height, VulkUIRect *content);
+        /* only what is behind a drawer, and what turns while a list loads: part
+         * goes from 0 to 1 as it is pulled */
+        void (*drawer_panel)(VulkUI *, VulkUIRect);
+        void (*refresh)(VulkUI *, VulkUIRect, float part);
+} M3Widgets;
+
+/* the last look that was chosen there */
+typedef struct M3Adaptive {
+        bool ready, glass, dark;
+        uint32_t accent;
+} M3Adaptive;
+
 /* What this module remembers of a VulkUI. The first time that something of it is
  * used makes it, with the baseline theme: see module.c. */
 typedef struct M3State {
         VulkUITheme theme;
         M3Ripple ripples[MAX_RIPPLES];
         M3Shapes *shapes;
+        const M3Widgets *widgets; /* NULL: the ones of Material 3 */
+        M3Adaptive adaptive;
 } M3State;
 
 /* NULL without memory */
 M3State *m3_state(const VulkUI *);
+/* NULL: use Material 3 */
+const M3Widgets *m3_widgets(const VulkUI *);
 
 /* ---- shapes.c ---- */
 

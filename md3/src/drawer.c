@@ -41,6 +41,7 @@ bool m3_drawer_begin(VulkUI *ui, VulkUIID id, bool *open, VulkUIColumn *content)
                              .level = LEVEL_MODAL,
                              .modal = true,
                              .scrim = SCRIM };
+        const M3Widgets *other = m3_widgets(ui);
         bool thrown;
         VulkUILayer *l;
 
@@ -61,11 +62,14 @@ bool m3_drawer_begin(VulkUI *ui, VulkUIID id, bool *open, VulkUIColumn *content)
              vulkui_back_pressed(ui)))
                 *open = false;
         vulkui_clicked(ui, vulkui_sub_id(id, 0), what.panel);
+        if (other)
+                other->drawer_panel(ui, what.panel);
         /* goes on to the left: the spring may take it a bit too far */
         what.panel.x -= what.panel.w;
         what.panel.w *= 2;
-        vulkui_draw_corners(ui, what.panel, radii,
-                            vulkui_theme(ui)->surface_container_low);
+        if (!other)
+                vulkui_draw_corners(ui, what.panel, radii,
+                                    vulkui_theme(ui)->surface_container_low);
         content->x = vulkui_dp(ui, 12);
         content->y = ui->frame.inset_top + vulkui_dp(ui, 12);
         content->w = what.panel.w / 2 - vulkui_dp(ui, 24);

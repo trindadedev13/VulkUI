@@ -27,7 +27,8 @@ if(NOT MONO)
 endif()
 
 get_filename_component(ROOT .. ABSOLUTE)
-file(GLOB HEADERS ${ROOT}/core/include/vulkui/*.h ${ROOT}/md3/include/vulkui/*.h)
+file(GLOB HEADERS ${ROOT}/core/include/vulkui/*.h ${ROOT}/md3/include/vulkui/*.h
+  ${ROOT}/glass/include/vulkui/*.h ${ROOT}/adaptive/include/vulkui/*.h)
 file(GLOB PICTURES ${CMAKE_CURRENT_SOURCE_DIR}/pictures/*.png)
 set(MADE ${CMAKE_CURRENT_BINARY_DIR}/made)
 file(MAKE_DIRECTORY ${MADE})

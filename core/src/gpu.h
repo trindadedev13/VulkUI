@@ -22,8 +22,9 @@ typedef struct VulkUIBuffer {
 typedef struct VulkUIPush {
         float scale[2];
         float clip_center[2], clip_half[2];
-        float time, unused;
+        float time, backdrop;
         float clip_radii[4];
+        VulkUILens lens; /* all that Vulkan promises: 128 bytes */
 } VulkUIPush;
 
 #define VULKUI_PUSH_STAGES \
@@ -65,15 +66,24 @@ struct VulkUIGPU {
         VkSemaphore rendered[MAX_IMAGES]; /* per image: presenting may lag */
         bool rebuild;
 
-        VkRenderPass render_pass;
+        /* The frame is cut in many where a glass has to see what is behind it:
+         * [does not begin it][does not end it] */
+        VkRenderPass render_passes[2][2];
         VkDescriptorSetLayout dsl;
         VkDescriptorPool dpool;
         VkPipelineLayout layout;
         VkPipeline pipeline;
+        VkPipeline glass_pipeline; /* until a glass is drawn there is none */
 
         VkSampler sampler;
         VulkUITexture atlas;
         VulkUITexture pictures[MAX_PICTURES];
+        /* What is behind the glasses, as large as the screen, and its smaller
+         * versions. Until a glass is drawn there is none. */
+        VulkUITexture backdrop;
+        uint32_t backdrop_levels;
+        bool glass; /* one was drawn, so the images have to be readable */
+        bool readable; /* and they are */
 
         VkCommandPool cmd_pool;
         VkCommandBuffer cmds[FRAMES_IN_FLIGHT];
@@ -118,6 +128,7 @@ void vulkui_gpu_destroy_buffer(VulkUIGPU *, VulkUIBuffer *);
 
 /* gpu_pipeline.c */
 bool vulkui_gpu_create_pipeline(VulkUIGPU *);
+bool vulkui_gpu_create_glass_pipeline(VulkUIGPU *);
 
 /* gpu_commands.c */
 bool vulkui_gpu_create_commands(VulkUIGPU *);
@@ -140,6 +151,14 @@ void vulkui_gpu_destroy_textures(VulkUIGPU *);
 bool vulkui_gpu_update_textures(VulkUIGPU *, const VulkUI *);
 /* Records the copy of the new glyphs, out of a render pass. */
 bool vulkui_gpu_update_atlas(VulkUIGPU *, VkCommandBuffer, VulkUIAtlas *);
+
+bool vulkui_gpu_create_backdrop(VulkUIGPU *);
+void vulkui_gpu_destroy_backdrop(VulkUIGPU *);
+
+/* gpu_backdrop.c */
+/* Out of a render pass: copies a part of the image, as the first ones leave it. */
+void vulkui_gpu_copy_backdrop(VulkUIGPU *, VkCommandBuffer, VkImage,
+                              VulkUIRect);
 
 /* gpu_swapchain.c */
 bool vulkui_gpu_create_swapchain(VulkUIGPU *);

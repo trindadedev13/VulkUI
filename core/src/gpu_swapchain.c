@@ -79,6 +79,15 @@ bool vulkui_gpu_create_swapchain(VulkUIGPU *vk)
         info.compositeAlpha = pick_alpha(vk, caps.supportedCompositeAlpha);
         if (vk->capture)
                 info.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        /* Only for who has glasses: it may be slower. The smaller versions can
+         * always be made of these formats. */
+        vk->readable =
+                vk->glass &&
+                (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) &&
+                (vk->format.format == VK_FORMAT_R8G8B8A8_UNORM ||
+                 vk->format.format == VK_FORMAT_B8G8R8A8_UNORM);
+        if (vk->readable)
+                info.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
         r = vk->CreateSwapchainKHR(vk->dev, &info, NULL, &fresh);
         vulkui_gpu_destroy_images(vk);
@@ -99,7 +108,7 @@ bool vulkui_gpu_create_swapchain(VulkUIGPU *vk)
         for (i = 0; i < n; ++i) {
                 VkFramebufferCreateInfo fi = {
                         .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
-                        .renderPass = vk->render_pass,
+                        .renderPass = vk->render_passes[0][0],
                         .attachmentCount = 1,
                         .pAttachments = &vk->views[i],
                         .width = vk->extent.width,
@@ -118,5 +127,9 @@ bool vulkui_gpu_create_swapchain(VulkUIGPU *vk)
                        "vkCreateSemaphore");
         }
         vk->rebuild = false;
-        return true;
+        if (!vk->readable) {
+                vulkui_gpu_destroy_backdrop(vk);
+                return true;
+        }
+        return vulkui_gpu_create_backdrop(vk);
 }
