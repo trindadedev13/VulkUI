@@ -11,7 +11,18 @@ static LRESULT CALLBACK stripes(HWND w,UINT m,WPARAM a,LPARAM b){
  if(m==WM_PAINT){PAINTSTRUCT p;HDC d=BeginPaint(w,&p);for(int i=0;i<60;i++){RECT r={0,i*16,2000,i*16+8};HBRUSH h=CreateSolidBrush(i%2?RGB(255,32,32):RGB(32,64,255));FillRect(d,&r,h);DeleteObject(h);}EndPaint(w,&p);return 0;}
  return DefWindowProcW(w,m,a,b);}
 static void paint(HWND w){BITMAPINFO i={{sizeof(BITMAPINFOHEADER),W,-H,1,32,BI_RGB}};HDC d=GetDC(w);StretchDIBits(d,0,0,W,H,0,0,W,H,px,&i,DIB_RGB_COLORS,SRCCOPY);ReleaseDC(w,d);}
-int main(void){ setvbuf(stdout,0,_IONBF,0); SetProcessDPIAware();
+#include <initguid.h>
+#include <roapi.h>
+#include <winstring.h>
+DEFINE_GUID(IID_4,0x52BB3002,0x919B,0x4D6B,0x9B,0x78,0x8D,0xD6,0x6F,0xF4,0xB9,0x3B);
+static void advanced(void){HMODULE m=LoadLibraryW(L"combase.dll");
+ HRESULT(WINAPI*init)(int)=(void*)GetProcAddress(m,"RoInitialize");HRESULT(WINAPI*act)(HSTRING,IInspectable**)=(void*)GetProcAddress(m,"RoActivateInstance");
+ HRESULT(WINAPI*str)(const wchar_t*,UINT32,HSTRING*)=(void*)GetProcAddress(m,"WindowsCreateString");
+ const wchar_t*n=L"Windows.UI.ViewManagement.UISettings";HSTRING h;IInspectable*o=0;void**q=0;boolean b=9;
+ HRESULT a=init(1);str(n,(UINT32)wcslen(n),&h);HRESULT c=act(h,&o);HRESULT d=o?o->lpVtbl->QueryInterface(o,&IID_4,(void**)&q):-1;
+ HRESULT e=-1;if(q)e=((HRESULT(WINAPI*)(void*,boolean*))((void**)*q)[6])(q,&b);
+ printf("advanced %lx %lx %lx %lx = %d\n",a,c,d,e,b);}
+int main(void){ advanced(); setvbuf(stdout,0,_IONBF,0); SetProcessDPIAware();
  DWORD on=9,n=4;LONG e=RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"EnableTransparency",RRF_RT_REG_DWORD,0,&on,&n);printf("transparency %ld %lu\n",e,on);
  for(int y=0;y<H;y++)for(int x=0;x<W;x++){double r=28,cx=x<r?r-x-.5:x>=W-r?x+.5-(W-r):0,cy=y<r?r-y-.5:y>=H-r?y+.5-(H-r):0;px[y*W+x]=cx>0&&cy>0&&hypot(cx,cy)>r?0:0x4c4c4c4c;}
  WNDCLASSW c={0};c.lpfnWndProc=stripes;c.lpszClassName=L"s";c.hbrBackground=GetStockObject(WHITE_BRUSH);RegisterClassW(&c);

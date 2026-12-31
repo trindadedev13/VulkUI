@@ -17,28 +17,12 @@ jobs:
           (New-Object -ComObject Shell.Application).MinimizeAll()
       - shell: bash
         run: |
-          gcc -o win.exe .github/blur-try/win.c -ldwmapi -lgdi32 -ladvapi32
+          gcc -o win.exe .github/blur-try/win.c -ldwmapi -lgdi32 -ladvapi32 -lole32
           mkdir out; ./win.exe > out/log.txt & sleep 6
-          pwsh -File tests/pictures/windows.ps1 out/win.png; cat out/log.txt
+          pwsh -File tests/pictures/windows.ps1 out/win.png; cat out/log.txt; sleep 8
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Microsoft\Windows\Dwm' /v ForceEffectMode /t REG_DWORD /d 2 /f
+          MSYS_NO_PATHCONV=1 taskkill /f /im dwm.exe || true
+          sleep 8; ./win.exe > out/log2.txt & sleep 15
+          pwsh -File tests/pictures/windows.ps1 out/win2.png; cat out/log2.txt
       - uses: actions/upload-artifact@v7
         with: { name: try-windows, path: out }
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with: { persist-credentials: false }
-      - run: |
-          brew install vulkan-loader molten-vk > /dev/null 2>&1
-          defaults read com.apple.universalaccess reduceTransparency || true
-          defaults read com.apple.Accessibility EnhancedBackgroundContrastEnabled || true
-          defaults write com.apple.universalaccess reduceTransparency -bool false || sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
-          defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -bool false || true
-          defaults read com.apple.universalaccess reduceTransparency || true
-          cmake -S .github/blur-try -B b -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build b --parallel > /dev/null
-          export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
-          mkdir out; b/blur > out/log.txt 2>&1 &
-          sleep 6; screencapture -x out/1.png; sleep 4; screencapture -x out/2.png; sleep 4; screencapture -x out/3.png
-          cat out/log.txt
-      - uses: actions/upload-artifact@v7
-        with: { name: try-macos, path: out }
