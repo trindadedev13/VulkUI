@@ -302,9 +302,12 @@ jobs:
           touch input-ios.txt
           xcrun simctl launch --stdout="$PWD/input-ios.txt" --stderr="$PWD/input-ios.txt" \
             booted dev.trindade.vulkui.input
-          TEST_RUNNER_INPUT_LOG="$PWD/input-ios.txt" xcodebuild test -quiet \
-            -project tests/input/ios/input.xcodeproj -scheme input_ios -destination "id=$phone" \
-            -derivedDataPath build-ios/xcode || (cat input-ios.txt; exit 1)
+          input="-project tests/input/ios/input.xcodeproj -scheme input_ios
+            -destination id=$phone -derivedDataPath build-ios/xcode"
+          xcodebuild build-for-testing -quiet $input
+          # not -quiet, that does not say why it failed
+          TEST_RUNNER_INPUT_LOG="$PWD/input-ios.txt" xcodebuild test-without-building $input ||
+            (cat input-ios.txt; exit 1)
           cat input-ios.txt
           xcrun simctl terminate booted dev.trindade.vulkui.input
 

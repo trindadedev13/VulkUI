@@ -4,7 +4,7 @@
  * input_test, that is already running, says what it asks for. */
 #import <XCTest/XCTest.h>
 
-#define WAIT 30 /* seconds without news */
+#define WAIT 60 /* seconds without news, in a busy simulator */
 
 @interface Input : XCTestCase
 @end
@@ -90,12 +90,13 @@
 {
         NSString *path = NSProcessInfo.processInfo.environment[@"INPUT_LOG"];
         NSUInteger done = 0;
-        NSDate *last = [NSDate date];
+        NSDate *last;
 
         self.continueAfterFailure = NO;
         _app = [[XCUIApplication alloc]
                 initWithBundleIdentifier:@"dev.trindade.vulkui.input"];
-        [_app activate];
+        [_app activate]; /* this alone can take a minute */
+        last = [NSDate date];
         while (-last.timeIntervalSinceNow < WAIT) {
                 NSString *log =
                         [NSString stringWithContentsOfFile:path
