@@ -40,5 +40,5 @@ int main(void){ advanced(); setvbuf(stdout,0,_IONBF,0); SetProcessDPIAware();
   if(i==5){MARGINS m={-1,-1,-1,-1};DwmExtendFrameIntoClientArea(w[i],&m);h2=DwmSetWindowAttribute(w[i],38,&kind,4);}
   printf("%d ok %d %lx %lx\n",i,ok,h1,h2);}
  SetForegroundWindow(back);
- for(int t=0;t<200;t++){MSG m;while(PeekMessageW(&m,0,0,0,PM_REMOVE)){DispatchMessageW(&m);}for(int i=0;i<8;i++)paint(w[i]);if(t==40)puts("ready");Sleep(50);}
+ for(int t=0;t<400;t++){MSG m;while(PeekMessageW(&m,0,0,0,PM_REMOVE)){DispatchMessageW(&m);}for(int i=0;i<8;i++)paint(w[i]);if(t==40)puts("ready");Sleep(50);}
  return 0;}

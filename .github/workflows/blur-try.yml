@@ -19,10 +19,10 @@ jobs:
         run: |
           gcc -o win.exe .github/blur-try/win.c -ldwmapi -lgdi32 -ladvapi32 -lole32
           mkdir out; ./win.exe > out/log.txt & sleep 6
-          pwsh -File tests/pictures/windows.ps1 out/win.png; cat out/log.txt; sleep 8
+          pwsh -File tests/pictures/windows.ps1 out/win.png; cat out/log.txt; sleep 22
           MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Microsoft\Windows\Dwm' /v ForceEffectMode /t REG_DWORD /d 2 /f
           MSYS_NO_PATHCONV=1 taskkill /f /im dwm.exe || true
-          sleep 8; ./win.exe > out/log2.txt & sleep 15
+          sleep 8; ./win.exe > out/log2.txt & sleep 5
           pwsh -File tests/pictures/windows.ps1 out/win2.png; cat out/log2.txt
       - uses: actions/upload-artifact@v7
         with: { name: try-windows, path: out }
