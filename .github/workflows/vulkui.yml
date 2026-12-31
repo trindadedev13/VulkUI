@@ -304,7 +304,7 @@ jobs:
             -destination id=$phone -derivedDataPath build-ios/xcode"
           mkdir stuck-ios
           # it does not fail every time
-          for try in 1 2 3 4; do
+          for try in 1 2; do
             : > input-ios.txt
             pid=$(xcrun simctl launch --stdout="$PWD/input-ios.txt" \
               --stderr="$PWD/input-ios.txt" booted dev.trindade.vulkui.input | sed 's/.*: //')
