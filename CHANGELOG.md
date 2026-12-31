@@ -3,6 +3,62 @@
 What is under each version is also what its
 [release](https://github.com/trindadedev13/VulkUI/releases) says.
 
+## 1.0
+
+The first stable version. From here on the names and what they do stay as they are in all
+of the 1.x: a program written for 1.0 will build with them.
+
+![One program with the look of each system](https://raw.githubusercontent.com/trindadedev13/VulkUI/v1.0/docs/web/adaptive.png)
+
+### Now the name says the look
+
+| | |
+| --- | --- |
+| `m3_button()` | Material 3, always; in `vulkui/md3.h` |
+| `glass_button()` | Liquid Glass, always; in `vulkui/glass.h` |
+| `vulkui_button()` | the one of the system; in `vulkui/adaptive.h` |
+
+In 0.1 half of the adaptive widgets were in `md3.h`, where a `vulkui_button()` next to a
+`m3_button()` did not say what made them different. Now all of them are in `adaptive.h`,
+and `vulkui::md3` only has Material 3. No widget was lost, and none looks different.
+
+### What to change
+
+**With `vulkui::adaptive`**: nothing. The names, the options and the pictures are the same.
+
+**With only `vulkui::md3`**, if the program uses a widget called `vulkui_`, either:
+
+- link `vulkui::adaptive` and include `<vulkui/adaptive.h>`. The rest stays as it is, and
+  without calling `vulkui_adaptive()` everything goes on being of Material 3;
+- or use the ones of Material 3:
+
+| 0.1 | 1.0, in `md3.h` |
+| --- | --- |
+| `vulkui_button(ui, id, r, "Save", VULKUI_PRIMARY, true)` | `m3_button(ui, id, r, "Save", NULL)` |
+| `VULKUI_NORMAL` | `&(M3Button){ .style = M3_TONAL }` |
+| `VULKUI_DANGER` | `&(M3Button){ .container = theme->error_container, .content = theme->on_error_container }` |
+| `vulkui_segmented()` | `m3_button_group()`, with `.connected` and `.on`, or `m3_segmented_buttons()` |
+| `vulkui_switch()` | `m3_switch()`, with the label drawn by the program |
+| `vulkui_slider()` | `m3_slider()` |
+| `vulkui_text_field()`, `VulkUITextField` | `m3_text_field()`, `M3TextField`; `.hint` is `.placeholder` |
+| `vulkui_option()` | `m3_option()`; the last parameter is now `disabled` |
+| `vulkui_card_begin()`, `vulkui_card_end()` | `m3_card_begin()`, `m3_card_end()` |
+| `vulkui_modal_begin()`, `VULKUI_SHEET`, `VULKUI_DIALOG` | `m3_modal_begin()`, `M3_SHEET`, `M3_DIALOG` |
+| `vulkui_scrollbar()` | `m3_scrollbar()` |
+| `vulkui_color_picker()`, `VulkUIColorPicker` | `m3_color_picker()`, `M3ColorPicker` |
+| `VULKUI_BUTTON_HEIGHT`, `VULKUI_TEXT_FIELD_HEIGHT` | 52 and 56, in dp |
+
+The theme and the shapes keep their names (`VulkUITheme`, `vulkui_set_theme()`,
+`vulkui_draw_shape()`...), and the core, the window and `glass.h` did not change.
+
+### The files
+
+The same as in 0.1: the library already built in `vulkui-*.zip`, the examples for the six
+systems, with pictures, in `example-*.zip`, and `*.apk` for Android.
+
+The [documentation](https://trindadedev13.github.io/VulkUI/) and the
+[gallery](https://trindadedev13.github.io/VulkUI/gallery/) are already the ones of 1.0.
+
 ## 0.1
 
 The first release: a small immediate-mode UI library in C11, drawn with Vulkan, or with

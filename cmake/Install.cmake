@@ -30,7 +30,7 @@ install(DIRECTORY core/include/vulkui DESTINATION include)
 install(FILES LICENSE LICENSE-APACHE DESTINATION .)
 
 write_basic_package_version_file(${PROJECT_BINARY_DIR}/vulkui-config-version.cmake
-  COMPATIBILITY SameMinorVersion)
+  COMPATIBILITY SameMajorVersion)
 if(IOS)
   install(FILES cmake/Ios.cmake DESTINATION ${VULKUI_CMAKE_DIR})
 endif()

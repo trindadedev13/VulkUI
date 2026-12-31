@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(vulkui VERSION 0.1.0 LANGUAGES C)
+project(vulkui VERSION 1.0.0 LANGUAGES C)
 
 # With add_subdirectory(), link what is used:
 #   vulkui::vulkui  the core, without any widget; the other ones bring it
