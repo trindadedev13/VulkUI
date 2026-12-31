@@ -40,6 +40,8 @@ static VulkUITheme colors_of_glass(const GlassTheme *g)
         t.outline = vulkui_mix(g->group, g->label, 0.4f);
         t.outline_variant = vulkui_mix(g->group, g->label, 0.18f);
         t.inverse_primary = g->accent;
+        t.inverse_surface = high; /* tooltips */
+        t.inverse_on_surface = g->label;
         return t;
 }
 

@@ -2,6 +2,11 @@
 # not know each other.
 add_library(vulkui_adaptive STATIC
   src/adaptive.c
+  src/buttons.c
+  src/dates.c
+  src/lists.c
+  src/over.c
+  src/page.c
   src/widgets.c)
 add_library(vulkui::adaptive ALIAS vulkui_adaptive)
 vulkui_library(vulkui_adaptive)

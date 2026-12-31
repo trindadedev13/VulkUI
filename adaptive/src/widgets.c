@@ -11,33 +11,50 @@ static bool on_glass(const VulkUI *ui)
         return ui->layer >= 0;
 }
 
-static bool button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
-                   VulkUIButtonKind kind, bool enabled)
+static void draw_middle(VulkUI *ui, VulkUIRect r, VulkUIIcon icon,
+                        const char *label, VulkUIColor color)
+{
+        if (icon)
+                vulkui_icon_at(ui, icon, r.x + r.w / 2, r.y + r.h / 2,
+                               fminf(vulkui_dp(ui, 22), r.h * 0.6f), 0, color);
+        else
+                vulkui_label(ui, VULKUI_GLASS_BODY,
+                             vulkui_middle(r, fmaxf(0, r.w - r.h / 2), r.h),
+                             VULKUI_CENTER, color, label, true);
+}
+
+bool adaptive_button(VulkUI *ui, VulkUIID id, VulkUIRect r, VulkUIIcon icon,
+                     const char *label, VulkUIButtonKind kind, bool enabled)
 {
         const GlassTheme *t = glass_theme(ui);
         VulkUIColor color = kind == VULKUI_DANGER ? t->red : t->label;
-        VulkUIRect in = vulkui_middle(r, fmaxf(0, r.w - r.h / 2), r.h);
+        float radius = fminf(r.w, r.h) / 2;
         VulkUIMark mark;
         bool clicked;
 
         if (!enabled) {
-                vulkui_draw_rect(ui, r, fminf(r.w, r.h) / 2, t->fill);
-                vulkui_label(ui, VULKUI_GLASS_BODY, in, VULKUI_CENTER,
-                             t->tertiary, label, true);
+                vulkui_draw_rect(ui, r, radius, t->fill);
+                draw_middle(ui, r, icon, label, t->tertiary);
                 return false;
         }
         if (kind == VULKUI_PRIMARY)
-                return glass_button(ui, id, r, 0, label, GLASS_PROMINENT);
-        if (on_glass(ui))
-                return glass_flat_button(ui, id, r, label, t->fill, color);
+                return glass_button(ui, id, r, icon, label, GLASS_PROMINENT);
         clicked = vulkui_clicked(ui, id, r);
         mark = vulkui_mark(ui);
-        glass_surface(ui, r, fminf(r.w, r.h) / 2, GLASS_REGULAR);
-        glass_glow(ui, id, r, fminf(r.w, r.h) / 2);
-        vulkui_label(ui, VULKUI_GLASS_BODY, in, VULKUI_CENTER, color, label,
-                     true);
+        if (on_glass(ui))
+                vulkui_draw_rect(ui, r, radius, t->fill);
+        else
+                glass_surface(ui, r, radius, GLASS_REGULAR);
+        glass_glow(ui, id, r, radius);
+        draw_middle(ui, r, icon, label, color);
         glass_give(ui, id, mark, r);
         return clicked;
+}
+
+static bool button(VulkUI *ui, VulkUIID id, VulkUIRect r, const char *label,
+                   VulkUIButtonKind kind, bool enabled)
+{
+        return adaptive_button(ui, id, r, 0, label, kind, enabled);
 }
 
 static int segmented(VulkUI *ui, VulkUIID id, VulkUIRect r,
@@ -104,6 +121,9 @@ static bool text_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
                 look.placeholder = o->label ? o->label : o->hint;
                 look.input = o->input;
                 look.error = o->error;
+                look.icon = o->icon;
+                look.password = o->password;
+                look.lines = o->lines;
         }
         return glass_field(ui, id, r, text, size, &look);
 }
@@ -170,4 +190,6 @@ const M3Widgets vulkui_glass_widgets = { .button = button,
                                          .toggle = toggle,
                                          .slider = glass_slider,
                                          .text_field = text_field,
-                                         .modal_begin = modal_begin };
+                                         .modal_begin = modal_begin,
+                                         .drawer_panel = adaptive_drawer_panel,
+                                         .refresh = adaptive_refresh };
