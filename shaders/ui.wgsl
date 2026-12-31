@@ -6,7 +6,8 @@ struct Push { // must match VulkUIPush in src/webgpu.c
         clip_center: vec2f, // of a clip with round corners
         clip_half: vec2f, // negative: there is none
         time: f32, // seconds
-        backdrop: f32, // 1: tex is what is behind the glass; 0: there is none
+        backdrop: f32, // 0: tex is not what is behind the glass, there is none.
+                       // Or how much of the light stays if that is light
         clip_radii: vec4f,
         // only for GLASS, in pixels of the screen
         first: vec4f, // center, half width and half height
@@ -152,6 +153,18 @@ fn behind(p: vec2f, spread: f32, level: f32) -> vec4f {
         return sum / 16.0;
 }
 
+// how light everything behind the first shape is, the same for all of its pixels
+fn light_behind() -> f32 {
+        let whole = vec2f(textureDimensions(tex));
+        var sum = vec3f(0.0);
+
+        for (var i = 0; i < 8; i++) {
+                let at = vec2f((f32(i) + 0.5) / 4.0 - 1.0, select(0.4, -0.4, i % 2 == 0));
+                sum += textureSampleLevel(tex, smooth_sampler, (pc.first.xy + at * pc.first.zw) / whole, 4.0).rgb;
+        }
+        return dot(sum / 8.0, vec3f(0.2126, 0.7152, 0.0722));
+}
+
 fn draw_glass(p: vec2f, tint: vec4f) -> vec4f {
         let d = glass(p);
         let bevel = max(pc.form.w, 1.0);
@@ -192,6 +205,9 @@ fn draw_glass(p: vec2f, tint: vec4f) -> vec4f {
                 c = clamp(mix(vec3f(dot(c, vec3f(0.2126, 0.7152, 0.0722))), c, pc.optics.w), vec3f(0.0), vec3f(1.0));
                 let all = mix(s.a, 1.0, pc.light.w);
                 c = mix(c * s.a, tint.rgb, pc.light.w) / max(all, 0.001);
+                if (pc.backdrop < 1.0) {
+                        c *= mix(1.0, pc.backdrop, smoothstep(0.2, 0.6, light_behind()));
+                }
                 cover *= all;
         } else {
                 cover *= mix(pc.light.w, 1.0, 0.7); // without it, a plain one

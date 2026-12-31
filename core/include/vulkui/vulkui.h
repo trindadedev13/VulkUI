@@ -498,6 +498,9 @@ typedef struct VulkUIGlass {
         float dispersion; /* the colors separate there; from 0 to 1 */
         float saturation; /* of what is behind; 1, or 0, is how it was */
         float shine; /* the light on the edge; from 0 to 1 */
+        /* How much darker it gets if what is behind is light, for a light text
+         * to be read on it; from 0 to 1 */
+        float dim;
         float shadow; /* how far it goes */
         float shadow_alpha;
         /* A second piece, optional: when it is closer than this to the first

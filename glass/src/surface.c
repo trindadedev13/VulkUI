@@ -31,6 +31,7 @@ static VulkUIGlass material(VulkUI *ui, VulkUIRect r, GlassKind kind,
                 .dispersion = 0.01f,
                 .saturation = 1.5f,
                 .shine = dark ? 0.42f : 0.85f,
+                .dim = dark ? 0.55f : 0,
                 .shadow = vulkui_dp_exact(ui, vulkui_lerp(16, 36, thick)),
                 .shadow_alpha = 0.12f
         };
@@ -43,9 +44,11 @@ static VulkUIGlass material(VulkUI *ui, VulkUIRect r, GlassKind kind,
                 g.dispersion = 0.14f;
                 g.saturation = 1.15f;
                 g.shine = 0.7f;
+                g.dim = 0;
         } else if (kind == GLASS_PROMINENT) {
                 g.tint = vulkui_with_alpha(color, 0.86f);
                 g.shine = 0.45f;
+                g.dim = 0;
         }
         return g;
 }

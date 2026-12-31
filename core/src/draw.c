@@ -440,6 +440,7 @@ void vulkui_draw_glass(VulkUI *ui, VulkUIRect r, float radius,
         lens = &d->lens;
         memset(lens, 0, sizeof *lens);
         d->glass = true;
+        d->dim = vulkui_clamp(g->dim, 0, 0.99f);
         center_of(r, lens->first);
         lens->form[0] = vulkui_clamp(radius, 0, fminf(r.w, r.h) / 2);
         lens->form[3] = vulkui_clamp(g->bevel, 1, fminf(r.w, r.h) / 2);

@@ -557,7 +557,9 @@ static bool upload_pushes(VulkUIGPU *gpu, const VulkUI *ui)
                 push.clip_half[0] = c->round.w / 2;
                 push.clip_half[1] = c->round.h / 2;
                 memcpy(push.clip_radii, c->radii, sizeof push.clip_radii);
-                push.backdrop = l->draws[i].glass && gpu->glass;
+                push.backdrop = l->draws[i].glass && gpu->glass ?
+                                        1 - l->draws[i].dim :
+                                        0;
                 push.lens = l->draws[i].glass ? l->draws[i].lens :
                                                 (VulkUILens){ 0 };
                 memcpy(gpu->push_data + i * PUSH_STEP, &push, sizeof push);

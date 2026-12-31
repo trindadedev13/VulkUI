@@ -126,6 +126,19 @@ vec4 behind(vec2 p, float spread, float level)
         return sum / 16.0;
 }
 
+// how light everything behind the first shape is, the same for all of its pixels
+float light_behind()
+{
+        vec2 whole = vec2(textureSize(tex, 0));
+        vec3 sum = vec3(0.0);
+
+        for (int i = 0; i < 8; ++i) {
+                vec2 at = vec2((float(i) + 0.5) / 4.0 - 1.0, i % 2 == 0 ? -0.4 : 0.4);
+                sum += textureLod(tex, (pc.first.xy + at * pc.first.zw) / whole, 4.0).rgb;
+        }
+        return dot(sum / 8.0, vec3(0.2126, 0.7152, 0.0722));
+}
+
 vec4 draw_glass(vec2 p, vec4 tint)
 {
         float d = glass(p), bevel = max(pc.form.w, 1.0), cover = clamp(0.5 - d, 0.0, 1.0);
@@ -162,6 +175,8 @@ vec4 draw_glass(vec2 p, vec4 tint)
                 c = clamp(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, pc.optics.w), 0.0, 1.0);
                 float all = mix(s.a, 1.0, pc.light.w);
                 c = mix(c * s.a, tint.rgb, pc.light.w) / max(all, 0.001);
+                if (pc.backdrop < 1.0)
+                        c *= mix(1.0, pc.backdrop, smoothstep(0.2, 0.6, light_behind()));
                 cover *= all;
         } else {
                 cover *= mix(pc.light.w, 1.0, 0.7); // without it, a plain one

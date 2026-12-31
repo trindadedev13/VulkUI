@@ -54,6 +54,7 @@ typedef struct VulkUIDraw {
         VulkUIImage image;
         bool glass; /* has a lens, and what is behind it instead of an image */
         VulkUILens lens;
+        float dim; /* see VulkUIGlass */
         /* What is behind the glass has to be copied before this draw: only this
          * part of it. No width: the last copy is still good. backdrop.c */
         VulkUIRect behind;

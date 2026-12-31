@@ -245,7 +245,7 @@ static void record(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
                                 vk->layout, 0, 1, &set, 0, NULL);
                 bound = set;
                 set_clip(&push, &d->clip);
-                push.backdrop = behind;
+                push.backdrop = behind ? 1 - d->dim : 0;
                 if (d->glass)
                         push.lens = d->lens;
                 vk->CmdPushConstants(cmd, vk->layout, VULKUI_PUSH_STAGES, 0,
