@@ -39,6 +39,7 @@ struct VulkUIIOS {
 
         /* to it: see vulkui_ios_wake_main() */
         VulkUIRect handle; /* pixels */
+        bool bars_changed, over_light;
         bool want_move, want_size;
         float want_x, want_y, want_width, want_height; /* dp */
         bool finished; /* the thread will not touch this again */

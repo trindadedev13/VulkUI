@@ -174,6 +174,19 @@ void vulkui_os_back(VulkUIApp *app)
         pthread_mutex_unlock(&a->lock);
 }
 
+void vulkui_os_bars(VulkUIApp *app, bool over_light)
+{
+        VulkUIAndroid *a = (VulkUIAndroid *)app;
+
+        if (!a->activity) /* it is not under them */
+                return;
+        pthread_mutex_lock(&a->lock);
+        a->want_bars = true;
+        a->over_light = over_light;
+        vulkui_keyboard_wake(a);
+        pthread_mutex_unlock(&a->lock);
+}
+
 void vulkui_set_title(VulkUIApp *app, const char *title)
 {
         (void)app;

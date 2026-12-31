@@ -222,6 +222,19 @@ void vulkui_os_keyboard(VulkUIApp *app, const VulkUIEditing *e)
         vulkui_ios_wake_main();
 }
 
+void vulkui_os_bars(VulkUIApp *app, bool over_light)
+{
+        VulkUIIOS *s = (VulkUIIOS *)app;
+
+        if (s->config.run) /* what is under them is the main one */
+                return;
+        lock(&vulkui_ios_lock);
+        s->bars_changed = true;
+        s->over_light = over_light;
+        unlock(&vulkui_ios_lock);
+        vulkui_ios_wake_main();
+}
+
 /* there is no such button, nor is it for a program to leave */
 void vulkui_os_back(VulkUIApp *app)
 {

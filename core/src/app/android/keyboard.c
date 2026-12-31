@@ -29,6 +29,10 @@
 #define IME_DONE_NO_FULLSCREEN (6 | 0x2000000 | 0x10000000)
 #define IME_LINES_NO_FULLSCREEN (1 | 0x2000000 | 0x10000000 | 0x40000000)
 #define WINDOW_INSETS_TYPE_IME 8
+/* of the status and of the navigation: android.view.WindowInsetsController, and
+ * android.view.View before Android 11 */
+#define APPEARANCE_LIGHT_BARS (0x8 | 0x10)
+#define UI_FLAG_LIGHT_BARS (0x2000 | 0x10)
 
 /* ---- the EditText ---- */
 
@@ -143,6 +147,34 @@ static bool keyboard_state(VulkUIAndroid *a, JNIEnv *env, bool *visible,
         return true;
 }
 
+/* ---- the bars of the system ---- */
+
+/* the theme of the manifest only says how they start */
+static void set_bars(VulkUIAndroid *a, JNIEnv *env, bool over_light)
+{
+        jobject window = CALL(Object, a->context, "getWindow",
+                              "()Landroid/view/Window;");
+        jobject decor =
+                CALL(Object, window, "getDecorView", "()Landroid/view/View;");
+        jint flags;
+
+        if (a->sdk >= 30) {
+                jobject bars = CALL(Object, window, "getInsetsController",
+                                    "()Landroid/view/WindowInsetsController;");
+
+                if (bars)
+                        CALL_AS(Void, "android/view/WindowInsetsController",
+                                bars, "setSystemBarsAppearance", "(II)V",
+                                over_light ? APPEARANCE_LIGHT_BARS : 0,
+                                APPEARANCE_LIGHT_BARS);
+                return;
+        }
+        flags = CALL(Int, decor, "getSystemUiVisibility", "()I");
+        CALL(Void, decor, "setSystemUiVisibility", "(I)V",
+             over_light ? flags | UI_FLAG_LIGHT_BARS :
+                          flags & ~UI_FLAG_LIGHT_BARS);
+}
+
 /* ---- the main thread ---- */
 
 static void set_timer(VulkUIAndroid *a, bool on)
@@ -251,8 +283,8 @@ static void look(VulkUIAndroid *a, JNIEnv *env)
                 ALooper_wake(a->looper);
         /* after closing, waits a little to see if it did */
         if (!a->typing && !a->want_keyboard && !a->want_back &&
-            !a->want_move && !a->want_size && !a->finished &&
-            ++a->waited > WAIT_TO_CLOSE)
+            !a->want_bars && !a->want_move && !a->want_size &&
+            !a->finished && ++a->waited > WAIT_TO_CLOSE)
                 set_timer(a, false);
         pthread_mutex_unlock(&a->lock);
 }
@@ -264,7 +296,7 @@ static int on_timer(int fd, int events, void *data)
         JNIEnv *env = a->env;
         uint64_t times;
         uint32_t revision;
-        bool back, keyboard;
+        bool back, keyboard, bars, over_light;
         VulkUIInput input;
         size_t max;
 
@@ -274,6 +306,9 @@ static int on_timer(int fd, int events, void *data)
         pthread_mutex_lock(&a->lock);
         back = a->want_back;
         a->want_back = false;
+        bars = a->want_bars;
+        over_light = a->over_light;
+        a->want_bars = false;
         keyboard = a->want_keyboard;
         want = a->want;
         input = a->want_input;
@@ -291,6 +326,8 @@ static int on_timer(int fd, int events, void *data)
         }
         if (!a->activity && !a->floating.added)
                 keyboard = false;
+        if (bars)
+                set_bars(a, env, over_light);
         if (back)
                 CALL(Void, a->context, "onBackPressed", "()V");
         if (keyboard && (!a->typing || revision != a->revision)) {

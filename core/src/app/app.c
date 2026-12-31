@@ -251,6 +251,16 @@ static void update_keyboard(VulkUIApp *app)
         app->revision = e.revision;
 }
 
+static void update_bars(VulkUIApp *app)
+{
+        bool light = vulkui_is_over_light(app->ui);
+
+        if (app->bars == (light ? BARS_OVER_LIGHT : BARS_OVER_DARK))
+                return;
+        app->bars = light ? BARS_OVER_LIGHT : BARS_OVER_DARK;
+        vulkui_os_bars(app, light);
+}
+
 static void present(VulkUIApp *app)
 {
         switch (vulkui_present(app->ui)) {
@@ -278,6 +288,7 @@ static void end_frame(VulkUIApp *app)
         if (vulkui_back_is_unused(app->ui))
                 vulkui_os_back(app);
         update_keyboard(app);
+        update_bars(app);
         if (app->presenting)
                 present(app);
         else

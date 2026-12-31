@@ -197,6 +197,13 @@ char *vulkui_os_paste(VulkUIApp *app)
         return d->pasted;
 }
 
+/* there is nothing of the system over the window */
+void vulkui_os_bars(VulkUIApp *app, bool over_light)
+{
+        (void)app;
+        (void)over_light;
+}
+
 /* Esc does not close a window */
 void vulkui_os_back(VulkUIApp *app)
 {

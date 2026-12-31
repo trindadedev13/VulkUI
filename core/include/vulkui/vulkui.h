@@ -191,8 +191,13 @@ void vulkui_animate_after(VulkUI *, float seconds);
 /* ---- colors ---- */
 
 /* What is behind everything, from now on: white, if nobody says another. A theme
- * of md3.h also changes it. */
+ * of md3.h also changes it. If a picture covers all of it, let it be the color of
+ * the picture: see vulkui_is_over_light(). */
 void vulkui_set_background(VulkUI *, VulkUIColor);
+/* What a phone draws over the program, as the clock and the battery, has to be dark
+ * to be seen: by the background, and what a dialog puts over it. After
+ * vulkui_end(); app.h already tells the system. */
+bool vulkui_is_over_light(const VulkUI *);
 
 VulkUIColor vulkui_rgb(uint32_t rgb); /* 0xRRGGBB */
 VulkUIColor vulkui_with_alpha(VulkUIColor, float alpha);

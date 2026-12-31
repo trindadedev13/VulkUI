@@ -850,6 +850,41 @@ static void test_colors(void)
               "light and dark colors");
 }
 
+/* the clock of the phone is dark or light by what is under it */
+static void test_over_light(void *font, size_t size)
+{
+        VulkUI *u = vulkui_create(&(VulkUIConfig){
+                .density = 1, .font = font, .font_size = size });
+        VulkUIFrame f = { .width = 400, .height = 800 };
+        VulkUITheme day = vulkui_baseline_theme(false);
+        VulkUITheme night = vulkui_baseline_theme(true);
+        bool light[3];
+        int part, i;
+
+        /* the theme for the light, a dialog over it, and without the dialog */
+        for (part = 0; part < 3; ++part) {
+                for (i = 0; i < 90; ++i) {
+                        VulkUIRect r;
+
+                        f.time += 0.016;
+                        vulkui_begin(u, &f);
+                        vulkui_set_theme(u, &day);
+                        if (part == 1 &&
+                            m3_modal_begin(u, 1, M3_DIALOG, 300, 200, &r))
+                                m3_modal_end(u);
+                        vulkui_end(u);
+                }
+                light[part] = vulkui_is_over_light(u);
+        }
+        check(light[0] && light[2], "a light theme is light");
+        check(!light[1], "and dark behind a dialog");
+        vulkui_begin(u, &f);
+        vulkui_set_theme(u, &night);
+        vulkui_end(u);
+        check(!vulkui_is_over_light(u), "a dark theme is dark");
+        vulkui_destroy(u);
+}
+
 static bool pixel_is(const uint8_t *p, int color, int alpha)
 {
         return abs(p[0] - color) < 3 && abs(p[1] - color) < 3 &&
@@ -950,6 +985,7 @@ int main(int argc, char **argv)
         test_own_text();
         test_popup();
         test_colors();
+        test_over_light(font, config.font_size);
         test_transparent(font, config.font_size);
         test_life_cycle(font, config.font_size);
         vulkui_destroy(ui);

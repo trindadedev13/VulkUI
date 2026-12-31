@@ -68,6 +68,12 @@ void vulkui_set_background(VulkUI *ui, VulkUIColor color)
         ui->has_background = true;
 }
 
+bool vulkui_is_over_light(const VulkUI *ui)
+{
+        return vulkui_is_light(
+                vulkui_mix(ui->background, ui->scrim, ui->dimmed));
+}
+
 const char *vulkui_error(const VulkUI *ui)
 {
         return ui->error;
@@ -91,6 +97,7 @@ void vulkui_begin(VulkUI *ui, const VulkUIFrame *frame)
         ui->pointer = VULKUI_POINTER_ARROW;
         ui->scrolling = 0;
         ui->layer = -1;
+        ui->dimmed = 0;
         vulkui_text_begin(ui);
         vulkui_draw_begin(ui);
         vulkui_input_begin(ui, frame->touch);

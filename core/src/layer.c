@@ -173,10 +173,12 @@ static bool compose(VulkUI *ui, VulkUILayer *l)
 
         if (entrance(ui, l, &c, &scrim))
                 return false;
-        if (l->scrim > 0)
+        if (l->scrim > 0) {
                 vulkui_draw_rect(ui, all, 0,
                                  vulkui_with_alpha(ui->scrim,
                                                    l->scrim * scrim));
+                ui->dimmed += (1 - ui->dimmed) * l->scrim * scrim;
+        }
         mark = vulkui_mark(ui);
         vulkui_list_append(ui, &l->list);
         if (c.fade > 0 || c.dx != 0 || c.dy != 0 ||
