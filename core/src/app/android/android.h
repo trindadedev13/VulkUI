@@ -73,6 +73,7 @@ struct VulkUIAndroid {
         bool quit, config_changed, resized, stopped;
         /* for the main thread: see keyboard.c */
         bool want_back, want_keyboard;
+        bool want_bars, over_light;
         VulkUIFieldText want;
         VulkUIInput want_input;
         size_t want_max;

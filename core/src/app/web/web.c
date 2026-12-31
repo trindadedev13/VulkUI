@@ -436,6 +436,13 @@ char *vulkui_os_paste(VulkUIApp *app)
         return copied ? strdup(copied) : NULL;
 }
 
+/* there is nothing of the system over the window */
+void vulkui_os_bars(VulkUIApp *app, bool over_light)
+{
+        (void)app;
+        (void)over_light;
+}
+
 /* it is the one of the page */
 void vulkui_os_back(VulkUIApp *app)
 {

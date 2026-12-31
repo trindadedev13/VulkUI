@@ -33,6 +33,7 @@ static int main_result; /* of the first vulkui_main() */
 static VulkUIController *controller;
 static UIView *cover; /* what is not of any window */
 static bool in_background;
+static UIStatusBarStyle bars;
 
 /* ---- for the other threads ---- */
 
@@ -456,6 +457,11 @@ static void raise_view(VulkUIView *view, UIView *parent)
         vulkui_ios_wake_main();
 }
 
+- (UIStatusBarStyle)preferredStatusBarStyle
+{
+        return bars;
+}
+
 - (void)viewDidLayoutSubviews
 {
         [super viewDidLayoutSubviews];
@@ -493,6 +499,16 @@ static void open_view(VulkUIIOS *s)
         [view place];
 }
 
+/* Since iOS 17 the default looks at what is under them. Before, only at the theme
+ * of the system, and the one of the program may be another. */
+static void set_bars(UIStatusBarStyle style)
+{
+        if (@available(iOS 17, *))
+                return;
+        bars = style;
+        [controller setNeedsStatusBarAppearanceUpdate];
+}
+
 /* the thread already ended */
 static void close_view(VulkUIIOS *s)
 {
@@ -500,6 +516,8 @@ static void close_view(VulkUIIOS *s)
 
         if (vulkui_ios_keyboard_owner() == s)
                 vulkui_ios_keyboard_leave();
+        if (!s->config.run) /* now they are over the cover */
+                set_bars(UIStatusBarStyleDefault);
         lock(&vulkui_ios_lock);
         for (p = &windows; *p != s; p = &(*p)->next)
                 ;
@@ -546,7 +564,7 @@ static void do_blur(VulkUIIOS *s)
 static void do_wishes(VulkUIIOS *s)
 {
         VulkUIView *view = (__bridge VulkUIView *)s->view;
-        bool move, size, keyboard;
+        bool move, size, keyboard, bars_changed, over_light;
         CGPoint to;
         CGSize wanted;
 
@@ -554,6 +572,9 @@ static void do_wishes(VulkUIIOS *s)
         move = s->want_move && s->config.run;
         size = s->want_size && s->config.run;
         keyboard = s->keyboard_changed;
+        bars_changed = s->bars_changed;
+        over_light = s->over_light;
+        s->bars_changed = false;
         to = CGPointMake(s->want_x, s->want_y);
         wanted = CGSizeMake(s->want_width, s->want_height);
         s->want_move = s->want_size = s->keyboard_changed = false;
@@ -565,6 +586,9 @@ static void do_wishes(VulkUIIOS *s)
         do_blur(s);
         if (keyboard)
                 vulkui_ios_keyboard_update(s);
+        if (bars_changed)
+                set_bars(over_light ? UIStatusBarStyleDarkContent :
+                                      UIStatusBarStyleLightContent);
 }
 
 static void serve(void)

@@ -55,6 +55,7 @@ struct VulkUIApp {
         VulkUIID edited;
         bool own_text; /* what is edited was made with vulkui_typing() */
         uint32_t revision;
+        enum { BARS_UNKNOWN, BARS_OVER_DARK, BARS_OVER_LIGHT } bars;
 };
 
 /* ---- app.c, for the system ---- */
@@ -95,6 +96,9 @@ void vulkui_os_frame(VulkUIApp *, VulkUIFrame *);
 void vulkui_os_keyboard(VulkUIApp *, const VulkUIEditing *);
 /* what other programs copied, to be freed, or NULL; see vulkui_copy() */
 char *vulkui_os_paste(VulkUIApp *);
+/* The background of the program is light, or not: the clock and the icons that the
+ * system draws over it have to be seen. Only when it changes. */
+void vulkui_os_bars(VulkUIApp *, bool over_light);
 /* the program did not use the back button */
 void vulkui_os_back(VulkUIApp *);
 void vulkui_os_log(VulkUIApp *, const char *);

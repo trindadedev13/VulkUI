@@ -306,7 +306,7 @@ jobs:
             -destination id=$phone -derivedDataPath build-ios/xcode"
           mkdir stuck-ios
           # it does not fail every time
-          for try in 1 2 3 4; do
+          for try in 1 2; do
             : > input-ios.txt
             pid=$(xcrun simctl launch --stdout="$PWD/input-ios.txt" \
               --stderr="$PWD/input-ios.txt" booted dev.trindade.vulkui.input | sed 's/.*: //')
@@ -325,7 +325,13 @@ jobs:
             watcher=$!
             # not -quiet, that does not say why it failed
             TEST_RUNNER_INPUT_LOG="$PWD/input-ios.txt" xcodebuild test-without-building $input ||
-              (kill $watcher; cat input-ios.txt; exit 1)
+              (kill $watcher; cat input-ios.txt
+              ls stuck-ios
+              for file in $(ls -t stuck-ios/"$try"-*.txt | head -2); do # the last ones
+                echo "== $file"
+                sed -n '/^Call graph/,/^Total number/p' "$file"
+              done
+              exit 1)
             kill $watcher
             cat input-ios.txt
             xcrun simctl terminate booted dev.trindade.vulkui.input || true
@@ -352,6 +358,7 @@ jobs:
               --stderr="$PWD/tour-ios-$name.txt" booted dev.trindade.vulkui.$name
             tests/pictures/take.sh tour-ios-$name.txt pictures-ios/$name \
               xcrun simctl io booted screenshot || (cat tour-ios-$name.txt; exit 1)
+            tests/pictures/bars.py ios pictures-ios/$name
             xcrun simctl terminate booted dev.trindade.vulkui.$name
           done
 
@@ -617,6 +624,7 @@ jobs:
               bash -c 'adb exec-out screencap -p > "$1"' - ||
               (adb logcat -d | grep -iE 'vulkui|vulkan|gallery|DEBUG' | tail -n 60; tail emulator.txt; exit 1)
             kill $!
+            tests/pictures/bars.py android pictures/$name
             adb uninstall $package
             cp apks/$name.apk pictures/$name
           done

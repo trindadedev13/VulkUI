@@ -3,6 +3,38 @@
 What is under each version is also what its
 [release](https://github.com/trindadedev13/VulkUI/releases) says.
 
+## 1.0.1
+
+One fix, for Android. Nothing has to change in a program that was written for 1.0, unless
+a picture covers its background: see below.
+
+### The clock and the battery can be seen
+
+Over a light program, the clock, the battery and the other icons of Android stayed white,
+and nobody could read them. Now they are dark over something light, and light over
+something dark:
+
+- it follows the theme of the program, also when it is not the one of the system;
+- it changes while a dialog makes what is behind darker;
+- the theme of the manifest does not matter anymore, only while the program opens.
+
+The current iOS already did it by itself. In the ones before 17, VulkUI does it now.
+
+It is by the color of the background, that a theme of `md3.h` or of `adaptive.h` already
+sets. **If a picture covers all of it**, say its color:
+
+```c
+vulkui_set_background(ui, vulkui_rgb(0x1A2166)); // the one under the clock
+```
+
+There is one new function, for who draws without `app.h`: `vulkui_is_over_light()` says if
+what the system puts over the program has to be dark.
+
+### The tests
+
+Now they look for the clock in each picture of a phone, and on iOS they leave the program
+and come back to it.
+
 ## 1.0
 
 The first stable version. From here on the names and what they do stay as they are in all

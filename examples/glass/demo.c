@@ -389,7 +389,10 @@ void demo_draw(Demo *d, VulkUI *ui)
                 d->wallpaper = paint_wallpaper(ui);
         d->made_by = ui;
         glass_set_theme(ui, (GlassMode)d->mode, accents[d->color]);
-        vulkui_set_background(ui, glass_theme(ui)->background);
+        /* the picture covers it, and it is dark at the top, under the clock */
+        vulkui_set_background(ui, d->tab == TAB_GLASS ?
+                                          vulkui_rgb(0x1A2166) :
+                                          glass_theme(ui)->background);
 
         if (d->tab == TAB_GLASS)
                 draw_glass_tab(d, ui, area);
