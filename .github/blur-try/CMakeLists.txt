@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22)
+project(blur_try C)
+add_subdirectory(../.. vulkui)
+add_executable(blur main.c)
+target_link_libraries(blur vulkui::app)

@@ -1,0 +1,44 @@
+name: Blur try
+on:
+  push:
+    paths: [.github/blur-try/**, .github/workflows/blur-try.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1280 -Height 1024 -Force
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+      - shell: bash
+        run: |
+          gcc -o win.exe .github/blur-try/win.c -ldwmapi -lgdi32 -ladvapi32
+          mkdir out; ./win.exe > out/log.txt & sleep 6
+          pwsh -File tests/pictures/windows.ps1 out/win.png; cat out/log.txt
+      - uses: actions/upload-artifact@v7
+        with: { name: try-windows, path: out }
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - run: |
+          brew install vulkan-loader molten-vk > /dev/null 2>&1
+          defaults read com.apple.universalaccess reduceTransparency || true
+          defaults read com.apple.Accessibility EnhancedBackgroundContrastEnabled || true
+          defaults write com.apple.universalaccess reduceTransparency -bool false || sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
+          defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -bool false || true
+          defaults read com.apple.universalaccess reduceTransparency || true
+          cmake -S .github/blur-try -B b -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build b --parallel > /dev/null
+          export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
+          mkdir out; b/blur > out/log.txt 2>&1 &
+          sleep 6; screencapture -x out/1.png; sleep 4; screencapture -x out/2.png; sleep 4; screencapture -x out/3.png
+          cat out/log.txt
+      - uses: actions/upload-artifact@v7
+        with: { name: try-macos, path: out }
