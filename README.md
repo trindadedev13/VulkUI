@@ -204,11 +204,38 @@ while (vulkui_next_frame(app)) {
 }
 ```
 
-It changes the widgets called `vulkui_`: button, segments, option, switch, slider, text field,
-card, sheet and dialog. The colors of `vulkui_theme()` change with them. What is called `m3_`
-or `glass_` is always the same, as the bars and the menus, that have no short version:
-`vulkui_is_glass()` tells which one to use. A browser counts as "everywhere else", in any
-system.
+Everything called `vulkui_` changes, so a program never has to ask which one it is:
+
+| | on macOS and iOS | on the others |
+|---|---|---|
+| `vulkui_page_begin()` | a large title under round buttons | a large app bar |
+| `vulkui_navigation_bar()` | the tab bar that floats | the navigation bar |
+| `vulkui_menu()`, `vulkui_alert()`, `vulkui_message()` | of glass | a menu, a dialog and a snackbar |
+| `vulkui_rows_begin()`, `vulkui_row()` | a group, as in Settings | a segmented list |
+| `vulkui_tabs()` | segments | tabs |
+| `vulkui_checkbox()`, `vulkui_radio()`, `vulkui_chip()` | a round mark, a capsule | the ones of Material |
+| `vulkui_date_picker()`, `vulkui_time_picker()` | a calendar and wheels | a calendar and a clock |
+
+And buttons, switches, sliders, fields, search, sheets, the drawer, progress, badges... The
+colors of `vulkui_theme()` change with them. A whole screen is:
+
+```c
+static const VulkUIItem places[] = {
+        { .label = "Photos", .icon = VULKUI_ICON_IMAGE },
+        { .label = "Settings", .icon = VULKUI_ICON_SETTINGS },
+};
+VulkUIPage page = { .title = "Settings", .navigation = true };
+VulkUIColumn c = vulkui_page_begin(ui, ID_PAGE, &page);
+VulkUIRows rows = vulkui_rows_begin(ui, &c, "Network", 1);
+
+vulkui_row(ui, ID_WIFI, &rows,
+           &(VulkUIRowLook){ .title = "Wi-Fi", .toggle = &wifi });
+vulkui_page_end(ui, ID_PAGE, &c, &page); // the bar at the top goes over the list
+vulkui_navigation_bar(ui, ID_BAR, places, 2, &place);
+```
+
+What is called `m3_` or `glass_` is always of that one, for what only makes sense there. A
+browser counts as "the others", in any system.
 
 `&(VulkUIAdaptive){ .look = VULKUI_LOOK_GLASS }` shows the other look in any system, and
 `.accent` and `.appearance` change the color and the theme.
@@ -678,7 +705,7 @@ the screen with `vulkui_find_text()`.
 | `md3/src/theme.c`, `hct.c`, `shapes.c`, `state.c` | the themes, their colors, the shapes, and how what is touched looks |
 | `md3/src/modal.c`, `scrollbar.c`, `widgets.c`, `color_picker.c` | sheets, dialogs, scrollbars and the simple widgets |
 | `glass/` | Liquid Glass, in the same way; `surface.c` is the material |
-| `adaptive/` | the short widgets of `md3/` made with the ones of `glass/`, and what chooses |
+| `adaptive/` | widgets that are made with the ones of `md3/` or of `glass/`, and what chooses |
 | `core/src/gpu_*.c` | the Vulkan renderer |
 | `core/src/backdrop.c`, `gpu_backdrop.c` | when a glass needs a copy of what is behind it, and the copy |
 | `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |
