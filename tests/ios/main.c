@@ -12,6 +12,7 @@ enum { ID_BUTTON = 1, ID_LIST, ID_FIELD };
 enum { ID_FLOAT = 1 }; /* of the window */
 
 #define STEP 2 /* seconds for what finger.m does */
+#define TYPE_TIME 10 /* and at most for what it types, in a busy simulator */
 
 static void describe(const VulkUIFrame *f)
 {
@@ -66,6 +67,9 @@ static int run_window(VulkUIApp *app, void *data)
                         since = f->time;
                 if (f->time - since < STEP)
                         continue;
+                if (step == 5 && strcmp(text, FINGER_TYPED) != 0 &&
+                    f->time - since < TYPE_TIME)
+                        continue;
                 since = f->time;
                 switch (step++) {
                 case 0:
@@ -91,6 +95,8 @@ static int run_window(VulkUIApp *app, void *data)
                 case 5:
                         if (strcmp(text, FINGER_TYPED) == 0)
                                 puts("window typed all");
+                        else
+                                printf("FAIL the window has \"%s\"\n", text);
                         finger_drag(); /* outside of it */
                         finger_window_say("back");
                         break;
