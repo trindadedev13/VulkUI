@@ -17,7 +17,10 @@ typedef enum Opened {
         ALERT,
         MESSAGE,
         DATE,
-        TIME
+        TIME,
+        SEARCH,
+        SPLIT,
+        TIP
 } Opened;
 
 static const struct {
@@ -36,9 +39,12 @@ static const struct {
               { "message", PLACE_ALBUM, MESSAGE, 0, false, false },
               { "widgets", PLACE_WIDGETS, NOTHING, 0, false, false },
               { "widgets-end", PLACE_WIDGETS, NOTHING, 0, false, true },
+              { "split", PLACE_WIDGETS, SPLIT, 0, false, true },
+              { "tip", PLACE_WIDGETS, TIP, 0, false, true },
               { "days", PLACE_WIDGETS, NOTHING, 1, false, false },
               { "loading", PLACE_WIDGETS, NOTHING, 2, false, false },
               { "settings", PLACE_SETTINGS, NOTHING, 0, false, false },
+              { "search", PLACE_SETTINGS, SEARCH, 0, false, false },
               { "date", PLACE_SETTINGS, DATE, 0, false, false },
               { "time", PLACE_SETTINGS, TIME, 0, false, false },
               { "album-dark", PLACE_ALBUM, NOTHING, 0, true, false },
@@ -64,6 +70,9 @@ static void show(int i, Form *f, VulkUI *ui)
         f->dialog = opened == ALERT;
         f->ask_date = opened == DATE;
         f->ask_time = opened == TIME;
+        f->finding = opened == SEARCH;
+        f->share = opened == SPLIT;
+        f->tip = opened == TIP;
         vulkui_scroll_to(ui, form_list(f->place), views[i].end ? 1e6f : 0);
 }
 

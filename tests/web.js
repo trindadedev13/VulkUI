@@ -49,9 +49,9 @@ async function look(page, x = 0, y = 0) {
   }, [png, x, y]);
 }
 
-async function open(url, args, problems) {
+async function open(url, args, problems, userAgent) {
   const browser = await playwright.chromium.launch({ args, executablePath: process.env.CHROME || undefined });
-  const page = await browser.newPage({ viewport: { width: 392, height: 760 }, colorScheme: "light" });
+  const page = await browser.newPage({ viewport: { width: 392, height: 760 }, colorScheme: "light", userAgent });
   page.on("pageerror", (e) => problems.push(e.stack));
   page.on("console", (m) => /WebGPU|abort|rror/.test(m.text()) && problems.push(m.text()));
   page.setDefaultTimeout(10000);
@@ -143,8 +143,18 @@ async function adaptive() {
   const problems = [];
   const { browser, page } = await open("examples/adaptive/adaptive.html", GPU, problems);
 
-  await until("draws the one of Material", async () => (await look(page)).colors > 100);
+  // the one of the system, by what is behind the page
+  await until("is of Material", async () => (await look(page, 5, 300)).at.join() === "254,247,255");
   await browser.close();
+
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
+    + "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+  const other = await open("examples/adaptive/adaptive.html", GPU, problems, iphone);
+
+  await until("is of glass in the browser of an iPhone",
+              async () => (await look(other.page, 5, 300)).at.join() === "242,242,247");
+  if (process.env.PICTURE_IPHONE) await other.page.screenshot({ path: process.env.PICTURE_IPHONE });
+  await other.browser.close();
   assert.deepStrictEqual(problems, []);
 }
 

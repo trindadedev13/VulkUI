@@ -240,7 +240,7 @@ static void test_widgets(void)
                 check(strcmp(form.search, "sea") == 0, "the search");
                 vulkui_focus(ui, 0);
         }
-        tap_in_page("Only the best ones");
+        tap_in_page("Only the best");
         check(!form.check, "the checkbox");
         tap_in_page("By name");
         check(form.radio == 1, "the radio button");
@@ -262,6 +262,25 @@ static void test_widgets(void)
                 tap(540 + 130, group);
                 check(form.clicked == 3, "a group of buttons");
         }
+        tap_in_page("All kinds"); /* two of three */
+        check(form.chips[0] && form.chips[1] && form.chips[2],
+              "a mixed checkbox");
+        tap_in_page("All kinds");
+        check(!form.chips[0] && !form.chips[1] && !form.chips[2],
+              "and when it is complete");
+        vulkui_scroll_to(ui, form_list(form.place), 1e6f);
+        settle();
+        vulkui_find_text(ui, "Share", &x, &y);
+        tap(48 + 3 * 180 + 148 * 3 - 60, y);
+        check(form.share && shows("Copy the link"), "a split button");
+        picture("split");
+        tap_text("Copy the link");
+        check(!form.share && !shows("Copy the link"), "its menu");
+        tap(48 + 180 + 72, y);
+        check(form.tip && shows("They are sorted"), "a rich tooltip");
+        picture("tip");
+        tap_text("Got it");
+        check(!form.tip && !shows("They are sorted"), "its button");
         if (see("Loading", &x, &y)) {
                 finger(x, y, true, false);
                 finger(x, y, false, true);
@@ -291,6 +310,19 @@ static void test_settings(void)
         tap_text("Settings");
         check(form.place == PLACE_SETTINGS, "the last place");
         picture("settings");
+        tap_in_page("Search the settings");
+        check(form.finding && shows("Language"), "the search opens");
+        vulkui_edit_insert(ui, "Blue");
+        settle();
+        check(shows("Bluetooth") && strcmp(form.find, "Blue") == 0,
+              "what it finds");
+        picture("search");
+        frame.back = true;
+        settle();
+        check(!form.finding, "the back button closes the search");
+        tap_in_page("Blue");
+        tap_text("Bluetooth");
+        check(!form.finding && !form.bluetooth, "a result");
         if (see("Wi-Fi", &x, &y)) {
                 tap(1080 - 48 - 48 - 80, y);
                 check(!form.wifi, "a switch in a row");
@@ -327,7 +359,7 @@ static void test_settings(void)
               "and its button");
 
         top();
-        was = 700;
+        was = 380; /* over the title */
         finger(540, was, true, false);
         for (y = was; y < was + 900; y += 60)
                 finger(540, y, false, false);
@@ -351,6 +383,36 @@ static void test_settings(void)
         picture("album-dark");
 }
 
+/* a tablet: the places are on the left */
+static void test_wide(void)
+{
+        const VulkUIFrame phone = frame;
+        float x = 0, y = 0;
+
+        frame.width = 2700;
+        frame.height = 1700;
+        if (!headless_attach(ui, 2700, 1700)) {
+                check(false, "a wide screen");
+                return;
+        }
+        form.appearance = VULKUI_FOLLOW_SYSTEM;
+        settle();
+        check(vulkui_find_text(ui, "Settings", &x, &y) && x < 700 && y < 700,
+              "the places are on the side");
+        picture("wide");
+        tap(x, y);
+        check(form.place == PLACE_SETTINGS, "and they work");
+        picture("wide-settings");
+        vulkui_find_text(ui, "Widgets", &x, &y);
+        tap(x, y);
+        picture("wide-widgets");
+        tap_text("New");
+        check(form.place == PLACE_ALBUM, "the floating button is there too");
+        frame = phone;
+        headless_attach(ui, 1080, 2340);
+        settle();
+}
+
 static void test_look(VulkUILook which, const char *name)
 {
         look = name;
@@ -363,6 +425,7 @@ static void test_look(VulkUILook which, const char *name)
         test_bars();
         test_widgets();
         test_settings();
+        test_wide();
 }
 
 static void test_choice(void)

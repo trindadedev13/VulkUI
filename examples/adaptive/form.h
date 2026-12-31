@@ -25,9 +25,12 @@ typedef struct Form {
         bool check, chips[3];
         float from, to;
         char search[64];
+        bool share, tip; /* open */
         int clicked; /* the last one of the group, from 1 on */
 
         /* the settings */
+        char find[64];
+        bool finding;
         bool wifi, bluetooth, refreshing;
         double refreshed; /* when it began */
         int language;

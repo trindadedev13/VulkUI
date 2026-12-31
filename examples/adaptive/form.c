@@ -2,6 +2,7 @@
 /* A program with everything that is adaptive: it is of Liquid Glass or of Material
  * 3, and nothing here asks which. */
 #include <stdio.h>
+#include <string.h>
 
 #include "form.h"
 
@@ -39,6 +40,10 @@ enum {
         ID_SPINNER,
         ID_SLIDES,
         ID_DAYS,
+        ID_KINDS,
+        ID_SPLIT,
+        ID_SPLIT_MENU,
+        ID_TIP,
 
         ID_LOOK = 80,
         ID_WIFI,
@@ -49,7 +54,9 @@ enum {
         ID_DARK,
         ID_REFRESH,
         ID_ASK_DATE,
-        ID_ASK_TIME
+        ID_ASK_TIME,
+        ID_FIND,
+        ID_FOUND, /* and the ones after it */
 };
 
 Form form_start(void)
@@ -104,7 +111,6 @@ static void draw_over(Form *f, VulkUI *ui, VulkUIRect more)
                   .destructive = true,
                   .divider = true }
         };
-        const VulkUIFrame *frame = vulkui_current_frame(ui);
         float h = vulkui_dp(ui, VULKUI_BUTTON_HEIGHT);
         VulkUIRect r;
         VulkUIColumn c;
@@ -140,9 +146,7 @@ static void draw_over(Form *f, VulkUI *ui, VulkUIRect more)
                 f->dialog = a == VULKUI_WAITING;
         }
         if (f->message) {
-                r = (VulkUIRect){ 0, 0, frame->width,
-                                  frame->height -
-                                          vulkui_navigation_bar_height(ui) };
+                r = vulkui_page_area(ui, true);
                 f->message = vulkui_message(ui, ID_MESSAGE, r,
                                             "The album was saved",
                                             "Undo") == VULKUI_WAITING;
@@ -206,7 +210,15 @@ static void draw_choices(Form *f, VulkUI *ui, VulkUIColumn *c)
         VulkUIRow row;
         int i;
 
-        vulkui_checkbox(ui, ID_CHECK, r, "Only the best ones", &f->check);
+        vulkui_checkbox(ui, ID_CHECK, vulkui_split(r, 0, 2, 0), "Only the best",
+                        &f->check);
+        i = f->chips[0] + f->chips[1] + f->chips[2];
+        if (vulkui_mixed_checkbox(ui, ID_KINDS, vulkui_split(r, 1, 2, 0),
+                                  "All kinds",
+                                  i == 0 ? VULKUI_UNCHECKED :
+                                  i == 3 ? VULKUI_CHECKED :
+                                           VULKUI_MIXED))
+                f->chips[0] = f->chips[1] = f->chips[2] = i < 3;
         r = next(ui, c, 48);
         for (i = 0; i < 2; ++i)
                 if (vulkui_radio(ui, ID_RADIO + (VulkUIID)i,
@@ -244,10 +256,13 @@ static void draw_widgets(Form *f, VulkUI *ui)
                                             { .icon = VULKUI_ICON_FAVORITE },
                                             { .icon = VULKUI_ICON_DELETE,
                                               .destructive = true } };
+        static const VulkUIItem ways[] = {
+                { .label = "Copy the link", .icon = VULKUI_ICON_LINK },
+                { .label = "Send", .icon = VULKUI_ICON_SEND }
+        };
         const VulkUIPage page = { .title = "Widgets", .navigation = true };
-        const VulkUIFrame *frame = vulkui_current_frame(ui);
         VulkUIColumn c = vulkui_page_begin(ui, form_list(PLACE_WIDGETS), &page);
-        VulkUIRect r;
+        VulkUIRect r, tip, share;
         int hit;
 
         vulkui_search(ui, ID_SEARCH, next(ui, &c, 52), f->search,
@@ -277,15 +292,28 @@ static void draw_widgets(Form *f, VulkUI *ui)
                            true);
         vulkui_tooltip(ui, ID_ICON, r, "Add a photo");
         r.x += r.w + vulkui_dp(ui, 12);
-        vulkui_icon_button(ui, ID_ICON + 1, r, VULKUI_ICON_EDIT, VULKUI_NORMAL,
-                           true);
+        if (vulkui_icon_button(ui, ID_ICON + 1, r, VULKUI_ICON_INFO,
+                               VULKUI_NORMAL, true))
+                f->tip = true;
+        tip = r;
         r.x += r.w + vulkui_dp(ui, 12);
         vulkui_icon_button(ui, ID_ICON + 2, r, VULKUI_ICON_EDIT, VULKUI_NORMAL,
                            false);
+        r.x += r.w + vulkui_dp(ui, 12);
+        r.w = vulkui_dp(ui, 148);
+        vulkui_split_button(ui, ID_SPLIT, r, "Share", VULKUI_NORMAL, &f->share);
+        share = r;
         c.y += vulkui_dp(ui, 72); /* for the button over it */
         vulkui_page_end(ui, form_list(PLACE_WIDGETS), &c, &page);
-        r = (VulkUIRect){ 0, 0, frame->width,
-                          frame->height - vulkui_navigation_bar_height(ui) };
+        vulkui_menu(ui, ID_SPLIT_MENU, share, ways, 2, &f->share);
+        vulkui_rich_tooltip(
+                ui, ID_TIP, tip,
+                &(VulkUIRichTooltip){ .title = "Photos",
+                                      .text = "They are sorted by what is in "
+                                              "them.",
+                                      .action = "Got it" },
+                &f->tip);
+        r = vulkui_page_area(ui, true);
         if (vulkui_floating_button(ui, ID_SHEET, r, VULKUI_ICON_ADD, "New"))
                 f->place = PLACE_ALBUM;
 }
@@ -330,6 +358,32 @@ static void draw_rows(Form *f, VulkUI *ui, VulkUIColumn *c)
                                        VULKUI_FOLLOW_SYSTEM;
 }
 
+static void draw_search(Form *f, VulkUI *ui, VulkUIRect r)
+{
+        static const char *const all[] = { "Wi-Fi", "Bluetooth", "Date", "Time",
+                                           "Language" };
+        VulkUIRect results;
+        int i, n = 0, found[5];
+
+        if (!vulkui_search_begin(ui, ID_FIND, r, f->find, sizeof f->find,
+                                 &f->finding, "Search the settings", &results))
+                return;
+        for (i = 0; i < 5; ++i) /* a real one would not care about capitals */
+                if (strstr(all[i], f->find))
+                        found[n++] = i;
+        if (n > 0) {
+                VulkUIColumn c = { results.x, results.y, results.w, 0 };
+                VulkUIRows rows = vulkui_rows_begin(ui, &c, "Found", n);
+
+                for (i = 0; i < n; ++i)
+                        if (vulkui_row(ui, ID_FOUND + (VulkUIID)found[i], &rows,
+                                       &(VulkUIRowLook){ .title = all[found[i]],
+                                                         .opens = true }))
+                                f->finding = false;
+        }
+        vulkui_search_end(ui);
+}
+
 static void draw_settings(Form *f, VulkUI *ui)
 {
         static const char *const looks[] = { "System", "Material", "Glass" };
@@ -341,9 +395,11 @@ static void draw_settings(Form *f, VulkUI *ui)
         const VulkUIFrame *frame = vulkui_current_frame(ui);
         VulkUIID list = form_list(PLACE_SETTINGS);
         VulkUIColumn c = vulkui_page_begin(ui, list, &page);
-        VulkUIRect area = { 0, frame->inset_top, frame->width,
-                            frame->height - frame->inset_top };
+        VulkUIRect area = vulkui_page_area(ui, true);
 
+        area.y += frame->inset_top;
+        area.h -= frame->inset_top;
+        draw_search(f, ui, next(ui, &c, 52));
         f->look = vulkui_segmented(ui, ID_LOOK, next(ui, &c, 48), looks, 3,
                                    f->look);
         draw_rows(f, ui, &c);
