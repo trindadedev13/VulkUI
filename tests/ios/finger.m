@@ -3,6 +3,7 @@
  * view that is there what UIKit would. */
 #import <UIKit/UIKit.h>
 
+#include <stdatomic.h>
 #include <stdio.h>
 
 #include "finger.h"
@@ -173,4 +174,33 @@ void finger_window_say(const char *what)
                 printf("window %s %g %g %g %g\n", what, r.origin.x, r.origin.y,
                        r.size.width, r.size.height);
         });
+}
+
+static atomic_bool waiting;
+
+static void wait_for_it(const char *what, CGRect before, int times)
+{
+        if (times > 0 && CGRectEqualToRect(floating(), before)) {
+                after(0.2, ^{
+                        wait_for_it(what, before, times - 1);
+                });
+                return;
+        }
+        finger_window_say(what);
+        after(1.1, ^{ /* once it was said */
+                atomic_store(&waiting, false);
+        });
+}
+
+void finger_window_say_moved(const char *what)
+{
+        atomic_store(&waiting, true);
+        after(0, ^{
+                wait_for_it(what, floating(), 150);
+        });
+}
+
+bool finger_window_waits(void)
+{
+        return atomic_load(&waiting);
 }

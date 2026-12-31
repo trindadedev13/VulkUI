@@ -12,7 +12,7 @@ enum { ID_BUTTON = 1, ID_LIST, ID_FIELD };
 enum { ID_FLOAT = 1 }; /* of the window */
 
 #define STEP 2 /* seconds for what finger.m does */
-#define TYPE_TIME 10 /* and at most for what it types, in a busy simulator */
+#define TYPE_TIME 40 /* and at most for what it types, in a busy simulator */
 
 static void describe(const VulkUIFrame *f)
 {
@@ -66,6 +66,8 @@ static int run_window(VulkUIApp *app, void *data)
                         since = f->time;
                 if (f->time - since < STEP)
                         continue;
+                if (step == 4 && finger_window_waits())
+                        continue; /* the keyboard takes a while to open */
                 if (step == 5 && strcmp(text, FINGER_TYPED) != 0 &&
                     f->time - since < TYPE_TIME)
                         continue;
@@ -85,8 +87,8 @@ static int run_window(VulkUIApp *app, void *data)
                         finger_window_say("moved");
                         break;
                 case 3: /* the keyboard would cover it */
+                        finger_window_say_moved("lifted");
                         finger_window_tap(0.8f, 0.25f);
-                        finger_window_say("lifted");
                         break;
                 case 4:
                         finger_type();

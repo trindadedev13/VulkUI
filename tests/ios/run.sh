@@ -13,7 +13,7 @@ log=$out/log.txt
 # waits until the program says it, more times than before
 see() {
         local text=$1 times=${2:-1}
-        for _ in $(seq 100); do
+        for _ in $(seq 300); do # a busy simulator may need a minute
                 if [ "$(grep -c -- "$text" "$log")" -ge "$times" ]; then
                         echo "ok $text"
                         return
