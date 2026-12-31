@@ -12,7 +12,13 @@ browser. The same program runs on Android, iOS, Linux, Windows, macOS and the we
 running next to its code, the reference and the icons. The site is a program made with
 VulkUI: [`docs`](docs).
 
+**Material 3 Expressive**
+
 ![The gallery example: buttons, a menu of actions, checkboxes, sliders, a carousel, tabs, lists, a clock to choose the time, progress and a snackbar](docs/web/gallery.png)
+
+**[Liquid Glass](#liquid-glass)**
+
+![Liquid Glass in the same library: drops that melt together over a photo, a menu, a sheet, the controls, and the dark glass](docs/web/glass.png)
 
 - All the components of Material 3 Expressive, with the sizes, colors, shapes and
   animations that they have in Jetpack Compose.
