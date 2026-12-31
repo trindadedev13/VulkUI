@@ -209,7 +209,8 @@ Everything called `vulkui_` changes, so a program never has to ask which one it 
 | | on macOS and iOS | on the others |
 |---|---|---|
 | `vulkui_page_begin()` | a large title under round buttons | a large app bar |
-| `vulkui_navigation_bar()` | the tab bar that floats | the navigation bar |
+| `vulkui_navigation_bar()` | the tab bar that floats; a panel on the left where it is wide | the navigation bar; a rail on the left where it is wide |
+| `vulkui_search_begin()` | a page with a field of glass | the search of Material |
 | `vulkui_menu()`, `vulkui_alert()`, `vulkui_message()` | of glass | a menu, a dialog and a snackbar |
 | `vulkui_rows_begin()`, `vulkui_row()` | a group, as in Settings | a segmented list |
 | `vulkui_tabs()` | segments | tabs |
@@ -234,8 +235,8 @@ vulkui_page_end(ui, ID_PAGE, &c, &page); // the bar at the top goes over the lis
 vulkui_navigation_bar(ui, ID_BAR, places, 2, &place);
 ```
 
-What is called `m3_` or `glass_` is always of that one, for what only makes sense there. A
-browser counts as "the others", in any system.
+What is called `m3_` or `glass_` is always of that one, for what only makes sense there. In a
+browser it depends on where the browser is running.
 
 `&(VulkUIAdaptive){ .look = VULKUI_LOOK_GLASS }` shows the other look in any system, and
 `.accent` and `.appearance` change the color and the theme.
