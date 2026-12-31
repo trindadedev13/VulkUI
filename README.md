@@ -120,6 +120,7 @@ target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 | `vulkui::app` | the window and the loop |
 | `vulkui::md3` | Material 3; leave it out to [use only the core](#without-material) |
 | `vulkui::glass` | [Liquid Glass](#liquid-glass), the look of iOS 26; with `md3` or without it |
+| `vulkui::adaptive` | [the look of each system](#the-look-of-each-system); it brings those two |
 
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
 
@@ -183,6 +184,35 @@ It is made with `vulkui_draw_glass()`, of the core, that any widget can use. To 
 behind, the GPU has to stop and copy that part of the screen. Pieces that do not cover each
 other share a copy, and a program without glass pays nothing. If the screen cannot be
 copied, the glass is a plain translucent color.
+
+## The look of each system
+
+With [`vulkui/adaptive.h`](adaptive/include/vulkui/adaptive.h) the same program is of Liquid
+Glass on macOS and iOS, and of Material 3 everywhere else:
+
+```c
+#include <vulkui/adaptive.h>
+#include <vulkui/app.h>
+
+while (vulkui_next_frame(app)) {
+        // Before any widget. It also follows the light or dark theme of the system.
+        vulkui_adaptive(ui, NULL);
+
+        // Glass on a Mac or an iPhone, Material on the others.
+        if (vulkui_button(ui, ID_SAVE, r, "Save", VULKUI_PRIMARY, true))
+                save();
+}
+```
+
+It changes the widgets called `vulkui_`: button, segments, option, switch, slider, text field,
+card, sheet and dialog. The colors of `vulkui_theme()` change with them. What is called `m3_`
+or `glass_` is always the same, as the bars and the menus, that have no short version:
+`vulkui_is_glass()` tells which one to use. A browser counts as "everywhere else", in any
+system.
+
+`&(VulkUIAdaptive){ .look = VULKUI_LOOK_GLASS }` shows the other look in any system, and
+`.accent` and `.appearance` change the color and the theme.
+[`examples/adaptive`](examples/adaptive) can go from one to the other while it runs.
 
 ## Without Material
 
@@ -270,6 +300,7 @@ The headers are the documentation:
 | [`vulkui/vulkui.h`](core/include/vulkui/vulkui.h) | the core: touch, layout, text, drawing and animations |
 | [`vulkui/md3.h`](md3/include/vulkui/md3.h) | Material 3: themes, shapes and components; link `vulkui::md3` |
 | [`vulkui/glass.h`](glass/include/vulkui/glass.h) | Liquid Glass: its theme and components; link `vulkui::glass` |
+| [`vulkui/adaptive.h`](adaptive/include/vulkui/adaptive.h) | one or the other, by the system; link `vulkui::adaptive` |
 | [`vulkui/icons.h`](core/include/vulkui/icons.h) | the names of the icons |
 | [`vulkui/app.h`](core/include/vulkui/app.h) | the window and the loop, in every system |
 | [`vulkui/vulkan.h`](core/include/vulkui/vulkan.h) | for who already has a Vulkan surface and a loop; link only `vulkui::vulkui` |
@@ -647,6 +678,7 @@ the screen with `vulkui_find_text()`.
 | `md3/src/theme.c`, `hct.c`, `shapes.c`, `state.c` | the themes, their colors, the shapes, and how what is touched looks |
 | `md3/src/modal.c`, `scrollbar.c`, `widgets.c`, `color_picker.c` | sheets, dialogs, scrollbars and the simple widgets |
 | `glass/` | Liquid Glass, in the same way; `surface.c` is the material |
+| `adaptive/` | the short widgets of `md3/` made with the ones of `glass/`, and what chooses |
 | `core/src/gpu_*.c` | the Vulkan renderer |
 | `core/src/backdrop.c`, `gpu_backdrop.c` | when a glass needs a copy of what is behind it, and the copy |
 | `core/src/webgpu.c` | the WebGPU renderer, that takes its place in a browser |

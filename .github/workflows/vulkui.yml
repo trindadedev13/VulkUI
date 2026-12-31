@@ -6,6 +6,7 @@ on:
       - core/**
       - md3/**
       - glass/**
+      - adaptive/**
       - shaders/**
       - icons/**
       - third_party/**

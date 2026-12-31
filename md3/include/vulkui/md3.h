@@ -779,7 +779,8 @@ void vulkui_modal_end(VulkUI *);
 
 /* ---- the short way ---- */
 
-/* To the most common components, with fewer choices. */
+/* To the most common components, with fewer choices. With adaptive.h, these are
+ * made of Liquid Glass on macOS and iOS. */
 
 #define VULKUI_BUTTON_HEIGHT 52 /* dp, a good one */
 
