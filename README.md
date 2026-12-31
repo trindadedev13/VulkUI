@@ -3,7 +3,10 @@
 A small immediate-mode UI library in C, drawn with Vulkan, or with WebGPU in a
 browser. The same program runs on Android, iOS, Linux, Windows, macOS and the web.
 
-**[Try the gallery in your browser](https://trindadedev13.github.io/VulkUI/gallery/)**
+**Try it in your browser: [the gallery](https://trindadedev13.github.io/VulkUI/examples/gallery/),
+[Liquid Glass](https://trindadedev13.github.io/VulkUI/examples/glass/),
+[adaptive](https://trindadedev13.github.io/VulkUI/examples/adaptive/) and
+[more windows](https://trindadedev13.github.io/VulkUI/examples/floating/)**
 
 **[Documentation](https://trindadedev13.github.io/VulkUI/)**: a guide, every component
 running next to its code, the reference and the icons. The site is a program made with
@@ -66,7 +69,7 @@ touch, a key, an animation. Inside the loop, the whole interface is described ag
 widget function draws the widget, looks at the touch and returns what happened.
 
 [`examples/gallery`](examples/gallery) uses everything, and also
-[runs in a browser](https://trindadedev13.github.io/VulkUI/gallery/).
+[runs in a browser](https://trindadedev13.github.io/VulkUI/examples/gallery/).
 [`docs`](docs) is the [documentation](https://trindadedev13.github.io/VulkUI/),
 and as a program for Android or a computer it works without internet.
 
@@ -226,7 +229,8 @@ smaller versions of it for the blur. Pieces that do not cover each other share a
 a program without glass pays nothing. If the screen cannot be copied, the glass is a plain
 translucent color.
 
-[`examples/glass`](examples/glass) shows all of it, and is what is in the pictures. The
+[`examples/glass`](examples/glass) shows all of it, is what is in the pictures, and
+[runs in a browser](https://trindadedev13.github.io/VulkUI/examples/glass/). The
 font of Apple is not free, so it uses the one of the system where it runs, or yours.
 
 ## The look of each system
@@ -291,7 +295,8 @@ browser it depends on where the browser is running.
 
 `&(VulkUIAdaptive){ .look = VULKUI_LOOK_GLASS }` shows the other look in any system, and
 `.accent` and `.appearance` change the color and the theme.
-[`examples/adaptive`](examples/adaptive) can go from one to the other while it runs.
+[`examples/adaptive`](examples/adaptive) can go from one to the other while it runs, also
+[in a browser](https://trindadedev13.github.io/VulkUI/examples/adaptive/).
 
 ## Without Material
 
@@ -324,7 +329,7 @@ Material 3, nor `-DVULKUI_GLASS=OFF` Liquid Glass. They can also be added later:
 A program can open as many as it wants. On Linux, Windows and macOS they are windows as
 any other; in Android they float over the other apps, as the ones of a floating
 `Service`, next to the one on the whole screen; in a browser,
-[over the page](https://trindadedev13.github.io/VulkUI/floating/), and on iOS, which lets no
+[over the page](https://trindadedev13.github.io/VulkUI/examples/floating/), and on iOS, which lets no
 program draw over the others, only over the program itself:
 
 ```c
@@ -565,9 +570,12 @@ bool dot(VulkUI *ui, VulkUIID id, VulkUIRect r)
 ## In a browser
 
 The same program, with the same loop, becomes a page. It is drawn with WebGPU, in a
-canvas. [The gallery](https://trindadedev13.github.io/VulkUI/gallery/) and
-[more windows](https://trindadedev13.github.io/VulkUI/floating/) run in the site, that is
-[one more program](https://trindadedev13.github.io/VulkUI/).
+canvas. The examples run in the site, that is
+[one more program](https://trindadedev13.github.io/VulkUI/):
+[the gallery](https://trindadedev13.github.io/VulkUI/examples/gallery/),
+[Liquid Glass](https://trindadedev13.github.io/VulkUI/examples/glass/),
+[adaptive](https://trindadedev13.github.io/VulkUI/examples/adaptive/) and
+[more windows](https://trindadedev13.github.io/VulkUI/examples/floating/).
 
 ### Building it
 

@@ -89,9 +89,13 @@ static float demos(App *a, VulkUIRect r, bool draw)
         static const struct {
                 const char *name, *about, *address;
                 int picture;
-        } all[] = { { "The gallery", "All the components.", "gallery/", 0 },
+        } all[] = { { "The gallery", "All the components.", "examples/gallery/", 0 },
                     { "More windows", "A bubble and a window over the page.",
-                      "floating/", 5 } };
+                      "examples/floating/", 5 },
+                    { "Liquid Glass", "The look of iOS 26, in any system.",
+                      "examples/glass/", 6 },
+                    { "Adaptive", "One program with the look of each system.",
+                      "examples/adaptive/", 7 } };
         VulkUI *ui = a->ui;
         const VulkUITheme *t = vulkui_theme(ui);
         VulkUIRow row = { r.x, r.y, 0, vulkui_dp(ui, 32), r.w, 0 };
@@ -99,7 +103,7 @@ static float demos(App *a, VulkUIRect r, bool draw)
         int i;
 
         row.h = h + vulkui_dp(ui, 64);
-        for (i = 0; i < 2; ++i) {
+        for (i = 0; i < (int)(sizeof all / sizeof *all); ++i) {
                 VulkUIRect at = vulkui_next_in_row(&row, w), run, line = at;
                 VulkUIID id = ID_BUTTON + (VulkUIID)i;
                 float radius = vulkui_dp(ui, 28);

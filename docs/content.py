@@ -260,13 +260,13 @@ def write_pictures(f):
     which. The files are PNG of the simplest kind, not to need a library: 8 bits
     with a palette, and no filters."""
     folder, sizes = os.path.join(source.HERE, "pictures"), []
-    for i in range(6):
+    for i in range(8):
         with open(os.path.join(folder, f"{i}.png"), "rb") as png:
             data = png.read()
         at, parts = 8, {}
         while at < len(data):
             size, kind = struct.unpack_from(">I4s", data, at)
-            parts[kind] = data[at + 8 : at + 8 + size]
+            parts[kind] = parts.get(kind, b"") + data[at + 8 : at + 8 + size]  # IDAT may be many
             at += size + 12
         width, height, *how = struct.unpack(">IIBBBBB", parts[b"IHDR"])
         rows = zlib.decompress(parts[b"IDAT"])

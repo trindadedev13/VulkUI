@@ -77,7 +77,7 @@ typedef struct Picture {
         uint32_t width, height;
 } Picture;
 
-enum { PICTURE_COUNT = 6 }; /* five of the gallery and one of the windows */
+enum { PICTURE_COUNT = 8 }; /* five of the gallery and one of each other example */
 
 extern const Block docs_blocks[];
 extern const Page docs_pages[];

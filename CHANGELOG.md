@@ -56,8 +56,12 @@ The theme and the shapes keep their names (`VulkUITheme`, `vulkui_set_theme()`,
 The same as in 0.1: the library already built in `vulkui-*.zip`, the examples for the six
 systems, with pictures, in `example-*.zip`, and `*.apk` for Android.
 
-The [documentation](https://trindadedev13.github.io/VulkUI/) and the
-[gallery](https://trindadedev13.github.io/VulkUI/gallery/) are already the ones of 1.0.
+The [documentation](https://trindadedev13.github.io/VulkUI/) is already the one of 1.0, and
+all the examples now run in the browser:
+[gallery](https://trindadedev13.github.io/VulkUI/examples/gallery/),
+[glass](https://trindadedev13.github.io/VulkUI/examples/glass/),
+[adaptive](https://trindadedev13.github.io/VulkUI/examples/adaptive/) and
+[floating](https://trindadedev13.github.io/VulkUI/examples/floating/).
 
 ## 0.1
 
