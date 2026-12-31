@@ -95,8 +95,9 @@
         return [log componentsSeparatedByString:@"   released at"].count - 1;
 }
 
-/* leaves the program and comes back, and it has to go on. The place it touches
- * has nothing that input_test asks for */
+/* Leaves the program and comes back, and it has to go on. The place it touches
+ * has nothing that input_test asks for. iOS may keep the first touch, while it
+ * still opens the program: a person would touch again, and that has to work. */
 - (void)leaveAndTouch:(NSString *)path
 {
         XCUICoordinate *nothing =
@@ -104,20 +105,25 @@
 
         for (int i = 0; i < 5; ++i) {
                 NSUInteger before = [self touchesIn:path];
-                NSDate *since;
+                int lost = -1;
 
                 [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
                 /* also before it ends leaving */
                 [NSThread sleepForTimeInterval:i * 0.4];
                 [_app activate];
-                [nothing tap];
-                since = [NSDate date];
                 while ([self touchesIn:path] == before) {
-                        XCTAssertLessThan(
-                                -since.timeIntervalSinceNow, WAIT,
-                                @"no touch after coming back %d times", i + 1);
-                        [NSThread sleepForTimeInterval:0.2];
+                        NSDate *since = [NSDate date];
+
+                        XCTAssertLessThan(++lost, 4,
+                                          @"no touch after coming back %d times",
+                                          i + 1);
+                        [nothing tap];
+                        while (-since.timeIntervalSinceNow < 10 &&
+                               [self touchesIn:path] == before)
+                                [NSThread sleepForTimeInterval:0.2];
                 }
+                if (lost > 0)
+                        NSLog(@"lost %d touches after coming back", lost);
         }
 }
 
