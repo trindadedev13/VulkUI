@@ -296,6 +296,15 @@ static void test_demo(void)
         frame.dark = true;
         settle();
         picture("controls-dark");
+        demo.tab = 0;
+        settle();
+        picture("drops-dark");
+        demo.menu = true;
+        settle();
+        picture("menu-dark");
+        demo.menu = false;
+        demo.tab = 1;
+        settle();
         tap_text("Settings");
         slide(540, 1600, 540, 1200);
         lift(540, 1200);
@@ -308,14 +317,14 @@ static void test_demo(void)
 /* ---- the pixels ---- */
 
 static VulkUIGlass glass;
-static bool layered;
+static bool layered, dark_page;
 
 /* black on the left and white on the right, with a glass in the middle */
 static void draw_halves(VulkUI *u)
 {
         VulkUIRect r = { 400, 1000, 280, 280 };
 
-        vulkui_set_background(u, vulkui_rgb(0xFFFFFF));
+        vulkui_set_background(u, vulkui_rgb(dark_page ? 0x202020 : 0xFFFFFF));
         vulkui_draw_rect(u, (VulkUIRect){ 0, 0, 540, 2340 }, 0,
                          vulkui_rgb(0x000000));
         vulkui_draw_glass(u, r, 60, &glass);
@@ -372,6 +381,8 @@ static int pixel(int x, int y, int channel)
 
 static void test_pixels(void)
 {
+        int plain;
+
         program = draw_halves;
         glass = (VulkUIGlass){ .blur = 0 };
         present();
@@ -394,6 +405,23 @@ static void test_pixels(void)
         glass = (VulkUIGlass){ .tint = vulkui_rgb(0x00FF00) };
         present();
         check(pixel(450, 1140, 1) > 250 && pixel(450, 1140, 0) < 5, "the tint");
+
+        glass = (VulkUIGlass){ .tint = vulkui_with_alpha(vulkui_rgb(0x808080),
+                                                         0.5f) };
+        present();
+        plain = pixel(620, 1140, 0);
+        glass.dim = 0.5f;
+        present();
+        check(plain > 180 && pixel(620, 1140, 0) < plain * 0.7f,
+              "it gets darker over something light");
+        dark_page = true;
+        glass.dim = 0;
+        present();
+        plain = pixel(620, 1140, 0);
+        glass.dim = 0.5f;
+        present();
+        check(abs(pixel(620, 1140, 0) - plain) < 3, "but not over the dark");
+        dark_page = false;
 
         glass = (VulkUIGlass){ .shadow = 60, .shadow_alpha = 0.5f };
         present();
