@@ -120,6 +120,8 @@ bool vulkui_back_pressed(VulkUI *ui)
         bool back = ui->back;
 
         ui->back = false;
+        if (back) /* something changes, and it is seen in the next frame */
+                vulkui_animate(ui);
         return back;
 }
 
