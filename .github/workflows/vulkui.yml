@@ -356,6 +356,7 @@ jobs:
               --stderr="$PWD/tour-ios-$name.txt" booted dev.trindade.vulkui.$name
             tests/pictures/take.sh tour-ios-$name.txt pictures-ios/$name \
               xcrun simctl io booted screenshot || (cat tour-ios-$name.txt; exit 1)
+            tests/pictures/bars.py ios pictures-ios/$name
             xcrun simctl terminate booted dev.trindade.vulkui.$name
           done
 
@@ -621,6 +622,7 @@ jobs:
               bash -c 'adb exec-out screencap -p > "$1"' - ||
               (adb logcat -d | grep -iE 'vulkui|vulkan|gallery|DEBUG' | tail -n 60; tail emulator.txt; exit 1)
             kill $!
+            tests/pictures/bars.py android pictures/$name
             adb uninstall $package
             cp apks/$name.apk pictures/$name
           done
