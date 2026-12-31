@@ -6,6 +6,7 @@ project(vulkui VERSION 0.4.0 LANGUAGES C)
 #   vulkui::app     what opens a window in each system
 #   vulkui::md3     Material 3: its theme, its shapes and its components
 #   vulkui::glass   the widgets of iOS 26, made of Liquid Glass
+#   vulkui::adaptive  one or the other, by the system
 option(VULKUI_APP "Build vulkui::app" ON)
 option(VULKUI_MD3 "Build vulkui::md3" ON)
 option(VULKUI_GLASS "Build vulkui::glass" ON)
@@ -53,6 +54,9 @@ endif()
 if(VULKUI_GLASS)
   add_subdirectory(glass)
 endif()
+if(VULKUI_MD3 AND VULKUI_GLASS)
+  add_subdirectory(adaptive)
+endif()
 
 if(VULKUI_INSTALL)
   include(cmake/Install.cmake)
@@ -67,6 +71,7 @@ if(VULKUI_EXAMPLES OR VULKUI_DOCS)
   endif()
   if(VULKUI_GLASS)
     add_subdirectory(examples/glass)
+    add_subdirectory(examples/adaptive)
   endif()
   add_subdirectory(docs)
 endif()
