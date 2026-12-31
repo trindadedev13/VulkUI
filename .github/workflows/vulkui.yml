@@ -323,7 +323,13 @@ jobs:
             watcher=$!
             # not -quiet, that does not say why it failed
             TEST_RUNNER_INPUT_LOG="$PWD/input-ios.txt" xcodebuild test-without-building $input ||
-              (kill $watcher; cat input-ios.txt; exit 1)
+              (kill $watcher; cat input-ios.txt
+              ls stuck-ios
+              for file in $(ls -t stuck-ios/"$try"-*.txt | head -2); do # the last ones
+                echo "== $file"
+                sed -n '/^Call graph/,/^Total number/p' "$file"
+              done
+              exit 1)
             kill $watcher
             cat input-ios.txt
             xcrun simctl terminate booted dev.trindade.vulkui.input || true
