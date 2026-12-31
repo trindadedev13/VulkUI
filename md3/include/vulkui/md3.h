@@ -832,6 +832,10 @@ typedef struct VulkUITextField {
         const char *hint; /* shown while there is no text */
         VulkUIInput input;
         bool error; /* what is there is not valid */
+        VulkUIIcon icon; /* at the start */
+        bool password; /* dots instead of letters */
+        int lines; /* how many are seen, if there may be more than one: 24 dp
+                    * more for each */
 } VulkUITextField;
 
 /* A line of text. A tap on it opens the keyboard of the system. The text is

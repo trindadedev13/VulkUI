@@ -39,6 +39,10 @@ typedef struct M3Widgets {
                            const VulkUITextField *);
         bool (*modal_begin)(VulkUI *, VulkUIID, VulkUIModal, float max_width,
                             float height, VulkUIRect *content);
+        /* only what is behind a drawer, and what turns while a list loads: part
+         * goes from 0 to 1 as it is pulled */
+        void (*drawer_panel)(VulkUI *, VulkUIRect);
+        void (*refresh)(VulkUI *, VulkUIRect, float part);
 } M3Widgets;
 
 /* the last look that was chosen there */

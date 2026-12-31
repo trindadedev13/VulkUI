@@ -137,6 +137,9 @@ bool vulkui_text_field(VulkUI *ui, VulkUIID id, VulkUIRect r, char *text,
                 look.placeholder = o->hint;
                 look.input = o->input;
                 look.error = o->error;
+                look.icon = o->icon;
+                look.password = o->password;
+                look.lines = o->lines;
         }
         return m3_text_field(ui, id, r, text, size, &look);
 }
