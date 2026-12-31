@@ -1,9 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# take.sh LOG FOLDER COMMAND...: a picture of each thing that the gallery built
-# with -DGALLERY_TOUR=ON shows. It says them in LOG, and COMMAND writes what is on
-# the screen in the .png that is added to it. With $TOUR_TAKEN, the same for both,
-# the gallery waits for each picture.
+# take.sh LOG FOLDER COMMAND...: a picture of each thing that is shown by a program
+# that goes through all of itself: see view.h. It says them in LOG, and COMMAND
+# writes what is on the screen in the .png that is added to it. With $TOUR_TAKEN,
+# the same for both, the program waits for each picture.
 set -u
 log=$1 out=$2
 shift 2
@@ -38,5 +38,5 @@ while [ $idle -lt 300 ]; do # a minute without news
         fi
         taken=$((taken + 1))
 done
-echo "FAIL the gallery stopped after ${last-nothing}"
+echo "FAIL it stopped after ${last-nothing}"
 exit 1

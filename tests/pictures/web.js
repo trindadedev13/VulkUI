@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// node tests/pictures/web.js BUILD FOLDER COMMAND...: as take.sh, for the gallery
-// in Chrome, that needs a screen: see desktop.sh.
+// node tests/pictures/web.js BUILD FOLDER COMMAND...: as take.sh, for the page
+// of BUILD in Chrome, that needs a screen: see desktop.sh.
 // Needs the same as tests/web.js.
 "use strict";
 const { execFileSync } = require("child_process");
@@ -13,6 +13,8 @@ const [, , ROOT, OUT, ...COMMAND] = process.argv;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
 const GPU = ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--enable-features=Vulkan",
              "--use-vulkan=swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"];
+
+const html = fs.readdirSync(ROOT).find((name) => name.endsWith(".html"));
 
 const server = http.createServer((request, answer) => {
   const file = path.join(ROOT, path.normalize(new URL(request.url, "http://x").pathname));
@@ -49,8 +51,8 @@ server.listen(0, async () => {
   });
   setInterval(() => {
     if (Date.now() - news < 60000) return;
-    console.log("FAIL the gallery stopped after", last || "nothing");
+    console.log("FAIL it stopped after", last || "nothing");
     process.exit(1);
   }, 1000);
-  await page.goto(`http://localhost:${server.address().port}/gallery.html`);
+  await page.goto(`http://localhost:${server.address().port}/${html}`);
 });

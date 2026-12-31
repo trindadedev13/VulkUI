@@ -1,14 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The main.c of the gallery that goes through all of it by itself, for take.sh:
  * each page, from the top to the bottom, what opens over them, and then other
- * windows. It says the name of what is on the screen, and leaves it there until
- * the file of $TOUR_TAKEN has that name too or, without one, for some time. */
+ * windows. */
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#ifdef __ANDROID__
-#include <android/log.h>
-#endif
 
 #include <vulkui/app.h>
 
@@ -16,11 +10,7 @@
 
 #include "gallery.h"
 #include "pages.h"
-
-#define SETTLE 1.5 /* seconds, for the animations */
-#ifndef HOLD
-#define HOLD 6.0 /* and for the picture, that some systems take long to do */
-#endif
+#include "view.h"
 
 static const char *const names[] = { "basics", "actions", "inputs", "content",
                                      "feedback" };
@@ -72,38 +62,6 @@ typedef struct Tour {
         bool closing; /* what was open, before the next one */
 } Tour;
 
-static char said[64]; /* the last one */
-
-static void say(const char *what)
-{
-        snprintf(said, sizeof said, "%s", what);
-#ifdef __ANDROID__
-        __android_log_print(ANDROID_LOG_INFO, "tour", "%s", what);
-#else
-        puts(what);
-        fflush(stdout);
-#endif
-}
-
-/* true if what it said was there for long enough, after so many seconds */
-static bool taken(double seconds)
-{
-        const char *path = getenv("TOUR_TAKEN");
-        char text[sizeof said] = "";
-        FILE *f;
-
-        if (!path)
-                return seconds > HOLD;
-        f = fopen(path, "r");
-        if (f) {
-                if (!fgets(text, sizeof text, f))
-                        text[0] = 0;
-                fclose(f);
-        }
-        text[strcspn(text, "\n")] = 0;
-        return !strcmp(text, said);
-}
-
 /* of the window I. The tour reads it after it closes */
 static bool shown[WINDOWS];
 
@@ -120,10 +78,10 @@ static bool stay(VulkUI *ui, int i, double *since)
 
                 snprintf(text, sizeof text, "view %02d-%s", OPENED_END + i + 1,
                          windows[i].name);
-                say(text);
+                view_say(text);
                 shown[i] = true;
         }
-        return !shown[i] || !taken(now - *since - SETTLE);
+        return !shown[i] || !view_taken(now - *since - SETTLE);
 }
 
 static void set_theme(VulkUI *ui)
@@ -248,19 +206,19 @@ static bool next_window(VulkUIApp *app, Tour *t)
                 return true;
         if (t->since != 0) { /* it was open */
                 if (!shown[i]) {
-                        say("FAIL the window did not open");
+                        view_say("FAIL the window did not open");
                         return false;
                 }
                 ++t->step;
                 t->since = 0;
                 if (++i == WINDOWS) {
-                        say("view end");
+                        view_say("view end");
                         return false;
                 }
         }
         t->since = 1;
         if (!vulkui_window_open(app, (VulkUIID)i + 1, &windows[i].window)) {
-                say("FAIL no window opens");
+                view_say("FAIL no window opens");
                 return false;
         }
         return true;
@@ -293,13 +251,13 @@ int vulkui_main(VulkUIApp *app)
                         char text[64];
 
                         name(&tour, text);
-                        say(text);
+                        view_say(text);
                         tour.said = true;
                 }
                 if (going &&
-                    (tour.closing ?
-                             now - tour.since > SETTLE :
-                             tour.said && taken(now - tour.since - SETTLE)))
+                    (tour.closing ? now - tour.since > SETTLE :
+                                    tour.said && view_taken(now - tour.since -
+                                                            SETTLE)))
                         next(&tour, &gallery, ui);
                 vulkui_animate_after(ui, 0.1f);
         }
