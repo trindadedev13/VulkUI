@@ -126,7 +126,8 @@ target_link_libraries(my_app PRIVATE vulkui::app vulkui::md3)
 
 It needs CMake 3.22 and a C11 compiler. The headers also work in C++.
 
-It can also be used already built. The VulkUI workflow on GitHub makes packages for
+It can also be used already built. Each
+[release](https://github.com/trindadedev13/VulkUI/releases) has packages for
 Windows (x64, Visual Studio), Linux (x86-64), macOS 11 or newer (Apple silicon),
 iOS, Android (all four ABIs) and the web, and
 `cmake --install build --prefix DIR` makes one for your system. Then:
@@ -672,7 +673,8 @@ What is different there:
   but not by "force stop" nor by some manufacturers.
 - In a browser it needs WebGPU: without it, it only says so. There is no version for
   WebGL. It is only tested in Chrome.
-- Version 0.4: the API may still change.
+- Version 0.1: the API may still change. What is new in each one is in
+  [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Building the examples
 
