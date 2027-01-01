@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The keyboard of the system.
  *
- * iOS gives it to a view that edits text, so there is a UITextView behind the
- * one of Vulkan, where nobody sees it. It takes care of suggestions, corrections
+ * iOS gives it to a view that edits text, so there is a UITextView out of the
+ * screen, where nobody sees it. It takes care of suggestions, corrections
  * and accents, and the program gets the whole text and the cursor. There is one
  * for all the windows, that belongs to the last one that asked for it. */
 #import <UIKit/UIKit.h>
@@ -43,7 +43,9 @@ static size_t bytes(NSString *s)
         self = [super init];
         _top = CGFLOAT_MAX;
         _last = @"";
-        _text = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 200, 40)];
+        /* Behind the one of Vulkan is not enough: iOS marks the word that it will
+         * correct over everything. */
+        _text = [[UITextView alloc] initWithFrame:CGRectMake(-1000, 0, 200, 40)];
         _text.delegate = self;
         _text.scrollsToTop = NO;
         _text.accessibilityElementsHidden = YES;

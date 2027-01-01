@@ -34,6 +34,8 @@ change in a program that was written for 1.0.
 
 - `VULKUI_INPUT_PLAIN`, for a user name or a password: no suggestions, no corrections and
   no capital letters by itself.
+- On iOS, the word that the keyboard is going to correct is not marked any more in a corner
+  of the screen.
 
 ## 1.0.1
 
