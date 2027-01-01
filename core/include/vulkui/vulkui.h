@@ -608,6 +608,18 @@ typedef enum VulkUIKey {
         VULKUI_KEY_ESCAPE,
         VULKUI_KEY_PAGE_UP,
         VULKUI_KEY_PAGE_DOWN,
+        /* of a remote control, or of the headphones */
+        VULKUI_KEY_PLAY_PAUSE,
+        VULKUI_KEY_REWIND,
+        VULKUI_KEY_FAST_FORWARD,
+        VULKUI_KEY_NEXT,
+        VULKUI_KEY_PREVIOUS,
+        VULKUI_KEY_STOP,
+        VULKUI_KEY_CHANNEL_UP,
+        VULKUI_KEY_CHANNEL_DOWN,
+        VULKUI_KEY_MENU,
+        VULKUI_KEY_INFO,
+        VULKUI_KEY_GUIDE,
         VULKUI_KEY_F1 = 128 /* and so on, up to 12 */
 } VulkUIKey;
 
@@ -685,7 +697,8 @@ void vulkui_edit_set(VulkUI *, const char *text, size_t cursor); /* all of it */
 void vulkui_edit_insert(VulkUI *, const char *text); /* at the cursor */
 void vulkui_edit_key(VulkUI *, VulkUIKey);
 /* Any key, also the ones for vulkui_shortcut(). Not for the ones that write
- * something, unless Ctrl or Alt are held: those are vulkui_edit_insert(). */
+ * something, unless Ctrl or Alt are held or nothing is being typed: those are
+ * vulkui_edit_insert(). */
 void vulkui_key(VulkUI *, int key, unsigned mods);
 
 /* Without this, vulkui_clipboard() only has what this program copied. get returns
