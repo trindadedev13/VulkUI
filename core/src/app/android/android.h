@@ -23,6 +23,10 @@ typedef struct VulkUIFloating {
         VulkUIWindow config;
         /* global references */
         jobject manager, root, params, listener, surface;
+        /* What is on the screen: the root, or what has it inside to blur what is
+         * behind. Then there is an android.view.Window too. */
+        jobject top, window, back; /* back: the drawable with the corners */
+        float blur, corner; /* dp */
         bool added; /* the root is on the screen */
         bool focusable;
         int32_t x, y; /* where the user left it, in pixels */
@@ -74,8 +78,10 @@ struct VulkUIAndroid {
         VulkUIInput want_input;
         size_t want_max;
         uint32_t want_revision;
-        bool want_move, want_size;
+        bool want_move, want_size, want_blur;
+        bool can_blur; /* from the main thread */
         float want_x, want_y, want_width, want_height; /* dp */
+        float want_radius, want_corner;
         VulkUIRect handle;
         /* from it */
         VulkUITouch touches[MAX_TOUCHES];

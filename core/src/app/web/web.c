@@ -52,6 +52,8 @@ extern void vulkui_js_close(VulkUIWeb *);
 extern void vulkui_js_move(VulkUIWeb *, float x, float y);
 extern void vulkui_js_resize(VulkUIWeb *, float width, float height);
 extern void vulkui_js_handle(VulkUIWeb *, float x, float y, float w, float h);
+/* false if the browser can not, or the user does not want it */
+extern bool vulkui_js_blur(VulkUIWeb *, float radius, float corner);
 extern void vulkui_js_focus(VulkUIWeb *);
 /* NULL closes it */
 extern void vulkui_js_keyboard(VulkUIWeb *, const char *text, int cursor,
@@ -529,6 +531,17 @@ void vulkui_window_close(VulkUIApp *app, VulkUIID id)
 void vulkui_window_handle(VulkUIApp *app, VulkUIRect r)
 {
         vulkui_js_handle((VulkUIWeb *)app, r.x, r.y, r.w, r.h);
+}
+
+bool vulkui_window_blur(VulkUIApp *app, float radius, float corner)
+{
+        VulkUIWeb *w = (VulkUIWeb *)app;
+
+        /* the title comes with a background */
+        if (!w->config.run || !w->config.blur || !w->config.transparent ||
+            !w->config.frameless)
+                return false;
+        return vulkui_js_blur(w, radius, corner);
 }
 
 void vulkui_window_move(VulkUIApp *app, float x, float y)

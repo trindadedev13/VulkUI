@@ -33,6 +33,7 @@ static const struct {
 
 static int run_bubble(VulkUIApp *, void *);
 static int run_panel(VulkUIApp *, void *);
+static int run_glass(VulkUIApp *, void *);
 
 /* these come last. Each one says its own name, and closes itself */
 static const struct {
@@ -49,7 +50,17 @@ static const struct {
             .frameless = true,
             .on_top = true } },
         { "window",
-          { .run = run_panel, .x = 60, .y = 220, .width = 280, .height = 200 } }
+          { .run = run_panel, .x = 60, .y = 220, .width = 280, .height = 200 } },
+        { "blur",
+          { .run = run_glass,
+            .x = 60,
+            .y = 220,
+            .width = 280,
+            .height = 200,
+            .transparent = true,
+            .frameless = true,
+            .on_top = true,
+            .blur = true } }
 };
 
 #define OPENED_END (PAGE_COUNT + OPENED)
@@ -135,6 +146,32 @@ static int run_panel(VulkUIApp *app, void *data)
                 m3_button(ui, 2, vulkui_next(&page, vulkui_dp(ui, 40)), "Save",
                           NULL);
                 if (!stay(ui, 1, &since))
+                        vulkui_quit(app);
+        }
+        return 0;
+}
+
+/* what is behind it has to be blurred, where the system can */
+static int run_glass(VulkUIApp *app, void *data)
+{
+        VulkUI *ui = vulkui_open(app, &(VulkUIAppConfig){ .title = "Blur" });
+        double since = 0;
+
+        (void)data;
+        while (vulkui_next_frame(app)) {
+                const VulkUIFrame *f = vulkui_current_frame(ui);
+                VulkUIRect all = { 0, 0, f->width, f->height };
+                bool blurs = vulkui_window_blur(app, 14, 28);
+
+                set_theme(ui);
+                vulkui_window_handle(app, all);
+                vulkui_draw_rect(ui, all, vulkui_dp(ui, 28),
+                                 vulkui_with_alpha(vulkui_theme(ui)->surface,
+                                              blurs ? 0.4f : 1));
+                vulkui_label(ui, VULKUI_FONT_TITLE, all, VULKUI_CENTER,
+                             vulkui_theme(ui)->on_surface,
+                             blurs ? "It blurs" : "There is no blur", false);
+                if (!stay(ui, 2, &since))
                         vulkui_quit(app);
         }
         return 0;

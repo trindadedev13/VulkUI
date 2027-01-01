@@ -86,6 +86,11 @@ bool vulkui_is_attached(const VulkUI *ui)
         return ui->gpu != NULL;
 }
 
+bool vulkui_is_transparent(const VulkUI *ui)
+{
+        return ui->gpu && ui->gpu->transparent;
+}
+
 void vulkui_surface_size(const VulkUI *ui, uint32_t *width, uint32_t *height)
 {
         *width = ui->gpu ? ui->gpu->extent.width : 0;

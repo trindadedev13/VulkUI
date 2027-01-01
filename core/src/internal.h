@@ -477,4 +477,9 @@ float vulkui_lines_height(const VulkUI *, VulkUIFont, float width, const char *,
 void vulkui_icon_at(VulkUI *, VulkUIIcon, float x, float y, float size,
                     float angle, VulkUIColor);
 
+/* gpu_frame.c */
+/* What is not drawn shows what is behind. It may have been asked for, and not be
+ * so: the driver decides. */
+bool vulkui_is_transparent(const VulkUI *);
+
 #endif

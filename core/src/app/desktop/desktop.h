@@ -16,6 +16,14 @@ typedef enum VulkUIJob {
         JOB_PASTE
 } VulkUIJob;
 
+/* what vulkui_window_blur() asks for, in the units that the system uses for
+ * windows; a radius of 0 is without it */
+typedef struct VulkUIBlur {
+        float radius, corner;
+        int width, height; /* of the window */
+        bool dark; /* what the program draws over it */
+} VulkUIBlur;
+
 /* One for each window: the one of vulkui_main() and the ones of
  * vulkui_window_open(). Each one has a thread for the program (loop.c).
  *
@@ -52,10 +60,14 @@ struct VulkUIDesktop {
         float want_x, want_y, want_width, want_height; /* dp */
         char *want_copy, *want_title; /* allocated, or NULL */
         VulkUIPointer want_pointer;
+        float want_radius, want_corner; /* dp, of the blur */
+        bool want_dark;
+        bool blurred; /* and the system does it: from the main thread */
         bool finished; /* the thread will not touch this again */
 
         /* main thread only */
         VulkUIPointer pointer;
+        VulkUIBlur blur; /* the last one that the system got */
         unsigned mods; /* VulkUIMods */
         bool down;
         bool may_drag, dragging; /* the mouse moves the window */
@@ -72,6 +84,18 @@ void vulkui_desktop_ask(VulkUIDesktop *, VulkUIJob);
 
 /* events.c, on the main thread */
 void vulkui_desktop_listen(VulkUIDesktop *);
+
+/* linux.c, windows.c and macos.m, on the main thread */
+/* the system has it, and the user wants it */
+bool vulkui_desktop_can_blur(void);
+/* false if there is none in the end */
+bool vulkui_desktop_blur(GLFWwindow *, const VulkUIBlur *);
+
+#if !defined _WIN32 && !defined __APPLE__
+/* linux.c: glfwCreateWindow(), but it can be transparent in X11 too */
+GLFWwindow *vulkui_linux_create_window(int width, int height, const char *title,
+                                       bool transparent);
+#endif
 
 #ifdef __APPLE__
 /* macos.m, after there is a surface: what is not drawn shows what is behind */

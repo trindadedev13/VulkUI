@@ -9,6 +9,9 @@
  *
  *      FrameLayout > (EditText, see keyboard.c), TextureView
  *
+ * Only what an android.view.Window has can blur what is behind, so when that is
+ * wanted the FrameLayout is in the one of a Dialog that is never shown as such.
+ *
  * The touches come through listener.py. */
 #include <android/asset_manager_jni.h>
 #include <android/native_window_jni.h>
@@ -34,6 +37,9 @@
 #define SOFT_INPUT_ADJUST_NOTHING 0x30
 #define FORMAT_TRANSLUCENT (-3)
 #define GRAVITY_TOP_LEFT (0x30 | 0x3)
+/* android.R.style.Theme_Translucent_NoTitleBar */
+#define THEME_TRANSLUCENT 0x01030010
+#define SDK_BLUR 31
 /* android.content.Intent */
 #define FLAG_ACTIVITY_NEW_TASK 0x10000000
 
@@ -110,7 +116,7 @@ static void place(VulkUIAndroid *a, JNIEnv *env)
                 CALL_AS(Void, "android/view/ViewManager", f->manager,
                         "updateViewLayout",
                         "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V",
-                        f->root, f->params);
+                        f->top, f->params);
         vulkui_jni_failed(env);
 }
 
@@ -324,6 +330,79 @@ static ANativeWindow *make_surface(VulkUIAndroid *a, JNIEnv *env, jobject view)
         return ANativeWindow_fromSurface(env, surface);
 }
 
+/* Puts the root in a window that can blur. If it fails, the root goes alone. */
+static void make_top(VulkUIAndroid *a, JNIEnv *env)
+{
+        VulkUIFloating *f = &a->floating;
+        jobject dialog, window, back, top;
+
+        f->top = (*env)->NewGlobalRef(env, f->root);
+        if (!f->config.blur || a->sdk < SDK_BLUR)
+                return;
+        dialog = vulkui_jni_make(env, "android/app/Dialog",
+                                 "(Landroid/content/Context;I)V", a->context,
+                                 THEME_TRANSLUCENT);
+        if (vulkui_jni_failed(env) || !dialog)
+                return;
+        window = CALL(Object, dialog, "getWindow", "()Landroid/view/Window;");
+        back = vulkui_jni_make(env, "android/graphics/drawable/GradientDrawable",
+                               "()V");
+        if (vulkui_jni_failed(env) || !window || !back)
+                return;
+#define ON_WINDOW(kind, name, type, ...) \
+        CALL_AS(kind, "android/view/Window", window, name, type, ##__VA_ARGS__)
+        CALL(Void, back, "setColor", "(I)V", 0);
+        ON_WINDOW(Void, "setBackgroundDrawable",
+                  "(Landroid/graphics/drawable/Drawable;)V", back);
+        /* it is not an activity: nothing of the bars goes in it */
+        ON_WINDOW(Void, "setDecorFitsSystemWindows", "(Z)V", JNI_FALSE);
+        ON_WINDOW(Void, "setStatusBarColor", "(I)V", 0);
+        ON_WINDOW(Void, "setNavigationBarColor", "(I)V", 0);
+        top = ON_WINDOW(Object, "getDecorView", "()Landroid/view/View;");
+        if (vulkui_jni_failed(env) || !top)
+                return;
+        ON_WINDOW(Void, "setContentView", "(Landroid/view/View;)V", f->root);
+        CALL_AS(Void, "android/view/View", top, "setOnTouchListener",
+                "(Landroid/view/View$OnTouchListener;)V", f->listener);
+#undef ON_WINDOW
+        if (vulkui_jni_failed(env)) {
+                /* it may already be in the other one */
+                jobject parent = CALL(Object, f->root, "getParent",
+                                      "()Landroid/view/ViewParent;");
+
+                if (parent)
+                        CALL_AS(Void, "android/view/ViewManager", parent,
+                                "removeView", "(Landroid/view/View;)V",
+                                f->root);
+                vulkui_jni_failed(env);
+                return;
+        }
+        (*env)->DeleteGlobalRef(env, f->top);
+        f->top = (*env)->NewGlobalRef(env, top);
+        f->window = (*env)->NewGlobalRef(env, window);
+        f->back = (*env)->NewGlobalRef(env, back);
+        pthread_mutex_lock(&a->lock);
+        a->can_blur = true;
+        pthread_mutex_unlock(&a->lock);
+}
+
+static void set_blur(VulkUIAndroid *a, JNIEnv *env)
+{
+        VulkUIFloating *f = &a->floating;
+        int32_t width, height;
+        float density;
+
+        if (!f->window)
+                return;
+        get_screen(a, env, &width, &height, &density);
+        CALL(Void, f->back, "setCornerRadius", "(F)V",
+             (jdouble)(f->corner * density));
+        CALL_AS(Void, "android/view/Window", f->window,
+                "setBackgroundBlurRadius", "(I)V",
+                (jint)lroundf(f->blur * density));
+        vulkui_jni_failed(env);
+}
+
 static bool open_window(VulkUIAndroid *a, JNIEnv *env)
 {
         VulkUIFloating *f = &a->floating;
@@ -361,6 +440,7 @@ static bool open_window(VulkUIAndroid *a, JNIEnv *env)
         /* the touches outside of the window only get here */
         CALL(Void, f->root, "setOnTouchListener",
              "(Landroid/view/View$OnTouchListener;)V", f->listener);
+        make_top(a, env);
 
         get_screen(a, env, &width, &height, &density);
         f->x = (int32_t)(f->config.x * density);
@@ -368,11 +448,12 @@ static bool open_window(VulkUIAndroid *a, JNIEnv *env)
         place(a, env);
         CALL_AS(Void, "android/view/ViewManager", f->manager, "addView",
                 "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V",
-                f->root, f->params);
+                f->top, f->params);
         if (!(*env)->ExceptionCheck(env)) {
                 f->added = true;
                 CALL(Void, a->context, "registerComponentCallbacks",
                      "(Landroid/content/ComponentCallbacks;)V", f->listener);
+                set_blur(a, env);
         }
         /* even if it failed: close_window() lets go of it */
         pthread_mutex_lock(&a->lock);
@@ -387,7 +468,8 @@ static void close_window(VulkUIAndroid *a, JNIEnv *env)
 {
         VulkUIFloating *f = &a->floating;
         jobject refs[] = { f->manager,  f->root,    f->params,
-                           f->listener, f->surface, a->assets_owner,
+                           f->listener, f->surface, f->top,
+                           f->window,   f->back,    a->assets_owner,
                            a->context };
         size_t i;
 
@@ -401,7 +483,7 @@ static void close_window(VulkUIAndroid *a, JNIEnv *env)
                      "(Landroid/content/ComponentCallbacks;)V", f->listener);
                 CALL_AS(Void, "android/view/WindowManager", f->manager,
                         "removeViewImmediate", "(Landroid/view/View;)V",
-                        f->root);
+                        f->top);
                 vulkui_jni_failed(env);
         }
         if (f->listener) { /* a touch may still be on its way */
@@ -426,14 +508,17 @@ static void close_window(VulkUIAndroid *a, JNIEnv *env)
 bool vulkui_float_update(VulkUIAndroid *a, JNIEnv *env)
 {
         VulkUIFloating *f = &a->floating;
-        bool finished, quit, move, size;
+        bool finished, quit, move, size, blur;
 
         pthread_mutex_lock(&a->lock);
         finished = a->finished;
         quit = a->quit;
         move = a->want_move;
         size = a->want_size;
-        a->want_move = a->want_size = false;
+        blur = a->want_blur;
+        a->want_move = a->want_size = a->want_blur = false;
+        f->blur = a->want_radius;
+        f->corner = a->want_corner;
         if (move) {
                 f->config.x = a->want_x;
                 f->config.y = a->want_y;
@@ -466,6 +551,8 @@ bool vulkui_float_update(VulkUIAndroid *a, JNIEnv *env)
                 }
                 place(a, env);
         }
+        if (f->added && blur)
+                set_blur(a, env);
         return true;
 }
 
@@ -671,4 +758,36 @@ void vulkui_window_resize(VulkUIApp *app, float width, float height)
         a->want_height = height;
         vulkui_keyboard_wake(a);
         pthread_mutex_unlock(&a->lock);
+}
+
+bool vulkui_window_blur(VulkUIApp *app, float radius, float corner)
+{
+        VulkUIAndroid *a = (VulkUIAndroid *)app;
+        JNIEnv *env;
+        jobject manager;
+        bool on;
+
+        pthread_mutex_lock(&a->lock);
+        on = a->can_blur;
+        if (a->want_radius != radius || a->want_corner != corner) {
+                a->want_radius = radius;
+                a->want_corner = corner;
+                a->want_blur = true;
+                if (!a->activity)
+                        vulkui_keyboard_wake(a);
+        }
+        pthread_mutex_unlock(&a->lock);
+        if (!on || radius <= 0)
+                return false;
+
+        /* the user may change it at any time */
+        env = vulkui_android_env(a);
+        (*env)->PushLocalFrame(env, 16);
+        manager = vulkui_jni_service(env, a->context, "window");
+        on = CALL_AS(Boolean, "android/view/WindowManager", manager,
+                     "isCrossWindowBlurEnabled", "()Z");
+        if (vulkui_jni_failed(env))
+                on = false;
+        (*env)->PopLocalFrame(env, NULL);
+        return on;
 }

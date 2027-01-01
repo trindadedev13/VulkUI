@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../internal.h"
 #include "desktop.h"
 
 #define WIDTH 420
@@ -99,6 +100,17 @@ static void set_position(VulkUIDesktop *d, float x, float y)
         glfwSetWindowPos(d->window, (int)lroundf(x * u), (int)lroundf(y * u));
 }
 
+static GLFWwindow *create_window(int width, int height, const char *title,
+                                 bool transparent)
+{
+#if !defined _WIN32 && !defined __APPLE__
+        return vulkui_linux_create_window(width, height, title, transparent);
+#else
+        (void)transparent;
+        return glfwCreateWindow(width, height, title, NULL, NULL);
+#endif
+}
+
 static void open_window(VulkUIDesktop *d)
 {
         const VulkUIAppConfig *c = &d->app.config;
@@ -116,10 +128,10 @@ static void open_window(VulkUIDesktop *d)
                 glfwWindowHint(GLFW_DECORATED, !w->frameless);
                 glfwWindowHint(GLFW_FLOATING, w->on_top);
                 glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, w->transparent);
-                d->window = glfwCreateWindow(
+                d->window = create_window(
                         width > 0 ? (int)lroundf(width) : WIDTH,
                         height > 0 ? (int)lroundf(height) : HEIGHT, c->title,
-                        NULL, NULL);
+                        w->transparent);
                 if (!d->window)
                         glfwGetError(&why);
         }
@@ -229,6 +241,42 @@ static void set_pointer(VulkUIDesktop *d, VulkUIPointer p)
         d->pointer = p;
 }
 
+/* It also changes with the size of the window and with the settings. */
+static void update_blur(VulkUIDesktop *d)
+{
+        VulkUIBlur b = { 0 }, *last = &d->blur;
+        float u;
+        bool on;
+
+        lock(&vulkui_desktop_lock);
+        if (d->config.blur && d->surface_transparent && d->want_radius > 0)
+                b = (VulkUIBlur){ .radius = d->want_radius,
+                                  .corner = d->want_corner,
+                                  .dark = d->want_dark };
+        unlock(&vulkui_desktop_lock);
+        if (b.radius > 0 && !vulkui_desktop_can_blur())
+                b = (VulkUIBlur){ 0 };
+        if (b.radius > 0) {
+                u = units(d->window);
+                b.radius *= u;
+                b.corner *= u;
+                glfwGetWindowSize(d->window, &b.width, &b.height);
+        }
+        if (b.radius == last->radius && b.corner == last->corner &&
+            b.width == last->width && b.height == last->height &&
+            b.dark == last->dark)
+                return;
+        *last = b;
+        on = vulkui_desktop_blur(d->window, &b);
+        lock(&vulkui_desktop_lock);
+        if (d->blurred != on) { /* what it draws depends on it */
+                d->blurred = on;
+                d->woken = true;
+                condition_tell(&d->changed);
+        }
+        unlock(&vulkui_desktop_lock);
+}
+
 static void do_wishes(VulkUIDesktop *d)
 {
         VulkUIPointer pointer;
@@ -267,6 +315,7 @@ static void do_wishes(VulkUIDesktop *d)
                 glfwRestoreWindow(d->window);
                 glfwFocusWindow(d->window);
         }
+        update_blur(d);
 }
 
 /* the thread already ended */
@@ -476,6 +525,26 @@ void vulkui_window_handle(VulkUIApp *app, VulkUIRect r)
         lock(&vulkui_desktop_lock);
         ((VulkUIDesktop *)app)->handle = r;
         unlock(&vulkui_desktop_lock);
+}
+
+bool vulkui_window_blur(VulkUIApp *app, float radius, float corner)
+{
+        VulkUIDesktop *d = (VulkUIDesktop *)app;
+        bool dark = vulkui_app_is_dark(app), on;
+
+        if (!vulkui_is_transparent(app->ui))
+                radius = 0; /* nobody would see it */
+        lock(&vulkui_desktop_lock);
+        on = d->blurred && radius > 0;
+        if (d->want_radius != radius || d->want_corner != corner ||
+            d->want_dark != dark) {
+                d->want_radius = radius;
+                d->want_corner = corner;
+                d->want_dark = dark;
+                vulkui_desktop_tell_main();
+        }
+        unlock(&vulkui_desktop_lock);
+        return on;
 }
 
 void vulkui_window_move(VulkUIApp *app, float x, float y)

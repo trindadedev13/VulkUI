@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../internal.h"
+
 #define MAX_FAILURES 3
 
 /* ---- events ---- */
@@ -204,6 +206,11 @@ VulkUI *vulkui_open(VulkUIApp *app, const VulkUIAppConfig *config)
                                                               .arg = app });
         app->dirty = true;
         return app->ui;
+}
+
+bool vulkui_app_is_dark(const VulkUIApp *app)
+{
+        return !vulkui_is_light(app->ui->background);
 }
 
 void vulkui_app_close(VulkUIApp *app)

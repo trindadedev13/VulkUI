@@ -42,6 +42,10 @@ struct VulkUIIOS {
         bool bars_changed, over_light;
         bool want_move, want_size;
         float want_x, want_y, want_width, want_height; /* dp */
+        bool want_blur; /* the ones below changed */
+        float want_radius, want_corner; /* dp */
+        bool want_dark;
+        bool blurred; /* and iOS does it: from the main thread */
         bool finished; /* the thread will not touch this again */
         /* in the keyboard */
         bool keyboard_changed; /* the ones below */
