@@ -64,7 +64,7 @@ static size_t bytes(NSString *s)
 
         _lines = lines;
         _text.autocapitalizationType =
-                input == VULKUI_INPUT_SOURCE ?
+                input == VULKUI_INPUT_SOURCE || input == VULKUI_INPUT_PLAIN ?
                         UITextAutocapitalizationTypeNone :
                 code ? UITextAutocapitalizationTypeAllCharacters :
                        UITextAutocapitalizationTypeSentences;

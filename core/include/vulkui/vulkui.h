@@ -370,7 +370,8 @@ void vulkui_popup_end(VulkUI *);
 typedef enum VulkUIInput {
         VULKUI_INPUT_TEXT,
         VULKUI_INPUT_CODE, /* no suggestions nor corrections */
-        VULKUI_INPUT_SOURCE /* the same, with lines and small letters */
+        VULKUI_INPUT_SOURCE, /* the same, with lines and small letters */
+        VULKUI_INPUT_PLAIN /* as it is typed, in one line: a user name, a password */
 } VulkUIInput;
 
 /* How a text that can be typed looks. */
