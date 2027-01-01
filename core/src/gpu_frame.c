@@ -57,6 +57,7 @@ void vulkui_detach(VulkUI *ui)
                         vulkui_gpu_destroy_buffer(vk, &vk->vertices[i]);
                         vulkui_gpu_destroy_buffer(vk, &vk->indices[i]);
                         vulkui_gpu_destroy_buffer(vk, &vk->glyphs[i]);
+                        vulkui_gpu_destroy_buffer(vk, &vk->pixels[i]);
                         vulkui_gpu_destroy_buffer(vk, &vk->pictures_taken[i]);
                         vk->DestroyFence(vk->dev, vk->fences[i], NULL);
                         vk->DestroySemaphore(vk->dev, vk->acquired[i], NULL);
@@ -175,7 +176,8 @@ static void begin_pass(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
                 .framebuffer = vk->framebuffers[image],
                 .renderArea = { .extent = vk->extent },
                 .clearValueCount = 1,
-                .pClearValues = vk->transparent ? &nothing : &clear
+                .pClearValues = vk->transparent && !ui->solid ? &nothing :
+                                                                &clear
         };
 
         vk->CmdBeginRenderPass(cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);
@@ -295,13 +297,15 @@ static bool submit(VulkUIGPU *vk, VulkUI *ui, uint32_t image)
             !upload(vk, &vk->indices[vk->frame], l->indices,
                     l->index_count * sizeof *l->indices,
                     VK_BUFFER_USAGE_INDEX_BUFFER_BIT) ||
-            !vulkui_gpu_update_textures(vk, ui) || !vulkui_gpu_begin(vk, cmd) ||
+            !vulkui_gpu_begin(vk, cmd) ||
+            !vulkui_gpu_update_textures(vk, cmd, ui) ||
             !vulkui_gpu_update_atlas(vk, cmd, &ui->atlas))
                 return false;
         record(vk, cmd, ui, image);
         if (vk->capture && !vulkui_gpu_take_picture(vk, cmd, vk->images[image]))
                 return false;
         VK_TRY(vk->EndCommandBuffer(cmd), "vkEndCommandBuffer");
+        ++vk->frame_count;
         vk->ResetFences(vk->dev, 1, &vk->fences[vk->frame]);
         VK_TRY(vk->QueueSubmit(vk->queue, 1, &si, vk->fences[vk->frame]),
                "vkQueueSubmit");

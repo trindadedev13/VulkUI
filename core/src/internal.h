@@ -90,6 +90,7 @@ typedef struct VulkUIPicture {
         uint8_t *pixels; /* RGBA */
         uint32_t width, height;
         uint32_t revision; /* never the same for two pictures */
+        bool flat; /* without smaller versions */
 } VulkUIPicture;
 
 typedef struct VulkUITextState VulkUITextState; /* text.c */
@@ -239,6 +240,7 @@ struct VulkUI {
         VulkUIColor scrim; /* what covers what is behind a dialog */
         float dimmed; /* how much of it, in this frame */
         bool has_background; /* somebody chose it */
+        bool solid; /* even if the window is transparent */
         bool calm; /* springs without bounces */
         const VulkUIModule *modules[MODULE_COUNT]; /* NULL until it is used */
         void *module_data[MODULE_COUNT];

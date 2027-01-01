@@ -199,6 +199,11 @@ void vulkui_set_background(VulkUI *, VulkUIColor);
  * vulkui_end(); app.h already tells the system. */
 bool vulkui_is_over_light(const VulkUI *);
 
+/* If the window can be seen through (VulkUIWindow.transparent, or
+ * VulkUIAppConfig.see_through), whether what is not drawn shows what is behind it,
+ * or the color of vulkui_set_background(). */
+void vulkui_show_behind(VulkUI *, bool);
+
 VulkUIColor vulkui_rgb(uint32_t rgb); /* 0xRRGGBB */
 VulkUIColor vulkui_with_alpha(VulkUIColor, float alpha);
 /* t from 0 (a) to 1 (b); the result is opaque */
@@ -365,7 +370,8 @@ void vulkui_popup_end(VulkUI *);
 typedef enum VulkUIInput {
         VULKUI_INPUT_TEXT,
         VULKUI_INPUT_CODE, /* no suggestions nor corrections */
-        VULKUI_INPUT_SOURCE /* the same, with lines and small letters */
+        VULKUI_INPUT_SOURCE, /* the same, with lines and small letters */
+        VULKUI_INPUT_PLAIN /* as it is typed, in one line: a user name, a password */
 } VulkUIInput;
 
 /* How a text that can be typed looks. */
@@ -453,11 +459,19 @@ typedef uint32_t VulkUIImage; /* 0: none */
  * without memory. */
 VulkUIImage vulkui_image_create(VulkUI *, const void *rgba, uint32_t width,
                                 uint32_t height);
+/* For a video, or for what is drawn with its own size: it makes no smaller
+ * versions, so it costs less. Changes the contents of an image, or makes one if it
+ * is 0; returns it, or 0 without memory. */
+VulkUIImage vulkui_image_update(VulkUI *, VulkUIImage, const void *rgba,
+                                uint32_t width, uint32_t height);
 void vulkui_image_destroy(VulkUI *, VulkUIImage);
 bool vulkui_image_size(const VulkUI *, VulkUIImage, uint32_t *width,
                        uint32_t *height);
 /* fills the rectangle; what does not have the same proportions is cut */
 void vulkui_draw_image(VulkUI *, VulkUIImage, VulkUIRect, float radius);
+/* multiplied by a color: white with some alpha makes it fade */
+void vulkui_draw_image_tinted(VulkUI *, VulkUIImage, VulkUIRect, float radius,
+                              VulkUIColor);
 
 /* ---- shapes ---- */
 
@@ -469,6 +483,10 @@ void vulkui_draw_corners(VulkUI *, VulkUIRect, const float radii[4],
  * being noticed. The color goes from top to bottom. */
 void vulkui_draw_smooth(VulkUI *, VulkUIRect, const float radii[4],
                         VulkUIColor top, VulkUIColor bottom);
+/* With a color for each corner: top left, top right, bottom left and bottom
+ * right. */
+void vulkui_draw_gradient(VulkUI *, VulkUIRect, float radius,
+                          const VulkUIColor colors[4]);
 /* the shadow of something that is above the rest; elevation in pixels */
 void vulkui_draw_shadow(VulkUI *, VulkUIRect, float radius, float elevation);
 /* part of a circle, with round ends; angles in radians, clockwise, 0 to the
@@ -582,7 +600,8 @@ typedef enum VulkUIPointer {
         VULKUI_POINTER_ARROW,
         VULKUI_POINTER_TEXT,
         VULKUI_POINTER_HAND,
-        VULKUI_POINTER_SIDES /* something can be moved to the sides */
+        VULKUI_POINTER_SIDES, /* something can be moved to the sides */
+        VULKUI_POINTER_NONE /* as over a video that is playing */
 } VulkUIPointer;
 
 void vulkui_set_pointer(VulkUI *, VulkUIPointer);
@@ -608,6 +627,18 @@ typedef enum VulkUIKey {
         VULKUI_KEY_ESCAPE,
         VULKUI_KEY_PAGE_UP,
         VULKUI_KEY_PAGE_DOWN,
+        /* of a remote control, or of the headphones */
+        VULKUI_KEY_PLAY_PAUSE,
+        VULKUI_KEY_REWIND,
+        VULKUI_KEY_FAST_FORWARD,
+        VULKUI_KEY_NEXT,
+        VULKUI_KEY_PREVIOUS,
+        VULKUI_KEY_STOP,
+        VULKUI_KEY_CHANNEL_UP,
+        VULKUI_KEY_CHANNEL_DOWN,
+        VULKUI_KEY_MENU,
+        VULKUI_KEY_INFO,
+        VULKUI_KEY_GUIDE,
         VULKUI_KEY_F1 = 128 /* and so on, up to 12 */
 } VulkUIKey;
 
@@ -685,7 +716,8 @@ void vulkui_edit_set(VulkUI *, const char *text, size_t cursor); /* all of it */
 void vulkui_edit_insert(VulkUI *, const char *text); /* at the cursor */
 void vulkui_edit_key(VulkUI *, VulkUIKey);
 /* Any key, also the ones for vulkui_shortcut(). Not for the ones that write
- * something, unless Ctrl or Alt are held: those are vulkui_edit_insert(). */
+ * something, unless Ctrl or Alt are held or nothing is being typed: those are
+ * vulkui_edit_insert(). */
 void vulkui_key(VulkUI *, int key, unsigned mods);
 
 /* Without this, vulkui_clipboard() only has what this program copied. get returns

@@ -264,6 +264,8 @@ static int letter_key(int glfw, int scancode)
 
         if (glfw == GLFW_KEY_SPACE)
                 return ' ';
+        if (glfw >= GLFW_KEY_KP_0 && glfw <= GLFW_KEY_KP_9)
+                return '0' + glfw - GLFW_KEY_KP_0;
         name = glfwGetKeyName(glfw, scancode);
         if (name && name[0] > ' ' && name[0] < 127 && !name[1])
                 return toupper((unsigned char)name[0]);
@@ -320,8 +322,9 @@ static void on_key(GLFWwindow *w, int key, int scancode, int action, int mods)
                 return;
         }
         /* With both it is a third sign of the key, in many keyboards. Without
-         * any of them it is typed: on_char(). */
-        if (!(d->mods & VULKUI_CTRL) == !(d->mods & VULKUI_ALT))
+         * any of them it is typed, on_char(), if there is where. */
+        if (!(d->mods & VULKUI_CTRL) == !(d->mods & VULKUI_ALT) &&
+            (typing || (d->mods & VULKUI_CTRL)))
                 return;
         letter = letter_key(key, scancode);
         if (letter >= 0)

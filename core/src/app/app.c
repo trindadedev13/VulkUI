@@ -200,6 +200,8 @@ VulkUI *vulkui_open(VulkUIApp *app, const VulkUIAppConfig *config)
                 vulkui_os_log(app, "No usable font");
                 return NULL;
         }
+        if (app->config.see_through)
+                vulkui_show_behind(app->ui, false);
         vulkui_set_animations(app->ui, !still);
         vulkui_connect_clipboard(app->ui, &(VulkUIClipboard){ .get = paste,
                                                               .set = copy,

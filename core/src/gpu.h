@@ -38,7 +38,14 @@ typedef struct VulkUITexture {
         VkDescriptorSet ds; /* stays when the rest is destroyed */
         uint32_t width, height;
         uint32_t revision; /* of the picture */
+        bool flat; /* the same as there */
 } VulkUITexture;
+
+/* one that a frame before this one still uses */
+typedef struct VulkUIGrave {
+        VulkUITexture texture;
+        uint64_t since; /* the first frame without it */
+} VulkUIGrave;
 
 /* All zero means nothing created: closing accepts partial states. */
 struct VulkUIGPU {
@@ -78,6 +85,11 @@ struct VulkUIGPU {
         VkSampler sampler;
         VulkUITexture atlas;
         VulkUITexture pictures[MAX_PICTURES];
+        VulkUIGrave *graves;
+        size_t grave_count, grave_cap;
+        VkDescriptorSet spare_sets[2 * MAX_PICTURES + 2]; /* to be used again */
+        int spare_count;
+        uint64_t frame_count; /* the ones that were sent to the GPU */
         /* What is behind the glasses, as large as the screen, and its smaller
          * versions. Until a glass is drawn there is none. */
         VulkUITexture backdrop;
@@ -92,6 +104,7 @@ struct VulkUIGPU {
         VulkUIBuffer vertices[FRAMES_IN_FLIGHT];
         VulkUIBuffer indices[FRAMES_IN_FLIGHT];
         VulkUIBuffer glyphs[FRAMES_IN_FLIGHT]; /* on their way to the atlas */
+        VulkUIBuffer pixels[FRAMES_IN_FLIGHT]; /* and to the pictures */
         unsigned frame;
 
         uint32_t width, height; /* if the surface does not know */
@@ -133,7 +146,6 @@ bool vulkui_gpu_create_glass_pipeline(VulkUIGPU *);
 /* gpu_commands.c */
 bool vulkui_gpu_create_commands(VulkUIGPU *);
 bool vulkui_gpu_begin(VulkUIGPU *, VkCommandBuffer);
-bool vulkui_gpu_submit_and_wait(VulkUIGPU *, VkCommandBuffer);
 /* of all the levels of the image */
 void vulkui_gpu_image_barrier(VulkUIGPU *, VkCommandBuffer, VkImage,
                               VkImageLayout from, VkImageLayout to,
@@ -146,9 +158,10 @@ VkImageView vulkui_gpu_create_view(VulkUIGPU *, VkImage, VkFormat);
 /* gpu_texture.c */
 bool vulkui_gpu_create_textures(VulkUIGPU *);
 void vulkui_gpu_destroy_textures(VulkUIGPU *);
-/* The textures become the same as what is in the VulkUI. Before the command
- * buffer of the frame begins. */
-bool vulkui_gpu_update_textures(VulkUIGPU *, const VulkUI *);
+/* Records what makes the textures the same as what is in the VulkUI, out of a render
+ * pass. It does not wait for the GPU: what the other frame is still using goes
+ * away later. */
+bool vulkui_gpu_update_textures(VulkUIGPU *, VkCommandBuffer, const VulkUI *);
 /* Records the copy of the new glyphs, out of a render pass. */
 bool vulkui_gpu_update_atlas(VulkUIGPU *, VkCommandBuffer, VulkUIAtlas *);
 

@@ -40,6 +40,9 @@ typedef struct VulkUIAppConfig {
         size_t font_size;
         VulkUIFile medium, bold, icons, mono, mono_italic; /* VulkUIConfig */
         float text_sizes[VULKUI_FONT_COUNT]; /* the same */
+        /* Android and iOS: what the system draws behind the program, as a video,
+         * is seen while vulkui_show_behind() is on. It starts off. */
+        bool see_through;
 } VulkUIAppConfig;
 
 /* Written by the program. It runs in a thread of its own, not in the main one,
@@ -75,6 +78,12 @@ const char *vulkui_dropped(const VulkUIApp *);
 const char *const *vulkui_arguments(VulkUIApp *, int *count);
 /* of the window; phones do not show it */
 void vulkui_set_title(VulkUIApp *, const char *);
+
+/* The whole screen where the window is, without borders, or the window as it was.
+ * Only on computers: a program for a phone always has all of it, and in a browser
+ * it is the person who asks for it. */
+void vulkui_set_fullscreen(VulkUIApp *, bool);
+bool vulkui_is_fullscreen(VulkUIApp *);
 
 /* the next vulkui_next_frame() returns false, or true once more to save */
 void vulkui_quit(VulkUIApp *);

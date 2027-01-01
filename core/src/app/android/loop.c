@@ -95,6 +95,7 @@ bool vulkui_os_surface(VulkUIApp *app, VulkUISurface *surface)
         surface->extension = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME;
         surface->create = create_surface;
         surface->arg = a->window;
+        surface->transparent = app->config.see_through;
         if (!a->activity) {
                 surface->sized = true;
                 surface->transparent = a->floating.config.transparent;
@@ -191,6 +192,18 @@ void vulkui_set_title(VulkUIApp *app, const char *title)
 {
         (void)app;
         (void)title;
+}
+
+void vulkui_set_fullscreen(VulkUIApp *app, bool on)
+{
+        (void)app;
+        (void)on;
+}
+
+bool vulkui_is_fullscreen(VulkUIApp *app)
+{
+        (void)app;
+        return true;
 }
 
 const char *const *vulkui_arguments(VulkUIApp *app, int *count)

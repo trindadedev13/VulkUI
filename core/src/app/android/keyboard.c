@@ -209,7 +209,9 @@ static void set_input(VulkUIAndroid *a, JNIEnv *env, VulkUIInput input)
                                       TYPE_VISIBLE_PASSWORD,
                 [VULKUI_INPUT_SOURCE] = TYPE_TEXT | TYPE_MULTI_LINE |
                                         TYPE_NO_SUGGESTIONS |
-                                        TYPE_VISIBLE_PASSWORD
+                                        TYPE_VISIBLE_PASSWORD,
+                [VULKUI_INPUT_PLAIN] = TYPE_TEXT | TYPE_NO_SUGGESTIONS |
+                                       TYPE_VISIBLE_PASSWORD
         };
         bool lines = input == VULKUI_INPUT_SOURCE;
 

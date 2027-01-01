@@ -45,19 +45,6 @@ bool vulkui_gpu_begin(VulkUIGPU *vk, VkCommandBuffer cmd)
         return true;
 }
 
-/* ends the command buffer, submits it and waits for the GPU */
-bool vulkui_gpu_submit_and_wait(VulkUIGPU *vk, VkCommandBuffer cmd)
-{
-        VkSubmitInfo si = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-                            .commandBufferCount = 1,
-                            .pCommandBuffers = &cmd };
-        VK_TRY(vk->EndCommandBuffer(cmd), "vkEndCommandBuffer");
-        VK_TRY(vk->QueueSubmit(vk->queue, 1, &si, VK_NULL_HANDLE),
-               "vkQueueSubmit");
-        VK_TRY(vk->QueueWaitIdle(vk->queue), "vkQueueWaitIdle");
-        return true;
-}
-
 void vulkui_gpu_image_barrier(VulkUIGPU *vk, VkCommandBuffer cmd, VkImage image,
                               VkImageLayout from, VkImageLayout to,
                               VkPipelineStageFlags src_stage,

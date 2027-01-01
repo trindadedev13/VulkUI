@@ -64,7 +64,7 @@ bool vulkui_os_surface(VulkUIApp *app, VulkUISurface *surface)
         surface->create = create_surface;
         surface->arg = s;
         surface->loader = vkGetInstanceProcAddr; /* MoltenVK is linked */
-        surface->transparent = s->config.transparent;
+        surface->transparent = s->config.transparent || app->config.see_through;
         lock(&vulkui_ios_lock);
         surface->width = (uint32_t)s->width;
         surface->height = (uint32_t)s->height;
@@ -247,6 +247,18 @@ void vulkui_set_title(VulkUIApp *app, const char *title)
 {
         (void)app;
         (void)title;
+}
+
+void vulkui_set_fullscreen(VulkUIApp *app, bool on)
+{
+        (void)app;
+        (void)on;
+}
+
+bool vulkui_is_fullscreen(VulkUIApp *app)
+{
+        (void)app;
+        return true;
 }
 
 const char *const *vulkui_arguments(VulkUIApp *app, int *count)

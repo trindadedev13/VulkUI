@@ -235,10 +235,73 @@ static void set_pointer(VulkUIDesktop *d, VulkUIPointer p)
 
         if (p == d->pointer)
                 return;
+        if ((p == VULKUI_POINTER_NONE) != (d->pointer == VULKUI_POINTER_NONE))
+                glfwSetInputMode(d->window, GLFW_CURSOR,
+                                 p == VULKUI_POINTER_NONE ? GLFW_CURSOR_HIDDEN :
+                                                            GLFW_CURSOR_NORMAL);
+        if (p == VULKUI_POINTER_NONE) {
+                d->pointer = p;
+                return;
+        }
         if (!cursors[p])
                 cursors[p] = glfwCreateStandardCursor(shapes[p]);
         glfwSetCursor(d->window, cursors[p]);
         d->pointer = p;
+}
+
+/* the one that has most of the window; Wayland does not tell, and then it is the
+ * first one */
+static GLFWmonitor *monitor_of(GLFWwindow *w)
+{
+        GLFWmonitor **all, *best = glfwGetPrimaryMonitor();
+        int n = 0, i, x, y, width, height, most = 0;
+
+        all = glfwGetMonitors(&n);
+        glfwGetWindowPos(w, &x, &y);
+        glfwGetWindowSize(w, &width, &height);
+        for (i = 0; i < n; ++i) {
+                const GLFWvidmode *mode = glfwGetVideoMode(all[i]);
+                int mx, my, left, top, right, bottom;
+
+                if (!mode)
+                        continue;
+                glfwGetMonitorPos(all[i], &mx, &my);
+                left = x > mx ? x : mx;
+                top = y > my ? y : my;
+                right = x + width < mx + mode->width ? x + width :
+                                                       mx + mode->width;
+                bottom = y + height < my + mode->height ? y + height :
+                                                          my + mode->height;
+                if (right > left && bottom > top &&
+                    (right - left) * (bottom - top) > most) {
+                        most = (right - left) * (bottom - top);
+                        best = all[i];
+                }
+        }
+        return best;
+}
+
+static void set_full(VulkUIDesktop *d, bool full)
+{
+        GLFWmonitor *monitor;
+        const GLFWvidmode *mode;
+
+        if (full == (glfwGetWindowMonitor(d->window) != NULL))
+                return;
+        if (!full) {
+                glfwSetWindowMonitor(d->window, NULL, d->old_x, d->old_y,
+                                     d->old_width, d->old_height,
+                                     GLFW_DONT_CARE);
+                return;
+        }
+        monitor = monitor_of(d->window);
+        mode = monitor ? glfwGetVideoMode(monitor) : NULL;
+        if (!mode)
+                return;
+        glfwGetWindowPos(d->window, &d->old_x, &d->old_y);
+        glfwGetWindowSize(d->window, &d->old_width, &d->old_height);
+        glfwSetWindowMonitor(d->window, monitor, 0, 0, mode->width,
+                             mode->height, mode->refreshRate);
 }
 
 /* It also changes with the size of the window and with the settings. */
@@ -280,7 +343,7 @@ static void update_blur(VulkUIDesktop *d)
 static void do_wishes(VulkUIDesktop *d)
 {
         VulkUIPointer pointer;
-        bool move, size, focus;
+        bool move, size, focus, full;
         float x, y, width, height;
         char *title;
 
@@ -295,6 +358,7 @@ static void do_wishes(VulkUIDesktop *d)
         width = d->want_width;
         height = d->want_height;
         pointer = d->want_pointer;
+        full = d->want_full;
         d->want_move = d->want_size = d->want_focus = false;
         unlock(&vulkui_desktop_lock);
         do_copy(d);
@@ -303,6 +367,12 @@ static void do_wishes(VulkUIDesktop *d)
                 glfwSetWindowTitle(d->window, title);
         free(title);
         set_pointer(d, pointer);
+        if (full != d->full) {
+                set_full(d, full);
+                lock(&vulkui_desktop_lock);
+                d->full = full;
+                unlock(&vulkui_desktop_lock);
+        }
         if (move)
                 set_position(d, x, y);
         if (size && width > 0 && height > 0) {
@@ -569,6 +639,28 @@ void vulkui_window_resize(VulkUIApp *app, float width, float height)
         d->want_height = height;
         vulkui_desktop_tell_main();
         unlock(&vulkui_desktop_lock);
+}
+
+void vulkui_set_fullscreen(VulkUIApp *app, bool on)
+{
+        VulkUIDesktop *d = (VulkUIDesktop *)app;
+
+        lock(&vulkui_desktop_lock);
+        if (d->want_full != on) {
+                d->want_full = on;
+                vulkui_desktop_tell_main();
+        }
+        unlock(&vulkui_desktop_lock);
+}
+
+bool vulkui_is_fullscreen(VulkUIApp *app)
+{
+        bool on;
+
+        lock(&vulkui_desktop_lock);
+        on = ((VulkUIDesktop *)app)->want_full;
+        unlock(&vulkui_desktop_lock);
+        return on;
 }
 
 static void want(char **wish, const char *text)

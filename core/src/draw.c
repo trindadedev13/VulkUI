@@ -296,6 +296,18 @@ void vulkui_draw_smooth(VulkUI *ui, VulkUIRect r, const float radii[4],
                 ui->out->vertices[first + (size_t)i].color = bottom;
 }
 
+void vulkui_draw_gradient(VulkUI *ui, VulkUIRect r, float radius,
+                          const VulkUIColor colors[4])
+{
+        float radii[4] = { radius, radius, radius, radius };
+        size_t first = ui->out->vertex_count, i;
+
+        /* the color here only has to be seen: the real ones come after */
+        shape(ui, r, radii, vulkui_rgb(0xFFFFFF), MODE_SHAPE, NULL, 0);
+        for (i = 0; first + i < ui->out->vertex_count && i < 4; ++i)
+                ui->out->vertices[first + i].color = colors[i];
+}
+
 void vulkui_draw_outline(VulkUI *ui, VulkUIRect r, float radius, float border,
                          VulkUIColor color)
 {
@@ -389,11 +401,18 @@ void vulkui_draw_ripple(VulkUI *ui, VulkUIRect r, const float radii[4], float x,
 void vulkui_draw_image(VulkUI *ui, VulkUIImage image, VulkUIRect r,
                        float radius)
 {
+        vulkui_draw_image_tinted(ui, image, r, radius, vulkui_rgb(0xFFFFFF));
+}
+
+void vulkui_draw_image_tinted(VulkUI *ui, VulkUIImage image, VulkUIRect r,
+                              float radius, VulkUIColor color)
+{
         float radii[4] = { radius, radius, radius, radius };
         float params[4] = { 0, 0, 1, 1 }, wide;
         uint32_t w, h;
 
-        if (!vulkui_image_size(ui, image, &w, &h) || r.w <= 0 || r.h <= 0)
+        if (!vulkui_image_size(ui, image, &w, &h) || r.w <= 0 || r.h <= 0 ||
+            out_of_sight(ui, r))
                 return;
         /* the part of the image with the proportions of the rectangle */
         wide = r.w / r.h * (float)h / (float)w;
@@ -405,7 +424,7 @@ void vulkui_draw_image(VulkUI *ui, VulkUIImage image, VulkUIRect r,
                 params[2] = 1 - params[0];
         }
         next_draw(ui, image);
-        shape(ui, r, radii, vulkui_rgb(0xFFFFFF), MODE_IMAGE, params, 0);
+        shape(ui, r, radii, color, MODE_IMAGE, params, 0);
         next_draw(ui, 0);
 }
 

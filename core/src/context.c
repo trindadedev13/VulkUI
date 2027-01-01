@@ -62,6 +62,11 @@ bool vulkui_set_density(VulkUI *ui, float density)
         return true;
 }
 
+void vulkui_show_behind(VulkUI *ui, bool on)
+{
+        ui->solid = !on;
+}
+
 void vulkui_set_background(VulkUI *ui, VulkUIColor color)
 {
         ui->background = color;

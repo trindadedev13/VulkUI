@@ -182,6 +182,8 @@ static int special_key(int32_t code)
                 return VULKUI_KEY_END;
         case AKEYCODE_ENTER:
         case AKEYCODE_NUMPAD_ENTER:
+        case AKEYCODE_DPAD_CENTER: /* of a remote control, or of a gamepad */
+        case AKEYCODE_BUTTON_A:
                 return VULKUI_KEY_ENTER;
         case AKEYCODE_TAB:
                 return VULKUI_KEY_TAB;
@@ -191,6 +193,30 @@ static int special_key(int32_t code)
                 return VULKUI_KEY_PAGE_UP;
         case AKEYCODE_PAGE_DOWN:
                 return VULKUI_KEY_PAGE_DOWN;
+        case AKEYCODE_MEDIA_PLAY_PAUSE:
+        case AKEYCODE_MEDIA_PLAY:
+        case AKEYCODE_MEDIA_PAUSE:
+                return VULKUI_KEY_PLAY_PAUSE;
+        case AKEYCODE_MEDIA_REWIND:
+                return VULKUI_KEY_REWIND;
+        case AKEYCODE_MEDIA_FAST_FORWARD:
+                return VULKUI_KEY_FAST_FORWARD;
+        case AKEYCODE_MEDIA_NEXT:
+                return VULKUI_KEY_NEXT;
+        case AKEYCODE_MEDIA_PREVIOUS:
+                return VULKUI_KEY_PREVIOUS;
+        case AKEYCODE_MEDIA_STOP:
+                return VULKUI_KEY_STOP;
+        case AKEYCODE_CHANNEL_UP:
+                return VULKUI_KEY_CHANNEL_UP;
+        case AKEYCODE_CHANNEL_DOWN:
+                return VULKUI_KEY_CHANNEL_DOWN;
+        case AKEYCODE_MENU:
+                return VULKUI_KEY_MENU;
+        case AKEYCODE_INFO:
+                return VULKUI_KEY_INFO;
+        case AKEYCODE_GUIDE:
+                return VULKUI_KEY_GUIDE;
         }
         if (code >= AKEYCODE_F1 && code <= AKEYCODE_F12)
                 return VULKUI_KEY_F1 + code - AKEYCODE_F1;
@@ -213,6 +239,8 @@ static int letter_key(int32_t code)
                 return 'A' + code - AKEYCODE_A;
         if (code >= AKEYCODE_0 && code <= AKEYCODE_9)
                 return '0' + code - AKEYCODE_0;
+        if (code >= AKEYCODE_NUMPAD_0 && code <= AKEYCODE_NUMPAD_9)
+                return '0' + code - AKEYCODE_NUMPAD_0;
         for (i = 0; i < sizeof signs / sizeof *signs; ++i)
                 if (signs[i][0] == code)
                         return signs[i][1];
@@ -229,7 +257,9 @@ static bool read_shortcut(VulkUIAndroid *a, const AInputEvent *event)
 
         if (a->app.edited != 0 && !a->app.own_text)
                 return false;
-        if (key < 0 && (mods & (VULKUI_CTRL | VULKUI_ALT)))
+        /* without a field, a letter is not written anywhere */
+        if (key < 0 && ((mods & (VULKUI_CTRL | VULKUI_ALT)) ||
+                        a->app.edited == 0))
                 key = letter_key(code);
         if (key < 0)
                 return false;
@@ -241,7 +271,9 @@ static bool read_shortcut(VulkUIAndroid *a, const AInputEvent *event)
 /* returns true if the event was used */
 static bool read_key(VulkUIAndroid *a, AInputEvent *event)
 {
-        if (AKeyEvent_getKeyCode(event) != AKEYCODE_BACK)
+        int32_t code = AKeyEvent_getKeyCode(event);
+
+        if (code != AKEYCODE_BACK && code != AKEYCODE_BUTTON_B)
                 return read_shortcut(a, event);
         if (AKeyEvent_getAction(event) == AKEY_EVENT_ACTION_DOWN &&
             AKeyEvent_getRepeatCount(event) == 0)
