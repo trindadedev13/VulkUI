@@ -22,6 +22,18 @@ see() {
         done
         echo "FAIL $text"
         bad=1
+        stuck
+}
+
+# what the program does when it does not answer, the first time
+stuck() {
+        [ -z "${asked-}" ] || return
+        asked=1
+        picture stuck
+        sudo sample "$pid" 1 -mayDie -file "$PWD/$out/stuck.txt" > /dev/null 2>&1
+        sed -n '/^Call graph/,/^Total number/p' "$out/stuck.txt"
+        echo "what it had said:"
+        grep -v $'^\\[mvk\\|^\t' "$log"
 }
 
 picture() {
@@ -30,7 +42,9 @@ picture() {
 
 $sim ui booted appearance light
 $sim install booted "$build/ios_test.app" || exit 1
-$sim launch --stdout="$PWD/$log" --stderr="$PWD/$log" booted dev.trindade.vulkui.test || exit 1
+pid=$($sim launch --stdout="$PWD/$log" --stderr="$PWD/$log" booted dev.trindade.vulkui.test) ||
+        exit 1
+pid=${pid##* }
 
 see "screen .* top [1-9].* bottom [1-9].* light"
 see "tapped"

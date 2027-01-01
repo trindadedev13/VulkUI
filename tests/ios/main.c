@@ -137,6 +137,7 @@ static void type(VulkUIApp *app, VulkUI *ui, VulkUIRect r)
                 if (since == 0)
                         since = f->time;
                 if (f->time - since > 4) {
+                        puts("enter");
                         finger_enter();
                         step = DONE;
                 }
