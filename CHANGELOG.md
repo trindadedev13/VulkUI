@@ -3,6 +3,38 @@
 What is under each version is also what its
 [release](https://github.com/trindadedev13/VulkUI/releases) says.
 
+## Next
+
+What a program needs to be used with a remote control, and to show a video. Nothing has to
+change in a program that was written for 1.0.
+
+### Keys
+
+- The keys of remote controls, of gamepads and of headphones, on Android:
+  `VULKUI_KEY_PLAY_PAUSE`, `VULKUI_KEY_CHANNEL_UP`, `VULKUI_KEY_GUIDE` and others. The button
+  in the middle of the arrows is `VULKUI_KEY_ENTER`.
+- While nothing is being typed, `vulkui_shortcut()` also tells about letters and numbers
+  without Ctrl, on Android and on computers.
+
+### Pictures
+
+- `vulkui_image_update()` changes the contents of an image, as for a video.
+- A new image does not stop the program until the GPU ends what it was doing.
+- `vulkui_draw_image_tinted()` draws one under a color, or makes it fade.
+- `vulkui_draw_gradient()` draws a rectangle with a color for each corner.
+
+### The window
+
+- `vulkui_set_fullscreen()` and `vulkui_is_fullscreen()`, on computers.
+- `VULKUI_POINTER_NONE` hides the pointer.
+- `VulkUIAppConfig.see_through` and `vulkui_show_behind()`, on Android and iOS: what the
+  system draws under the program, as a video, can be seen.
+
+### Typing
+
+- `VULKUI_INPUT_PLAIN`, for a user name or a password: no suggestions, no corrections and
+  no capital letters by itself.
+
 ## 1.0.1
 
 One fix, for Android. Nothing has to change in a program that was written for 1.0, unless

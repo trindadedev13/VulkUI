@@ -472,6 +472,36 @@ if (vulkui_shortcut(ui, 'S', VULKUI_CTRL)) /* the command key in macOS */
 `vulkui_dropped()` tells which file was dropped on the window. In a browser the keys only
 arrive while something has the keyboard.
 
+On Android the keys of a remote control and of a gamepad arrive too, for a program that is
+used from the sofa. The arrows are `VULKUI_KEY_LEFT` and the others, and the button in the
+middle is `VULKUI_KEY_ENTER`, so what works with a keyboard works with them. While nothing is
+being typed the numbers and the letters are also keys, there and on computers:
+
+```c
+if (vulkui_shortcut(ui, VULKUI_KEY_PLAY_PAUSE, 0) || vulkui_shortcut(ui, ' ', 0))
+        playing = !playing;
+```
+
+### Pictures and video
+
+`vulkui_image_create()` makes an image from its pixels, and `vulkui_draw_image_tinted()`
+draws it under a color: white with some alpha makes it fade. For a video,
+`vulkui_image_update()` changes the contents of an image in each frame, without waiting for
+the GPU:
+
+```c
+// 0 the first time; then it is always the same one.
+video = vulkui_image_update(ui, video, pixels, width, height);
+vulkui_draw_image(ui, video, screen, 0);
+```
+
+On phones it costs less to let the system draw the video under the program. With
+`.see_through = true` in `VulkUIAppConfig`, `vulkui_show_behind(ui, true)` shows what is there
+wherever nothing is drawn.
+
+On computers, `vulkui_set_fullscreen()` takes the whole screen, and `VULKUI_POINTER_NONE`
+hides the pointer.
+
 ### Code
 
 `vulkui_mono_text()` draws text where all the letters take the same space, at any size,
