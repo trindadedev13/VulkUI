@@ -199,6 +199,11 @@ void vulkui_set_background(VulkUI *, VulkUIColor);
  * vulkui_end(); app.h already tells the system. */
 bool vulkui_is_over_light(const VulkUI *);
 
+/* If the window can be seen through (VulkUIWindow.transparent, or
+ * VulkUIAppConfig.see_through), whether what is not drawn shows what is behind it,
+ * or the color of vulkui_set_background(). */
+void vulkui_show_behind(VulkUI *, bool);
+
 VulkUIColor vulkui_rgb(uint32_t rgb); /* 0xRRGGBB */
 VulkUIColor vulkui_with_alpha(VulkUIColor, float alpha);
 /* t from 0 (a) to 1 (b); the result is opaque */

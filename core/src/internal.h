@@ -240,6 +240,7 @@ struct VulkUI {
         VulkUIColor scrim; /* what covers what is behind a dialog */
         float dimmed; /* how much of it, in this frame */
         bool has_background; /* somebody chose it */
+        bool solid; /* even if the window is transparent */
         bool calm; /* springs without bounces */
         const VulkUIModule *modules[MODULE_COUNT]; /* NULL until it is used */
         void *module_data[MODULE_COUNT];

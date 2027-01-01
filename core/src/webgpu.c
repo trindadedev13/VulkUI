@@ -735,7 +735,7 @@ static WGPURenderPassEncoder begin_pass(VulkUIGPU *gpu, const VulkUI *ui,
         };
         WGPURenderPassEncoder pass;
 
-        if (!gpu->surface.transparent)
+        if (!gpu->surface.transparent || ui->solid)
                 target.clearValue = (WGPUColor){ (bg & 255) / 255.,
                                                  (bg >> 8 & 255) / 255.,
                                                  (bg >> 16 & 255) / 255., 1 };

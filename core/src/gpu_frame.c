@@ -176,7 +176,8 @@ static void begin_pass(VulkUIGPU *vk, VkCommandBuffer cmd, const VulkUI *ui,
                 .framebuffer = vk->framebuffers[image],
                 .renderArea = { .extent = vk->extent },
                 .clearValueCount = 1,
-                .pClearValues = vk->transparent ? &nothing : &clear
+                .pClearValues = vk->transparent && !ui->solid ? &nothing :
+                                                                &clear
         };
 
         vk->CmdBeginRenderPass(cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);

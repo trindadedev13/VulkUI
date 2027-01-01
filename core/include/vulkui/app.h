@@ -40,6 +40,9 @@ typedef struct VulkUIAppConfig {
         size_t font_size;
         VulkUIFile medium, bold, icons, mono, mono_italic; /* VulkUIConfig */
         float text_sizes[VULKUI_FONT_COUNT]; /* the same */
+        /* Android and iOS: what the system draws behind the program, as a video,
+         * is seen while vulkui_show_behind() is on. It starts off. */
+        bool see_through;
 } VulkUIAppConfig;
 
 /* Written by the program. It runs in a thread of its own, not in the main one,

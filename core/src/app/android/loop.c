@@ -95,6 +95,7 @@ bool vulkui_os_surface(VulkUIApp *app, VulkUISurface *surface)
         surface->extension = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME;
         surface->create = create_surface;
         surface->arg = a->window;
+        surface->transparent = app->config.see_through;
         if (!a->activity) {
                 surface->sized = true;
                 surface->transparent = a->floating.config.transparent;
