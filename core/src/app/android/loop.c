@@ -194,6 +194,18 @@ void vulkui_set_title(VulkUIApp *app, const char *title)
         (void)title;
 }
 
+void vulkui_set_fullscreen(VulkUIApp *app, bool on)
+{
+        (void)app;
+        (void)on;
+}
+
+bool vulkui_is_fullscreen(VulkUIApp *app)
+{
+        (void)app;
+        return true;
+}
+
 const char *const *vulkui_arguments(VulkUIApp *app, int *count)
 {
         (void)app;

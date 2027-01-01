@@ -79,6 +79,12 @@ const char *const *vulkui_arguments(VulkUIApp *, int *count);
 /* of the window; phones do not show it */
 void vulkui_set_title(VulkUIApp *, const char *);
 
+/* The whole screen where the window is, without borders, or the window as it was.
+ * Only on computers: a program for a phone always has all of it, and in a browser
+ * it is the person who asks for it. */
+void vulkui_set_fullscreen(VulkUIApp *, bool);
+bool vulkui_is_fullscreen(VulkUIApp *);
+
 /* the next vulkui_next_frame() returns false, or true once more to save */
 void vulkui_quit(VulkUIApp *);
 

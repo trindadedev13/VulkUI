@@ -57,6 +57,7 @@ struct VulkUIDesktop {
         bool own_text; /* what is typed is for vulkui_typing() */
         VulkUIRect handle;
         bool want_move, want_size, want_focus;
+        bool want_full, full;
         float want_x, want_y, want_width, want_height; /* dp */
         char *want_copy, *want_title; /* allocated, or NULL */
         VulkUIPointer want_pointer;
@@ -67,6 +68,7 @@ struct VulkUIDesktop {
 
         /* main thread only */
         VulkUIPointer pointer;
+        int old_x, old_y, old_width, old_height; /* before it was full */
         VulkUIBlur blur; /* the last one that the system got */
         unsigned mods; /* VulkUIMods */
         bool down;

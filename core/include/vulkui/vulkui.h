@@ -599,7 +599,8 @@ typedef enum VulkUIPointer {
         VULKUI_POINTER_ARROW,
         VULKUI_POINTER_TEXT,
         VULKUI_POINTER_HAND,
-        VULKUI_POINTER_SIDES /* something can be moved to the sides */
+        VULKUI_POINTER_SIDES, /* something can be moved to the sides */
+        VULKUI_POINTER_NONE /* as over a video that is playing */
 } VulkUIPointer;
 
 void vulkui_set_pointer(VulkUI *, VulkUIPointer);
