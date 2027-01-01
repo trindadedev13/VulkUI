@@ -286,7 +286,8 @@ static bool update_atlas(VulkUIGPU *gpu, VulkUIAtlas *a)
         return true;
 }
 
-/* with smaller versions of the image, for when it is drawn small */
+/* with smaller versions of the image, for when it is drawn small, unless it is
+ * flat */
 static bool create_picture(VulkUIGPU *gpu, VulkUITexture *t,
                            const VulkUIPicture *p)
 {
@@ -312,7 +313,8 @@ static bool create_picture(VulkUIGPU *gpu, VulkUITexture *t,
         }
         t->width = w;
         t->height = h;
-        while (levels < MAX_LEVELS && (w >> levels || h >> levels))
+        while (!p->flat && levels < MAX_LEVELS &&
+               (w >> levels || h >> levels))
                 ++levels;
         ok = create_texture(gpu, t, WGPUTextureFormat_RGBA8Unorm, levels, 0);
         for (i = 0; ok;) {

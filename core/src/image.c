@@ -30,6 +30,36 @@ VulkUIImage vulkui_image_create(VulkUI *ui, const void *rgba, uint32_t width,
         return i + 1;
 }
 
+VulkUIImage vulkui_image_update(VulkUI *ui, VulkUIImage image, const void *rgba,
+                                uint32_t width, uint32_t height)
+{
+        size_t size = (size_t)width * height * 4;
+        VulkUIPicture *p;
+        uint8_t *pixels;
+
+        if (image == 0) {
+                image = vulkui_image_create(ui, rgba, width, height);
+                if (image != 0)
+                        ui->pictures[image - 1].flat = true;
+                return image;
+        }
+        if (image > MAX_PICTURES || size == 0)
+                return 0;
+        p = &ui->pictures[image - 1];
+        if (p->width != width || p->height != height || !p->pixels) {
+                pixels = realloc(p->pixels, size);
+                if (!pixels)
+                        return 0;
+                p->pixels = pixels;
+                p->width = width;
+                p->height = height;
+        }
+        memcpy(p->pixels, rgba, size);
+        p->flat = true;
+        p->revision = ++ui->picture_revision;
+        return image;
+}
+
 void vulkui_image_destroy(VulkUI *ui, VulkUIImage image)
 {
         VulkUIPicture *p;

@@ -453,11 +453,19 @@ typedef uint32_t VulkUIImage; /* 0: none */
  * without memory. */
 VulkUIImage vulkui_image_create(VulkUI *, const void *rgba, uint32_t width,
                                 uint32_t height);
+/* For a video, or for what is drawn with its own size: it makes no smaller
+ * versions, so it costs less. Changes the contents of an image, or makes one if it
+ * is 0; returns it, or 0 without memory. */
+VulkUIImage vulkui_image_update(VulkUI *, VulkUIImage, const void *rgba,
+                                uint32_t width, uint32_t height);
 void vulkui_image_destroy(VulkUI *, VulkUIImage);
 bool vulkui_image_size(const VulkUI *, VulkUIImage, uint32_t *width,
                        uint32_t *height);
 /* fills the rectangle; what does not have the same proportions is cut */
 void vulkui_draw_image(VulkUI *, VulkUIImage, VulkUIRect, float radius);
+/* multiplied by a color: white with some alpha makes it fade */
+void vulkui_draw_image_tinted(VulkUI *, VulkUIImage, VulkUIRect, float radius,
+                              VulkUIColor);
 
 /* ---- shapes ---- */
 
@@ -469,6 +477,10 @@ void vulkui_draw_corners(VulkUI *, VulkUIRect, const float radii[4],
  * being noticed. The color goes from top to bottom. */
 void vulkui_draw_smooth(VulkUI *, VulkUIRect, const float radii[4],
                         VulkUIColor top, VulkUIColor bottom);
+/* With a color for each corner: top left, top right, bottom left and bottom
+ * right. */
+void vulkui_draw_gradient(VulkUI *, VulkUIRect, float radius,
+                          const VulkUIColor colors[4]);
 /* the shadow of something that is above the rest; elevation in pixels */
 void vulkui_draw_shadow(VulkUI *, VulkUIRect, float radius, float elevation);
 /* part of a circle, with round ends; angles in radians, clockwise, 0 to the

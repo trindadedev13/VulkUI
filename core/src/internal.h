@@ -90,6 +90,7 @@ typedef struct VulkUIPicture {
         uint8_t *pixels; /* RGBA */
         uint32_t width, height;
         uint32_t revision; /* never the same for two pictures */
+        bool flat; /* without smaller versions */
 } VulkUIPicture;
 
 typedef struct VulkUITextState VulkUITextState; /* text.c */
